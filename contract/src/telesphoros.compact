@@ -78,7 +78,7 @@ export ledger studies: Map<Bytes<32>, Study>;
  */
 export ledger consents: Set<Bytes<32>>;
 
-/** Eligibility answers, by request ID. The researcher picks the request ID and reads the answer here. */
+/** Eligibility answers, by request key. The researcher reads the answer to their request here. */
 export ledger answers: Map<Bytes<32>, Answer>;
 
 // ---------- Witnesses: private data that never leaves the device ----------
@@ -121,8 +121,17 @@ export pure circuit consentTag(sk: Bytes<32>, study: Bytes<32>): Bytes<32> {
  */
 export pure circuit visitLeaf(clinic: Bytes<32>, patient: Bytes<32>, record: VisitRecord,
                               salt: Bytes<32>): Bytes<32> {
-  return persistentHash<[Bytes<32>, Bytes<32>, Bytes<32>, VisitRecord, Bytes<32>]>(
-    [pad(32, "telesphoros:visit"), clinic, patient, record, salt]);
+  return persistentCommit<[Bytes<32>, Bytes<32>, Bytes<32>, VisitRecord]>(
+    [pad(32, "telesphoros:visit"), clinic, patient, record], salt);
+}
+
+/**
+ * The key an eligibility answer is stored under. The researcher gives the patient a random
+ * request secret off-chain; only this hash of it is disclosed, so someone who sees the patient's
+ * transaction can't answer the same request first.
+ */
+export pure circuit requestKey(requestSecret: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "telesphoros:request"), requestSecret]);
 }
 
 // ---------- Deployment ----------
@@ -185,17 +194,18 @@ export circuit revokeConsent(study: Bytes<32>): [] {
 // ---------- Eligibility: selective disclosure ----------
 
 /**
- * The patient answers the researcher's request `request` for `study`. The proof shows, together:
+ * The patient answers the researcher's request for `study`. The proof shows, together:
  *
  *   1. the patient has active consent for the study,
  *   2. a registered clinic recorded a visit matching the patient's private copy of it,
  *   3. whether that visit's glucose is at or above the study's threshold.
  *
- * Only the yes/no result and the study pseudonym (already public through the consent) are
- * disclosed. The record, the glucose value, the clinic, the visit and the patient's secret stay
+ * Only the request key, the yes/no result and the study pseudonym (already public through the
+ * consent) are disclosed. The record, the glucose value, the clinic, the visit and the patient's secret stay
  * private. Without active consent the proof fails and there is no answer at all.
  */
-export circuit proveEligibility(request: Bytes<32>, study: Bytes<32>): [] {
+export circuit proveEligibility(requestSecret: Bytes<32>, study: Bytes<32>): [] {
+  const request = requestKey(requestSecret);
   assert(!answers.member(disclose(request)), "request already answered");
   assert(studies.member(disclose(study)), "no such study");
 

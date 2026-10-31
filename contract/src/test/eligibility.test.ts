@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { ledger, type VisitOpening } from "../managed/telesphoros/contract/index.js";
+import { ledger, pureCircuits, type VisitOpening } from "../managed/telesphoros/contract/index.js";
 import { by, deploy, Party, random, type Sim, visit } from "./parties.js";
 
 describe("eligibility proof with selective disclosure", () => {
@@ -17,7 +17,9 @@ describe("eligibility proof with selective disclosure", () => {
     return opening;
   };
 
-  const answer = (request: Uint8Array) => ledger(sim.state).answers.lookup(request);
+  /** What the researcher reads for the request whose secret they handed to the patient. */
+  const answer = (requestSecret: Uint8Array) =>
+    ledger(sim.state).answers.lookup(pureCircuits.requestKey(requestSecret));
 
   beforeEach(() => {
     admin = new Party("HRDF administrator");
