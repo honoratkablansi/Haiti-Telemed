@@ -496,6 +496,41 @@ export class DemoSession {
     };
   }
 
+  /**
+   * Every value that must never be public, and values that must be, for the end-to-end privacy
+   * check of submitted transactions (src/e2e.ts). DEMO AND TESTS ONLY.
+   */
+  privacyProbe() {
+    const secrets: Record<string, string> = {};
+    for (const key of Object.keys(this.data.secrets) as PartyKey[]) {
+      secrets[`secret of ${PARTY_LABELS[key]}`] = this.data.secrets[key];
+    }
+    for (const patient of ["patient1", "patient2"] as const) {
+      secrets[`visit pseudonym of ${PARTY_LABELS[patient]}`] = hex(this.id(patient, "patient"));
+      const bundle = this.clinicBundle(patient);
+      if (bundle) {
+        secrets[`visit salt of ${PARTY_LABELS[patient]}`] = bundle.salt;
+        secrets[`record details of ${PARTY_LABELS[patient]}`] = hex(
+          openingOf(bundle).record.details,
+        );
+      }
+    }
+    this.data.requests.forEach((r, i) => {
+      secrets[`request secret ${i + 1}`] = r.requestSecret;
+    });
+    const expected: Record<string, string> = {};
+    for (const patient of ["patient1", "patient2"] as const) {
+      if (this.hasVisit(patient))
+        expected[`study pseudonym of ${PARTY_LABELS[patient]}`] = this.pseudonym(patient);
+    }
+    this.data.requests
+      .filter((r) => r.answer)
+      .forEach((r, i) => {
+        expected[`answered request key ${i + 1}`] = r.requestKey;
+      });
+    return { secrets, expected };
+  }
+
   // ---------- The attacker's view ----------
 
   /** The path to `commitment` in the on-chain visits tree, if a clinic recorded it. */
