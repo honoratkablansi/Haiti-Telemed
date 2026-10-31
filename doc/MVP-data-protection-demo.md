@@ -2,7 +2,7 @@
 
 What to build for the next meeting to demonstrate Midnight's data protection, and in what order.
 
-**Based on:** [October 9 analysis](meetingMinutes/October-9-technical/README.md) and [meeting prep](Prep.md)
+**Based on:** the October 9, 2026 technical review and its meeting prep (private notes, not in this repository)
 
 **Tracked in:** the `MVP: data protection demo` milestone on [honoratkablansi/telesphoros](https://github.com/honoratkablansi/telesphoros/milestones)
 

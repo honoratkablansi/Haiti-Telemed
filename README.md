@@ -6,18 +6,29 @@ This project integrates with the Midnight Network.
 
 ## Midnight Preprod Status
 
-This repository is not yet running against Midnight Preprod.
-
 Current status:
-- Midnight integration is planned but not yet implemented in the current public MVP.
-- The present repository remains Cardano + Iagon based.
+- A first Midnight integration exists: a Compact contract and a working **data protection demo** (see below), with synthetic data only.
+- It runs end to end on a local Midnight devnet, with real zero-knowledge proofs.
+- The Preprod configuration is documented in [doc/PREPROD.md](doc/PREPROD.md). Preprod is reached through Blockfrost, since Midnight retired its own Preprod endpoints on 9 October 2026.
+- The Cardano + Iagon integrity design below is unchanged.
 - No `testnet-02` configuration is used in this repository.
 
-Blocker:
-- Preprod migration depends on required technical support/guidance for Midnight integration.
-
 Next step:
-- Once Preprod integration is available, this README will be updated with exact Preprod configuration and usage steps.
+- Run the demo on Preprod with a funded wallet and a Blockfrost project ID, then record the contract address here.
+
+---
+
+## Data protection demo (Midnight)
+
+A clinic records a synthetic visit; only a salted commitment goes on Midnight. The patient consents to a study. A researcher asks whether the patient qualifies and gets a **yes or no it can verify itself**, without seeing who the patient is or any value in the record. When the patient withdraws consent, the same request fails.
+
+- **How it works, what's public and its limits:** [doc/DATA_FLOW.md](doc/DATA_FLOW.md)
+- **Run it:** [doc/RUNNING.md](doc/RUNNING.md). In short: `npm install`, `npm run devnet:up`, `npm run compile:zk`, then `npm run cli -- demo` or the web page with `npm run serve`
+- **Preprod:** [doc/PREPROD.md](doc/PREPROD.md)
+- **Security review:** [doc/SECURITY_REVIEW.md](doc/SECURITY_REVIEW.md)
+- **Contract:** [contract/src/telesphoros.compact](contract/src/telesphoros.compact)
+
+**All data in the demo is synthetic.** No real patient data is used.
 
 ---
 
