@@ -11,7 +11,8 @@
     "smoke": "tsx src/smoke.ts",
     "e2e": "tsx src/e2e.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "wallet": "tsx src/wallet-check.ts"
   },
   "exports": {
     ".": "./src/index.ts"

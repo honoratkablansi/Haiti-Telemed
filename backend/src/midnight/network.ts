@@ -3,15 +3,23 @@ import { wordlist } from "@scure/bip39/wordlists/english.js";
 
 /**
  * The Midnight networks the demo can target, chosen with MIDNIGHT_NETWORK (default: the local
- * devnet started by compose.yml). Endpoints are from docs.midnight.network, "Networks and
- * environments". Preprod and mainnet are only reachable through Blockfrost, so they need
- * BLOCKFROST_PROJECT_ID. Any endpoint can be overridden with its env var.
+ * devnet started by devnet/compose.yml). Endpoints are from docs.midnight.network, "Networks and
+ * environments", checked on 2026-10-31. Midnight retired its own Preprod endpoints on 9 October
+ * 2026, so Preprod is reached through Blockfrost and needs BLOCKFROST_PROJECT_ID. Any endpoint can
+ * be overridden with its env var.
  */
 type Endpoints = { indexer: string; indexerWS: string; node: string };
 
 const blockfrost = (name: string): Endpoints => {
-  const token = process.env.BLOCKFROST_PROJECT_ID;
+  const token = process.env.BLOCKFROST_PROJECT_ID?.trim();
   if (!token) throw new Error(`${name} is reached through Blockfrost: set BLOCKFROST_PROJECT_ID`);
+  // Blockfrost project IDs carry their network; a token for another network is rejected.
+  if (!token.startsWith(`night${name}`)) {
+    throw new Error(
+      `BLOCKFROST_PROJECT_ID is not a Midnight ${name} project ID (those start with "night${name}"). ` +
+        `Create a Midnight ${name} project on blockfrost.io.`,
+    );
+  }
   const q = `project_id=${encodeURIComponent(token)}`;
   return {
     indexer: `https://midnight-${name}.blockfrost.io/api/v0?${q}`,

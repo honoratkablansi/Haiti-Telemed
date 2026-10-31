@@ -62,7 +62,7 @@ export async function createExecutor(simulate: boolean, progress: Progress): Pro
     network.proofServer,
     "The proof server",
     network.isPublic
-      ? "Run a local proof server: docker run -p 6300:6300 midnightntwrk/proof-server:8.1.0 midnight-proof-server -v"
+      ? "Run a local proof server: docker run -d -p 6300:6300 midnightntwrk/proof-server:8.1.0 'midnight-proof-server -v'"
       : "Start the local devnet: npm run devnet:up",
   );
   await reachable(network.node, "The Midnight node", devnetHint);
