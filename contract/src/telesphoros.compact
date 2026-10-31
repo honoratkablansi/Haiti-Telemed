@@ -1,0 +1,111 @@
+// Telesphoros: visit commitments for the Haiti Telemedicine data protection demo.
+//
+// Rule: no patient data on the public ledger. The ledger holds only hashes of secrets and salted
+// commitments to visit records; every record stays off-chain, encrypted, with the clinic.
+pragma language_version >= 0.23;
+
+import CompactStandardLibrary;
+
+// ---------- Types ----------
+
+/**
+ * One visit, as the clinic recorded it. Units keep every value a whole number: temperature, BMI,
+ * hematocrit and hemoglobin are in tenths, creatinine in hundredths. `details` is a hash of the
+ * rest of the record (date, language, ECG and otoscope notes), so the commitment covers it all.
+ */
+export struct VisitRecord {
+  heartRate: Uint<16>,       // beats per minute
+  oxygen: Uint<8>,           // SpO2, percent
+  respiratoryRate: Uint<8>,  // breaths per minute
+  systolic: Uint<16>,        // mmHg
+  diastolic: Uint<16>,       // mmHg
+  temperature: Uint<16>,     // tenths of a degree Celsius
+  bmi: Uint<16>,             // tenths
+  hematocrit: Uint<16>,      // tenths of a percent
+  glucose: Uint<16>,         // mg/dL
+  hdl: Uint<16>,             // mg/dL
+  ldl: Uint<16>,             // mg/dL
+  hemoglobin: Uint<16>,      // tenths of g/dL
+  creatinine: Uint<16>,      // hundredths of mg/dL
+  details: Bytes<32>
+}
+
+// ---------- Ledger ----------
+
+/** Hash of the administrator's secret, set at deployment. The administrator registers clinics. */
+export ledger admin: Bytes<32>;
+
+/**
+ * Registered clinics, as clinic IDs. A Merkle tree, so a clinic proves it is registered without
+ * saying which clinic it is: nobody can tell which clinic recorded a visit.
+ */
+export ledger clinics: HistoricMerkleTree<10, Bytes<32>>;
+
+/** Visit commitments. Each leaf hides the clinic, the patient and the record behind a salt. */
+export ledger visits: HistoricMerkleTree<20, Bytes<32>>;
+
+// ---------- Witnesses: private data that never leaves the device ----------
+
+/** The caller's secret: the administrator's, a clinic's or a patient's, on their own device. */
+witness secretKey(): Bytes<32>;
+
+/** The path to `clinic` in the clinics tree. */
+witness clinicPath(clinic: Bytes<32>): MerkleTreePath<10, Bytes<32>>;
+
+// ---------- Identifiers: each is a hash of a secret, with its own domain ----------
+
+export pure circuit adminId(sk: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "telesphoros:admin"), sk]);
+}
+
+export pure circuit clinicId(sk: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "telesphoros:clinic"), sk]);
+}
+
+/** The patient's pseudonym in visit records. The clinic learns it; it never goes on-chain. */
+export pure circuit patientRef(sk: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "telesphoros:patient"), sk]);
+}
+
+/**
+ * The commitment stored for a visit. The salt is 32 fresh random bytes per visit, so the
+ * commitment can't be found by trying likely values of the record.
+ */
+export pure circuit visitLeaf(clinic: Bytes<32>, patient: Bytes<32>, record: VisitRecord,
+                              salt: Bytes<32>): Bytes<32> {
+  return persistentHash<[Bytes<32>, Bytes<32>, Bytes<32>, VisitRecord, Bytes<32>]>(
+    [pad(32, "telesphoros:visit"), clinic, patient, record, salt]);
+}
+
+// ---------- Deployment ----------
+
+constructor(adminHash: Bytes<32>) {
+  admin = disclose(adminHash);
+}
+
+// ---------- Clinics and visits ----------
+
+/** The administrator registers a clinic by its clinic ID, which the clinic shares off-chain. */
+export circuit registerClinic(clinic: Bytes<32>): [] {
+  assert(adminId(secretKey()) == admin, "not the administrator");
+  clinics.insert(disclose(clinic));
+}
+
+/** Proves the caller is a registered clinic and returns its ID, without disclosing the ID. */
+circuit proveClinic(): Bytes<32> {
+  const clinic = clinicId(secretKey());
+  const path = clinicPath(clinic);
+  assert(path.leaf == clinic, "not a registered clinic");
+  assert(clinics.checkRoot(disclose(merkleTreePathRoot<10, Bytes<32>>(path))),
+         "not a registered clinic");
+  return clinic;
+}
+
+/**
+ * A registered clinic records a visit. The record, the salt and the patient's pseudonym are
+ * private inputs to the proof: only the commitment is disclosed.
+ */
+export circuit recordVisit(patient: Bytes<32>, record: VisitRecord, salt: Bytes<32>): [] {
+  const clinic = proveClinic();
+  visits.insert(disclose(visitLeaf(clinic, patient, record, salt)));
+}
