@@ -41,7 +41,7 @@ A one-page comparison for the next meeting. The October 9 minutes list four opti
 - What must happen, and how fast, after a breach (incident response)?
 - What does Haitian law require about where health data is stored?
 
-**For the clinics (Dr. Castor, Jorge)**
+**For the clinics and the clinical leads**
 
 - What hardware, power and connectivity can each satellite clinic count on daily?
 - How are records shared at referral today, and how long does it take?
