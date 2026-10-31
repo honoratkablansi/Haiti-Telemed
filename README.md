@@ -162,6 +162,150 @@ This stops the containers and deletes the devnet's data, so the next `npm run de
 
 ---
 
+## Run the demo on NixOS
+
+NixOS needs a little more setup than other Linux systems: Docker is enabled in the system configuration, and binaries downloaded by npm can't assume the usual Linux file layout. These steps were tested on 2026-10-31 with NixOS 25.11, Nix 2.34.9, rootless Docker 29.9.1 (Compose 5.4.0) and Node.js 22.23.4.
+
+What works as it is on NixOS:
+
+- **The Compact CLI and compiler** are static binaries, so the official installer works without any patching.
+- **The native Node.js modules** (the private-state database, the bundler) are loaded by Node itself.
+
+What needs care:
+
+- **Docker** must be enabled in the system configuration.
+- **Biome, the linter,** picks a glibc binary that expects `/lib64/ld-linux-x86-64.so.2`, which NixOS doesn't have. The repository's `shell.nix` switches Biome to its static binary instead, or you can enable nix-ld (step 1).
+
+### 1. Enable Docker in the system configuration
+
+Add one of these to `/etc/nixos/configuration.nix`.
+
+**Rootless Docker** (tested; the daemon runs as your user, so you don't need the `docker` group):
+
+```nix
+virtualisation.docker.rootless = {
+  enable = true;
+  setSocketVariable = true; # sets DOCKER_HOST for your user
+};
+```
+
+**Or the system-wide Docker daemon**, replacing `<your user>` with your user name:
+
+```nix
+virtualisation.docker.enable = true;
+users.users.<your user>.extraGroups = [ "docker" ];
+```
+
+Optionally, also enable nix-ld, so binaries built for other Linux systems run outside `nix-shell` too:
+
+```nix
+programs.nix-ld.enable = true;
+```
+
+Apply the configuration, then **log out and back in**, so your session picks up `DOCKER_HOST` or the `docker` group:
+
+```sh
+sudo nixos-rebuild switch
+```
+
+Check that Docker works:
+
+```sh
+docker info --format '{{.Name}}: {{.SecurityOptions}}'   # "rootless" appears with rootless Docker
+docker compose version
+```
+
+With rootless Docker, if `docker info` can't connect, start the daemon with `systemctl --user start docker`.
+
+### 2. Install the Compact CLI and compiler 0.31.1
+
+```sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/midnightntwrk/compact/releases/latest/download/compact-installer.sh | sh
+~/.local/bin/compact update 0.31.1 --no-set-default
+```
+
+The installer puts `compact` in `~/.local/bin`. The development shell below adds that folder to your `PATH`.
+
+### 3. Get the code and enter the development shell
+
+```sh
+git clone <repository address> haiti-telemed
+cd haiti-telemed
+nix-shell
+```
+
+`nix-shell` reads the repository's `shell.nix` and gives you Node.js 22, git, curl and the CA certificates npm needs, without changing your system. The first time it downloads them, in about 20 seconds. Run every command below inside this shell. `nix-shell --pure` works too.
+
+### 4. Install the packages and check
+
+```sh
+npm install
+exit       # leave the shell once and enter it again, so it finds the Biome binary npm just installed
+nix-shell
+npm run check
+```
+
+Until the packages are installed, the shell reminds you of this when you enter it: "After 'npm install', leave this shell and enter it again, so the linter can run on NixOS."
+
+`npm run check` should end with three lines `Tests … passed` (44 contract, 23 backend and 4 web page tests).
+
+### 5. Run the backend and the devnet
+
+```sh
+npm run devnet:up          # node, indexer and proof server in Docker; one to two minutes
+npm run devnet:status      # all three should show "healthy"
+npm run compile:zk         # proving keys; about 3.5 minutes, once
+```
+
+Then run the demo on the command line:
+
+```sh
+npm run cli -- demo --fresh
+```
+
+The steps and expected results are the same as in [Run the demo on a local devnet](#run-the-demo-on-a-local-devnet), step 6a.
+
+### 6. Run the frontend
+
+The web page is built once, then served by the backend:
+
+```sh
+npm run build --workspace ui
+npm run serve -- --fresh
+```
+
+Wait for `Ready on undeployed` in the terminal, then open **http://127.0.0.1:8787** in your browser and press the steps in order, starting with **0. Set up**.
+
+To work on the page itself, run the backend and the Vite development server in two terminals, each inside `nix-shell`:
+
+```sh
+npm run serve              # terminal 1: the backend, on port 8787
+npm run ui                 # terminal 2: the page, with live reload; open the address Vite prints
+```
+
+### 7. Stop
+
+Stop the server with Ctrl+C, then:
+
+```sh
+npm run devnet:down        # stops the containers and deletes the devnet's data
+rm -rf .demo-data          # its contracts no longer exist
+exit                       # leave nix-shell
+```
+
+### NixOS problems and fixes
+
+| Symptom | Cause and fix |
+| --- | --- |
+| `npm run check` fails at the lint step, with an error about the `biome` binary such as `ENOENT` or "No such file or directory" | Biome is running its glibc binary. Run it inside `nix-shell`, after leaving and re-entering it once after `npm install` (step 4), or enable `programs.nix-ld` (step 1) |
+| `Cannot connect to the Docker daemon` | Docker isn't enabled, or your session predates the change: check step 1, then log out and back in. With rootless Docker, `systemctl --user start docker` |
+| `permission denied` on `/var/run/docker.sock` | With the system-wide daemon, your user isn't in the `docker` group yet: add it (step 1) and log in again |
+| `compact: command not found` | `~/.local/bin` isn't on your `PATH`: run the command inside `nix-shell`, or call `~/.local/bin/compact` |
+| `npm install` fails with `UNABLE_TO_GET_ISSUER_CERT_LOCALLY`, then "Exit handler never called!" | Node can't find CA certificates. This happens in a `nix-shell --pure` that doesn't provide them: use the repository's `shell.nix`, which includes `pkgs.cacert` |
+| `git push` fails with an error about a missing `.gh-wrapped` file under `/nix/store` | Git's credential helper points to a `gh` version a system upgrade removed. Run `gh auth setup-git` again |
+
+---
+
 ## Background
 
 Haiti continues to face some of the most severe health disparities in the Western Hemisphere. Rural communities are especially affected due to a combination of systemic challenges: a critical shortage of healthcare professionals (with more than **85% of Haitian medical graduates emigrating**), fragile infrastructure, and limited access to consistent medical services.

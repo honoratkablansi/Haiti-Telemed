@@ -12,6 +12,7 @@ pkgs.mkShell {
     pkgs.nodejs_22 # Node.js 22, as Midnight.js requires
     pkgs.git
     pkgs.curl # for the Compact installer
+    pkgs.cacert # CA certificates, so npm can reach its registry even in `nix-shell --pure`
   ];
 
   shellHook = ''
