@@ -23,12 +23,142 @@ Next step:
 A clinic records a synthetic visit; only a salted commitment goes on Midnight. The patient consents to a study. A researcher asks whether the patient qualifies and gets a **yes or no it can verify itself**, without seeing who the patient is or any value in the record. When the patient withdraws consent, the same request fails.
 
 - **How it works, what's public and its limits:** [doc/DATA_FLOW.md](doc/DATA_FLOW.md)
-- **Run it:** [doc/RUNNING.md](doc/RUNNING.md). In short: `npm install`, `npm run devnet:up`, `npm run compile:zk`, then `npm run cli -- demo` or the web page with `npm run serve`
+- **Run it on a local devnet:** [the steps below](#run-the-demo-on-a-local-devnet). More options are in [doc/RUNNING.md](doc/RUNNING.md)
 - **Preprod:** [doc/PREPROD.md](doc/PREPROD.md)
 - **Security review:** [doc/SECURITY_REVIEW.md](doc/SECURITY_REVIEW.md)
 - **Contract:** [contract/src/telesphoros.compact](contract/src/telesphoros.compact)
 
 **All data in the demo is synthetic.** No real patient data is used.
+
+---
+
+## Run the demo on a local devnet
+
+These steps run the whole demo on your own machine, on a local Midnight network ("devnet", network ID `undeployed`), with real zero-knowledge proofs. Nothing leaves your machine, and no wallet, token or account is needed: the devnet comes with a pre-funded wallet that pays every fee.
+
+Expect about 15 minutes the first time: downloading the Docker images, compiling the proving keys (about 3.5 minutes) and the first run.
+
+### 1. Install the requirements
+
+| Tool | Version | Check with |
+| --- | --- | --- |
+| Node.js | 22 or later | `node -v` |
+| Docker, with Docker Compose | Any recent version | `docker compose version` |
+| Compact CLI | 0.5.3 or later | `compact --version` |
+| Compact compiler | 0.31.1 | `compact list` |
+| Git | Any | `git --version` |
+
+Install the Compact CLI, then the compiler version the demo uses:
+
+```sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/midnightntwrk/compact/releases/latest/download/compact-installer.sh | sh
+compact update 0.31.1 --no-set-default
+```
+
+`--no-set-default` keeps your current default compiler. The demo always calls 0.31.1 explicitly, because it's the newest compiler that works with the stable Midnight SDK (see [doc/TOOLCHAIN.md](doc/TOOLCHAIN.md)).
+
+Allow at least 4 GB of free memory: at rest the devnet uses about 2.3 GB (measured: node 0.9 GB, proof server 1.3 GB, indexer 0.1 GB), and generating proofs needs more. Ports **9944**, **8088** and **6300** must be free.
+
+### 2. Get the code and install the packages
+
+Clone this repository and open its folder (replace the address with the one of the repository you're reading), then install the packages:
+
+```sh
+git clone <repository address> haiti-telemed
+cd haiti-telemed
+npm install
+```
+
+If the demo is on a branch rather than the default one, add `--branch <branch name>` to `git clone`.
+
+### 3. Check that everything builds
+
+```sh
+npm run check
+```
+
+This lints the code, compiles the contract (without proving keys), type-checks, and runs all the tests. It takes under a minute and needs no network. It should end with three lines `Tests … passed` (44 contract, 23 backend and 4 web page tests).
+
+### 4. Start the local devnet
+
+```sh
+npm run devnet:up
+```
+
+This starts three Docker containers: a Midnight node (port 9944), an indexer (port 8088) and a proof server (port 6300). It waits until all three are healthy, which takes one to two minutes; the first time, Docker also downloads the images. Check them with:
+
+```sh
+npm run devnet:status
+```
+
+All three should show `healthy`.
+
+### 5. Compile the contract with its proving keys
+
+```sh
+npm run compile:zk
+```
+
+This takes about 3.5 minutes and is needed once: later runs reuse the keys as long as the contract doesn't change.
+
+### 6a. Run the demo on the command line
+
+```sh
+npm run cli -- demo --fresh
+```
+
+The demo deploys a new contract, then walks through each step, waiting for you to press Enter between them:
+
+| Step | What happens | Expected result |
+| --- | --- | --- |
+| Set up | Deploys the contract, registers two clinics, opens the "FIU diabetes study" (glucose ≥ 126 mg/dL) | About 2 minutes |
+| 1. Record a visit | The clinic stores the synthetic visit encrypted; only a commitment goes on-chain | |
+| 2. Consent | Patient SYN-0001 consents to the study | |
+| 3. Researcher asks | The patient's device proves eligibility | **YES, eligible** |
+| 4. Withdraw | The patient withdraws consent | |
+| 3 again | The same request | **REFUSED**: no active consent |
+| What an attacker sees | The public ledger, next to what the researcher and the clinic know | No name, no value, no secret on the ledger |
+
+Each step with a proof takes 35 to 55 seconds. Run it again with `--patient 2` for the patient below the threshold: the answer is **NO**. Add `--no-pause` to run straight through.
+
+### 6b. Or run it in the browser
+
+```sh
+npm run build --workspace ui
+npm run serve -- --fresh
+```
+
+Wait for `Ready on undeployed` in the terminal, then open **http://127.0.0.1:8787**. Choose a synthetic patient, and press the steps in order, starting with **0. Set up**. Below the steps, "What an attacker sees" shows the contract's full public state, the researcher's answers and the clinic's record side by side. Stop the server with Ctrl+C.
+
+Without `--fresh`, the page and the command line reuse the contract saved in `.demo-data/undeployed/`.
+
+### 7. Check it end to end (optional)
+
+```sh
+npm run e2e --workspace backend
+```
+
+This runs every step for both patients with real proofs (about 8 minutes) and prints how long each one took. Then it searches every transaction it submitted, and the public state, for every secret, salt and private identifier. It ends with `All steps and privacy checks passed.`
+
+### 8. Stop the devnet
+
+```sh
+npm run devnet:down
+```
+
+This stops the containers and deletes the devnet's data, so the next `npm run devnet:up` starts a new, empty network. Then delete `.demo-data/` too, since the contracts saved there no longer exist.
+
+### If something goes wrong
+
+| Message or symptom | What to do |
+| --- | --- |
+| `The proof server is not reachable at 127.0.0.1:6300` (or the node, or the indexer) | Start the devnet (step 4) and wait until `npm run devnet:status` shows all three healthy |
+| `npm run devnet:up` fails with "port is already allocated" | Another program uses port 9944, 8088 or 6300. Stop it, or use it if it's already a Midnight devnet with the same images |
+| `No proving keys for the contract` | Run step 5 |
+| `compact: command not found`, or an error about compiler 0.31.1 | Install the Compact CLI and the compiler (step 1), then open a new terminal |
+| `no contract at …` | The devnet was reset since the contract was saved. Add `--fresh` |
+| A step is slow | Normal: each proof takes 35 to 55 seconds |
+| No network at all during a presentation | `npm run cli -- demo --simulate` or `npm run serve -- --simulate` run the same steps locally, without proofs |
 
 ---
 
