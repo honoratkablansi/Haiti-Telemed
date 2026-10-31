@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "generate": "tsx src/generate.ts",
     "cli": "tsx src/cli.ts",
     "demo": "tsx src/cli.ts demo",
     "serve": "tsx src/server.ts",
