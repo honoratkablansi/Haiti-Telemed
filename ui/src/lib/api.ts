@@ -1,0 +1,91 @@
+/** The demo backend's API (backend/src/server.ts). Types mirror backend/src/demo/session.ts. */
+
+export type PatientKey = "patient1" | "patient2";
+
+export type StepReport = {
+  /** Position in the session's history, a stable key for the list. */
+  seq?: number;
+  step: string;
+  title: string;
+  ok: boolean;
+  actions: string[];
+  knowledge: { party: string; knows: string[] }[];
+  public: string[];
+  txIds: string[];
+  refusal?: string;
+};
+
+export type Status = {
+  notice: string;
+  starting: string | null;
+  busy: string | null;
+  network: string;
+  contractAddress: string | null;
+  setUp: boolean;
+  study: { name: string; glucoseThreshold: number };
+  patients: { key: PatientKey; label: string; hasVisit: boolean; glucose: number | null }[];
+  history: StepReport[];
+};
+
+export type View = {
+  patient: string;
+  public: {
+    network: string;
+    contractAddress: string | null;
+    bytes: number;
+    admin: string;
+    clinics: { count: number };
+    visits: { count: number; root: string };
+    studies: { id: string; name: string; glucoseThreshold: number }[];
+    consents: string[];
+    answers: { requestKey: string; study: string; participant: string; eligible: boolean }[];
+    rawStateHex: string;
+  };
+  researcher: {
+    requestKey: string;
+    at: string;
+    answer: string | null;
+    participant: string | null;
+    refusal: string | null;
+  }[];
+  clinic: {
+    name: string;
+    record: {
+      patient: { syntheticId: string; age: number; sex: string; language: string };
+      visitDate: string;
+      triage: Record<string, number>;
+      labs: Record<string, number>;
+      attachments: { ecg: string; otoscope: string };
+    };
+    salt: string;
+    commitment: string;
+    encryptedBytes: number;
+    encryptedPreview: string;
+    pseudonymInStudy: string;
+    visitPseudonym: string;
+  } | null;
+  tamper: {
+    original: number;
+    changed: number;
+    matchesLedger: boolean;
+    originalMatches: boolean;
+  } | null;
+};
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, init);
+  const data = (await res.json()) as T & { error?: string };
+  if (!res.ok) throw new Error(data.error ?? `${res.status} ${res.statusText}`);
+  return data;
+}
+
+export const api = {
+  status: () => request<Status>("/api/status"),
+  view: (patient: PatientKey) => request<View>(`/api/view?patient=${patient}`),
+  step: (path: string, patient: PatientKey) =>
+    request<StepReport>(`/api/${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ patient }),
+    }),
+};

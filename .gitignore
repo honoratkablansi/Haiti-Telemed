@@ -214,3 +214,6 @@ contract/src/managed/
 ui/dist/
 # Midnight.js private-state stores: keys and secrets, never commit
 midnight-level-db/
+
+# The Python template above ignores every lib/ folder; the demo page keeps its helpers in one.
+!ui/src/lib/
