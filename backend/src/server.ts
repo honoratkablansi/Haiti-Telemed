@@ -5,6 +5,7 @@
  *   npm run serve                     local devnet (real proofs)
  *   npm run serve -- --simulate       no network: the circuits run locally, without proofs
  *   npm run serve -- --network preprod
+ *   npm run serve -- --fresh          start a new contract instead of the saved one
  *
  * LOCAL USE ONLY: it listens on 127.0.0.1 and holds every party's secrets for the demo.
  */
@@ -25,6 +26,7 @@ import { attackerView } from "./demo/view.js";
 
 const args = process.argv.slice(2);
 const simulate = args.includes("--simulate");
+const fresh = args.includes("--fresh");
 const networkFlag = args.indexOf("--network");
 if (networkFlag !== -1 && args[networkFlag + 1])
   process.env.MIDNIGHT_NETWORK = args[networkFlag + 1];
@@ -160,7 +162,7 @@ createExecutor(simulate, (message) => {
   starting = message;
   console.log(message);
 })
-  .then((executor) => DemoSession.open(executor, DATA))
+  .then((executor) => DemoSession.open(executor, DATA, fresh))
   .then((opened) => {
     session = opened;
     starting = null;
