@@ -1,5 +1,5 @@
 import type { MerkleTreePath, WitnessContext } from "@midnight-ntwrk/compact-runtime";
-import type { Ledger } from "./managed/telesphoros/contract/index.js";
+import type { Ledger, VisitOpening } from "./managed/telesphoros/contract/index.js";
 
 /**
  * What one party keeps on their own device: the administrator, a clinic or a patient. It never
@@ -8,6 +8,8 @@ import type { Ledger } from "./managed/telesphoros/contract/index.js";
 export type PrivateState = {
   /** The party's secret. Its hashes identify the party; the secret itself is never disclosed. */
   readonly secretKey: Uint8Array;
+  /** A patient's private copy of the visit they prove facts about, from the clinic. */
+  readonly visit: VisitOpening | null;
 };
 
 type Ctx = WitnessContext<Ledger, PrivateState>;
@@ -28,9 +30,23 @@ export const witnesses = {
     if (!path) throw new Error("not a registered clinic");
     return [privateState, path];
   },
+
+  visitOpening: ({ privateState }: Ctx): [PrivateState, VisitOpening] => {
+    if (!privateState.visit) throw new Error("no visit on this device");
+    return [privateState, privateState.visit];
+  },
+
+  visitPath: (
+    { ledger, privateState }: Ctx,
+    leaf: Uint8Array,
+  ): [PrivateState, MerkleTreePath<Uint8Array>] => {
+    const path = ledger.visits.findPathForLeaf(leaf);
+    if (!path) throw new Error("the record does not match a recorded visit");
+    return [privateState, path];
+  },
 };
 
-/** A fresh private state with a new random secret. */
+/** A fresh private state with a new random secret and no visit. */
 export function newPrivateState(random: (n: number) => Uint8Array): PrivateState {
-  return { secretKey: random(32) };
+  return { secretKey: random(32), visit: null };
 }

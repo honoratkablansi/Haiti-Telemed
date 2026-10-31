@@ -1,0 +1,144 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { ledger, type VisitOpening } from "../managed/telesphoros/contract/index.js";
+import { by, deploy, Party, random, type Sim, visit } from "./parties.js";
+
+describe("eligibility proof with selective disclosure", () => {
+  let sim: Sim;
+  let admin: Party;
+  let clinic: Party;
+  let patient: Party;
+  const study = random(32);
+
+  /** The clinic records a visit for `p` and hands them their private copy of it. */
+  const recordFor = (p: Party, glucose: bigint): VisitOpening => {
+    const opening = { clinic: clinic.clinicId, record: visit(glucose), salt: random(32) };
+    by(sim, clinic, "recordVisit", p.patientRef, opening.record, opening.salt);
+    p.state = { ...p.state, visit: opening };
+    return opening;
+  };
+
+  const answer = (request: Uint8Array) => ledger(sim.state).answers.lookup(request);
+
+  beforeEach(() => {
+    admin = new Party("HRDF administrator");
+    clinic = new Party("Aquin Community Hospital");
+    patient = new Party("Synthetic patient");
+    sim = deploy(admin);
+    by(sim, admin, "registerClinic", clinic.clinicId);
+    by(sim, admin, "createStudy", study, 126n);
+  });
+
+  it("answers yes for a qualifying record with active consent", () => {
+    recordFor(patient, 140n);
+    by(sim, patient, "grantConsent", study);
+    const request = random(32);
+    by(sim, patient, "proveEligibility", request, study);
+    expect(answer(request).eligible).toBe(true);
+    expect(answer(request).study).toEqual(study);
+  });
+
+  it("answers no for a record below the threshold", () => {
+    recordFor(patient, 95n);
+    by(sim, patient, "grantConsent", study);
+    const request = random(32);
+    by(sim, patient, "proveEligibility", request, study);
+    expect(answer(request).eligible).toBe(false);
+  });
+
+  it("counts a value exactly at the threshold as eligible", () => {
+    recordFor(patient, 126n);
+    by(sim, patient, "grantConsent", study);
+    const request = random(32);
+    by(sim, patient, "proveEligibility", request, study);
+    expect(answer(request).eligible).toBe(true);
+  });
+
+  it("refuses to answer without consent", () => {
+    recordFor(patient, 140n);
+    expect(() => by(sim, patient, "proveEligibility", random(32), study)).toThrow(
+      "no active consent for this study",
+    );
+  });
+
+  it("refuses to answer after consent is withdrawn", () => {
+    recordFor(patient, 140n);
+    by(sim, patient, "grantConsent", study);
+    by(sim, patient, "proveEligibility", random(32), study);
+    by(sim, patient, "revokeConsent", study);
+    expect(() => by(sim, patient, "proveEligibility", random(32), study)).toThrow(
+      "no active consent for this study",
+    );
+  });
+
+  it("keeps an answer given before consent was withdrawn", () => {
+    recordFor(patient, 140n);
+    by(sim, patient, "grantConsent", study);
+    const request = random(32);
+    by(sim, patient, "proveEligibility", request, study);
+    by(sim, patient, "revokeConsent", study);
+    expect(answer(request).eligible).toBe(true);
+  });
+
+  it("refuses a record whose values were changed after the visit", () => {
+    const opening = recordFor(patient, 95n);
+    by(sim, patient, "grantConsent", study);
+    // The patient raises the glucose value on their copy to qualify.
+    patient.state = {
+      ...patient.state,
+      visit: { ...opening, record: { ...opening.record, glucose: 140n } },
+    };
+    expect(() => by(sim, patient, "proveEligibility", random(32), study)).toThrow(
+      "the record does not match a recorded visit",
+    );
+  });
+
+  it("refuses another patient's visit", () => {
+    const opening = recordFor(patient, 140n);
+    const other = new Party("Second synthetic patient");
+    by(sim, other, "grantConsent", study);
+    other.state = { ...other.state, visit: opening };
+    expect(() => by(sim, other, "proveEligibility", random(32), study)).toThrow(
+      "the record does not match a recorded visit",
+    );
+  });
+
+  it("refuses a visit that no registered clinic recorded", () => {
+    const fake = new Party("Unregistered clinic");
+    by(sim, patient, "grantConsent", study);
+    patient.state = {
+      ...patient.state,
+      visit: { clinic: fake.clinicId, record: visit(140n), salt: random(32) },
+    };
+    expect(() => by(sim, patient, "proveEligibility", random(32), study)).toThrow(
+      "the record does not match a recorded visit",
+    );
+  });
+
+  it("answers each request once", () => {
+    recordFor(patient, 140n);
+    by(sim, patient, "grantConsent", study);
+    const request = random(32);
+    by(sim, patient, "proveEligibility", request, study);
+    expect(() => by(sim, patient, "proveEligibility", request, study)).toThrow(
+      "request already answered",
+    );
+  });
+
+  it("refuses a study that does not exist", () => {
+    recordFor(patient, 140n);
+    expect(() => by(sim, patient, "proveEligibility", random(32), random(32))).toThrow(
+      "no such study",
+    );
+  });
+
+  it("still works after more visits are recorded", () => {
+    recordFor(patient, 140n);
+    by(sim, patient, "grantConsent", study);
+    const saved = patient.state.visit;
+    for (const glucose of [90n, 100n, 110n]) recordFor(new Party("Other patient"), glucose);
+    patient.state = { ...patient.state, visit: saved };
+    const request = random(32);
+    by(sim, patient, "proveEligibility", request, study);
+    expect(answer(request).eligible).toBe(true);
+  });
+});
