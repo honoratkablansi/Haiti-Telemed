@@ -30,6 +30,11 @@ export struct VisitRecord {
   details: Bytes<32>
 }
 
+/** A study that patients can consent to. The eligibility rule is public: glucose at or above the threshold. */
+export struct Study {
+  glucoseThreshold: Uint<16>  // mg/dL
+}
+
 // ---------- Ledger ----------
 
 /** Hash of the administrator's secret, set at deployment. The administrator registers clinics. */
@@ -43,6 +48,15 @@ export ledger clinics: HistoricMerkleTree<10, Bytes<32>>;
 
 /** Visit commitments. Each leaf hides the clinic, the patient and the record behind a salt. */
 export ledger visits: HistoricMerkleTree<20, Bytes<32>>;
+
+/** Studies, by study ID. */
+export ledger studies: Map<Bytes<32>, Study>;
+
+/**
+ * Active consents, as consent pseudonyms. A pseudonym is a hash of the patient's secret and the
+ * study ID, so each study sees a different, unlinkable pseudonym for the same patient.
+ */
+export ledger consents: Set<Bytes<32>>;
 
 // ---------- Witnesses: private data that never leaves the device ----------
 
@@ -65,6 +79,11 @@ export pure circuit clinicId(sk: Bytes<32>): Bytes<32> {
 /** The patient's pseudonym in visit records. The clinic learns it; it never goes on-chain. */
 export pure circuit patientRef(sk: Bytes<32>): Bytes<32> {
   return persistentHash<Vector<2, Bytes<32>>>([pad(32, "telesphoros:patient"), sk]);
+}
+
+/** The patient's pseudonym for one study. Only the patient can compute it. */
+export pure circuit consentTag(sk: Bytes<32>, study: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<3, Bytes<32>>>([pad(32, "telesphoros:consent"), sk, study]);
 }
 
 /**
@@ -108,4 +127,28 @@ circuit proveClinic(): Bytes<32> {
 export circuit recordVisit(patient: Bytes<32>, record: VisitRecord, salt: Bytes<32>): [] {
   const clinic = proveClinic();
   visits.insert(disclose(visitLeaf(clinic, patient, record, salt)));
+}
+
+// ---------- Studies and consent ----------
+
+/** The administrator opens a study with its public eligibility rule. */
+export circuit createStudy(study: Bytes<32>, glucoseThreshold: Uint<16>): [] {
+  assert(adminId(secretKey()) == admin, "not the administrator");
+  assert(!studies.member(disclose(study)), "study already exists");
+  studies.insert(disclose(study), Study { glucoseThreshold: disclose(glucoseThreshold) });
+}
+
+/** The patient consents to one study. Only the study's pseudonym is disclosed. */
+export circuit grantConsent(study: Bytes<32>): [] {
+  assert(studies.member(disclose(study)), "no such study");
+  const tag = consentTag(secretKey(), study);
+  assert(!consents.member(disclose(tag)), "consent already given");
+  consents.insert(disclose(tag));
+}
+
+/** The patient withdraws consent. Only the holder of the secret can compute the pseudonym. */
+export circuit revokeConsent(study: Bytes<32>): [] {
+  const tag = consentTag(secretKey(), study);
+  assert(consents.member(disclose(tag)), "no active consent for this study");
+  consents.remove(disclose(tag));
 }
