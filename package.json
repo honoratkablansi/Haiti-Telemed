@@ -25,7 +25,7 @@
     "devnet:status": "docker compose -f devnet/compose.yml ps",
     "demo": "npm run demo --workspace backend --",
     "cli": "npm run cli --workspace backend --",
-    "serve": "npm run serve --workspace backend",
+    "serve": "npm run serve --workspace backend --",
     "ui": "npm run dev --workspace ui"
   },
   "devDependencies": {
