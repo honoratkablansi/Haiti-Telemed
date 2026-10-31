@@ -206,3 +206,11 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Node and the demo
+node_modules/
+contract/src/managed/
+.demo-data/
+ui/dist/
+# Midnight.js private-state stores: keys and secrets, never commit
+midnight-level-db/
