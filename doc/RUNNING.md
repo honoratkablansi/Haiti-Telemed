@@ -88,13 +88,22 @@ Press the steps in order. "What an attacker sees" shows:
 
 For development, run `npm run serve` and `npm run ui` together, and open the address Vite prints.
 
+### 3c. One page per party
+
+The page also has one page per party, each entering its own data:
+
+- administrator, clinic, patient and researcher;
+- the public view.
+
+Choose one from the home page. [PARTY_INTERFACES.md](PARTY_INTERFACES.md#running-the-party-interfaces) gives a full run through them.
+
 ### 4. Check everything end to end
 
 ```sh
 npm run e2e --workspace backend
 ```
 
-It runs every step for both patients with real proofs and prints the time each step takes. Then it searches every submitted transaction and the public state, as raw bytes, for every secret, salt and private identifier. It exits with an error if anything is found.
+It runs every step for both patients with real proofs and prints the time each step takes. `npm run e2e:parties --workspace backend` does the same through the party pages' API: the administrator opens a study, the clinic records typed visits, the patient consents and answers, and the researcher reads the answers. Then it searches every submitted transaction and the public state, as raw bytes, for every secret, salt and private identifier. It exits with an error if anything is found.
 
 ## Commands
 

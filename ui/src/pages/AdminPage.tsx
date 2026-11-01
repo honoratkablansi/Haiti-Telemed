@@ -27,7 +27,7 @@ export default function AdminPage() {
     try {
       const status = await api.status(lang);
       setSetUp(status.setUp);
-      setClinics((await api.adminClinics()).clinics);
+      setClinics((await api.adminClinics(lang)).clinics);
       if (status.setUp) setStudies((await api.researcherStudies(lang)).studies);
       setError(null);
     } catch (err) {

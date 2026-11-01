@@ -129,7 +129,9 @@ npm run build --workspace ui
 npm run serve -- --fresh
 ```
 
-Wait for `Ready on undeployed` in the terminal, then open **http://127.0.0.1:8787**. The **[ FR ]** / **[ EN ]** button at the top right switches the page between English and French. Choose a synthetic patient, and press the steps in order, starting with **0. Set up**. Below the steps, "What an attacker sees" shows the contract's full public state, the researcher's answers and the clinic's record side by side. Stop the server with Ctrl+C.
+Wait for `Ready on undeployed` in the terminal, then open **http://127.0.0.1:8787**. The **[ FR ]** / **[ EN ]** button at the top right switches the page between English and French.
+
+The home page offers the **guided demo**, which runs every step in order on one page, and **one page per party**: administrator, clinic, patient, researcher and public view, where each party enters its own data. In the guided demo, choose a synthetic patient and press the steps in order, starting with **0. Set up**. For the party pages, see [doc/PARTY_INTERFACES.md](doc/PARTY_INTERFACES.md#running-the-party-interfaces). Below the steps, "What an attacker sees" shows the contract's full public state, the researcher's answers and the clinic's record side by side. Stop the server with Ctrl+C.
 
 Without `--fresh`, the page and the command line reuse the contract saved in `.demo-data/undeployed/`.
 

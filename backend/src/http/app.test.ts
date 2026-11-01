@@ -364,6 +364,12 @@ describe("the administrator's API", () => {
       ["Aquin Community Hospital", true],
       ["Satellite clinic 1", true],
     ]);
+    // The demo clinics' names follow the reader's language.
+    const fr = (await call("GET", "/api/admin/clinics?lang=fr")).json.clinics as Listed[];
+    expect(fr.map((c) => c.name)).toEqual([
+      "Hôpital communautaire d'Aquin",
+      "Clinique satellite 1",
+    ]);
   });
 
   it("registers a clinic by its ID, once, and keeps its name off the ledger", async () => {

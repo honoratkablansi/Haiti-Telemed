@@ -1,9 +1,10 @@
 # Interfaces for each party
 
-A description of the interfaces to build on the `party-interfaces` branch: one for each party, so each can enter their own data instead of the demo running everything with synthetic data. **The demo still uses synthetic data only**: these interfaces must not be used with real patient data until ethics approval (FIU) and a data-protection review are done.
+The interfaces for each party, so each enters their own data instead of the demo running everything with fixed synthetic visits. **They are built**: the six steps are tracked in the "Party interfaces" milestone (issues #18 to #23), and [how to run them](#running-the-party-interfaces) is below. The rest of this page is the design they follow. **The demo still uses synthetic data only**: these interfaces must not be used with real patient data until ethics approval (FIU) and a data-protection review are done.
 
 ## Table of contents
 
+- [Running the party interfaces](#running-the-party-interfaces)
 - [Overview](#overview)
 - [Rules for every interface](#rules-for-every-interface)
 - [1. Administrator (HRDF)](#1-administrator-hrdf)
@@ -12,8 +13,49 @@ A description of the interfaces to build on the `party-interfaces` branch: one f
 - [4. Researcher (FIU)](#4-researcher-fiu)
 - [5. Public view (anyone)](#5-public-view-anyone)
 - [Visit data: fields, units and limits](#visit-data-fields-units-and-limits)
-- [Backend: what exists and what is needed](#backend-what-exists-and-what-is-needed)
+- [Backend: the API](#backend-the-api)
 - [Suggested order of work](#suggested-order-of-work)
+
+## Running the party interfaces
+
+Start the backend and the page as for the guided demo ([RUNNING.md](RUNNING.md)):
+
+```sh
+npm run build --workspace ui
+npm run serve -- --fresh          # or --simulate, without a network
+```
+
+Open http://127.0.0.1:8787 and choose a page. A full run, in order:
+
+1. **Administrator** (`#/admin`): set up the demo. It deploys the contract, registers the two demo clinics and opens the FIU diabetes study. Open another study if you like.
+2. **Clinic** (`#/clinic`):
+   - press "use the card of Patient SYN-0001", or paste a pseudonym from the patient's page;
+   - fill the visit, or press "Fill with an example visit";
+   - check it, then record it.
+3. **Patient** (`#/patient`): the visit appears under My visits. Give consent for the study.
+4. **Researcher** (`#/researcher`): create a request and copy its code.
+5. **Patient**: paste the code, choose the visit, answer.
+6. **Researcher**: the answer appears, yes or no, with the participant's pseudonym.
+7. **Public view** (`#/public`): what anyone can read on the ledger.
+
+Each step with a proof takes 35 to 60 seconds on the devnet.
+
+Screenshots of each page, after a full run on the simulator:
+
+| Page | Night mode, English | Night mode, French |
+| --- | --- | --- |
+| Home: choose a page | [English](images/party-home-en.png) | [French](images/party-home-fr.png) |
+| Administrator | [English](images/party-admin-en.png) | [French](images/party-admin-fr.png) |
+| Clinic | [English](images/party-clinic-en.png) | [French](images/party-clinic-fr.png) |
+| Patient | [English](images/party-patient-en.png) | [French](images/party-patient-fr.png) |
+| Researcher | [English](images/party-researcher-en.png) | [French](images/party-researcher-fr.png) |
+| Public view | [English](images/party-public-en.png) | [French](images/party-public-fr.png) |
+
+To check the whole flow through these pages' API with real proofs, and the privacy of every transaction:
+
+```sh
+npm run e2e:parties --workspace backend
+```
 
 ## Overview
 
@@ -199,7 +241,7 @@ Everything else in the visit (patient details, date, language, the nurse → tri
 - Block more decimals than the field keeps, rather than silently rounding.
 - Every value is required for the commitment. If a lab isn't available yet, the visit stays a draft.
 
-## Backend: what exists and what is needed
+## Backend: the API
 
 **Today** (`backend/src/server.ts`): five step endpoints, all acting on the two fixed synthetic patients:
 
@@ -211,20 +253,23 @@ Everything else in the visit (patient details, date, language, the nurse → tri
 
 There are also two reading endpoints: `GET /api/status` and `GET /api/view`. All accept `?lang=en|fr`.
 
-**Needed for the new interfaces:**
+**Built for the party interfaces** (`backend/src/http/app.ts`):
 
 | Endpoint | For | Notes |
 | --- | --- | --- |
-| `POST /api/admin/clinics` with `{ clinicId, name }` | Administrator | Calls `registerClinic`; the name stays local |
+| `GET /api/admin/clinics` and `POST` with `{ clinicId, name }` | Administrator | The administrator's register; `POST` calls `registerClinic`, and the name stays local |
 | `POST /api/admin/studies` with `{ name, glucoseThreshold }` | Administrator | Calls `createStudy` |
 | `GET /api/clinic/:clinic/identity` | Clinic | The clinic's ID, to give to the administrator |
 | `POST /api/clinic/:clinic/visits` with the visit (JSON body) | Clinic | Validates with `toRecord`, stores the encrypted bundle, calls `recordVisit` |
 | `GET /api/clinic/:clinic/visits` | Clinic | The clinic's own visits, decrypted with its key |
+| `GET /api/clinic/example` and `GET /api/visit-fields` | Clinic | An example visit, and the fields' units and limits the form is drawn from |
 | `GET /api/patient/:patient/card` | Patient | The visit pseudonym |
 | `GET /api/patient/:patient/visits` | Patient | The patient's own copies |
+| `GET /api/patient/:patient/consents` | Patient | Each study, and whether the patient's consent is active |
 | `POST /api/patient/:patient/consents/:study` and `DELETE` on the same path | Patient | `grantConsent` and `revokeConsent` |
-| `POST /api/patient/:patient/answers` with `{ requestSecret, study }` | Patient | `proveEligibility` |
-| `POST /api/researcher/requests` with `{ study }` | Researcher | Generates and keeps the request secret, returns it to hand over |
+| `POST /api/patient/:patient/answers` with `{ code, visitId }` | Patient | `proveEligibility`, with the request code and a chosen visit |
+| `GET /api/researcher/studies` | Researcher | The studies, and one total of active consents for all of them |
+| `POST /api/researcher/requests` with `{ study }` | Researcher | Generates and keeps the request secret, returns its code to hand over |
 | `GET /api/researcher/requests` | Researcher | Each request's answer, read from the ledger by its key |
 
 `DemoSession` (`backend/src/demo/session.ts`) already has the building blocks:
