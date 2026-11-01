@@ -1,12 +1,22 @@
 /**
  * What an attacker sees, next to what the researcher and the clinic know. The data comes from
- * `attackerView`, shared by the terminal (printView) and the web page.
+ * `attackerView`, shared by the terminal (printView) and the web page. Labels and reasons are in
+ * the reader's language; data from the ledger is shown as it is stored.
  */
 import { bytesToHex } from "@noble/ciphers/utils.js";
+import { type Lang, type MessageKey, type Msg, msg, render } from "../i18n/messages.js";
 import { commitmentOf } from "../storage/bundle.js";
-import { type DemoSession, GLUCOSE_THRESHOLD, PARTY_LABELS, type PatientKey } from "./session.js";
+import {
+  clinicOf,
+  type DemoSession,
+  GLUCOSE_THRESHOLD,
+  type PatientKey,
+  partyLabel,
+  REF,
+  reasonMessage,
+} from "./session.js";
 
-export async function attackerView(session: DemoSession, patient: PatientKey) {
+export async function attackerView(session: DemoSession, patient: PatientKey, lang: Lang) {
   const ledger = await session.publicView();
   const bundle = session.clinicBundle(patient);
   const ciphertext = session.clinicCiphertext(patient);
@@ -36,20 +46,27 @@ export async function attackerView(session: DemoSession, patient: PatientKey) {
   }
 
   return {
-    patient: PARTY_LABELS[patient],
+    lang,
+    patient: partyLabel(patient, lang),
+    patientRef: render(REF[patient], lang),
     public: ledger,
     researcher: session.requests
       .filter((r) => r.patient === patient)
-      .map((r) => ({
-        requestKey: r.requestKey,
-        at: r.at,
-        answer: r.answer ? (r.answer.eligible ? "eligible" : "not eligible") : null,
-        participant: r.answer?.participant ?? null,
-        refusal: r.refusal,
-      })),
+      .map((r) => {
+        const reason = r.refusal ? reasonMessage(r.refusal) : null;
+        return {
+          requestKey: r.requestKey,
+          at: r.at,
+          /** "eligible", "not eligible", or null when there is no answer. */
+          answer: r.answer ? (r.answer.eligible ? "eligible" : "not eligible") : null,
+          participant: r.answer?.participant ?? null,
+          /** The contract's reason in the reader's language, or as the contract said it. */
+          refusal: reason ? render(reason, lang) : r.refusal,
+        };
+      }),
     clinic: bundle
       ? {
-          name: bundle.visit.clinic,
+          name: partyLabel(clinicOf(patient), lang),
           record: bundle.visit,
           salt: bundle.salt,
           commitment: bytesToHex(commitmentOf(bundle)),
@@ -66,73 +83,106 @@ export async function attackerView(session: DemoSession, patient: PatientKey) {
 const rule = (title: string) =>
   console.log(`\n${"─".repeat(4)} ${title} ${"─".repeat(Math.max(0, 70 - title.length))}`);
 
-export async function printView(session: DemoSession, patient: PatientKey) {
-  const view = await attackerView(session, patient);
+export async function printView(session: DemoSession, patient: PatientKey, lang: Lang) {
+  const view = await attackerView(session, patient, lang);
+  const t = (key: MessageKey, params?: Msg["params"]) => render(msg(key, params), lang);
   const p = view.public;
+  const out = (indent: number, text: string) => console.log(`${" ".repeat(indent)}${text}`);
 
-  rule("ANYONE READING THE PUBLIC LEDGER");
-  console.log(`  Network ${p.network}, contract ${p.contractAddress}`);
-  console.log(`  Full public state: ${p.bytes} bytes. Everything in it:`);
-  console.log(`    Administrator ID     ${p.admin.slice(0, 16)}…  (a hash of a secret)`);
-  console.log(
-    `    Registered clinics   ${p.clinics.count}  (which one recorded a visit is hidden)`,
-  );
-  console.log(
-    `    Visit commitments    ${p.visits.count}  (salted: they hide clinic, patient and record)`,
-  );
-  for (const s of p.studies)
-    console.log(
-      `    Study                "${s.name}", eligible if glucose ≥ ${s.glucoseThreshold} mg/dL`,
-    );
-  console.log(
-    `    Active consents      ${p.consents.length}${p.consents.map((c) => `\n      pseudonym ${c.slice(0, 16)}…`).join("")}`,
-  );
-  console.log(`    Answers              ${p.answers.length}`);
+  rule(t("view.public.heading"));
+  out(2, t("view.public.network", { network: p.network, contract: p.contractAddress ?? "" }));
+  out(2, t("view.public.size", { bytes: p.bytes }));
+  out(4, t("view.public.admin", { id: p.admin.slice(0, 16) }));
+  out(4, t("view.public.clinics", { count: p.clinics.count }));
+  out(4, t("view.public.visits", { count: p.visits.count }));
+  for (const s of p.studies) {
+    out(4, t("view.public.study", { name: s.name, threshold: s.glucoseThreshold }));
+  }
+  out(4, t("view.public.consents", { count: p.consents.length }));
+  for (const c of p.consents) out(6, t("view.public.pseudonym", { id: c.slice(0, 16) }));
+  out(4, t("view.public.answers", { count: p.answers.length }));
   for (const a of p.answers) {
-    console.log(
-      `      request ${a.requestKey.slice(0, 12)}…  pseudonym ${a.participant.slice(0, 12)}…  ${a.eligible ? "YES" : "NO"}`,
+    out(
+      6,
+      t("view.public.answer", {
+        key: a.requestKey.slice(0, 12),
+        pseudonym: a.participant.slice(0, 12),
+        answer: msg(a.eligible ? "view.yes" : "view.no"),
+      }),
     );
   }
-  console.log(
-    "  Not in it: names, IDs, glucose or any other value, the clinic of a visit, any secret or salt.",
-  );
+  out(2, t("view.public.notIn"));
 
-  rule(`THE ${PARTY_LABELS.researcher.toUpperCase()}`);
-  if (!view.researcher.length) console.log("  No request yet.");
+  rule(t("view.researcher.heading"));
+  if (!view.researcher.length) out(2, t("view.researcher.none"));
   for (const r of view.researcher) {
-    console.log(
-      `  Request ${r.requestKey.slice(0, 12)}…: ${r.answer ? `answer "${r.answer}"` : `no answer (${r.refusal})`}`,
+    const key = r.requestKey.slice(0, 12);
+    out(
+      2,
+      r.answer
+        ? t("view.researcher.answer", {
+            key,
+            answer: msg(
+              r.answer === "eligible" ? "eligibility.eligible" : "eligibility.notEligible",
+            ),
+          })
+        : t("view.researcher.refused", { key, reason: r.refusal ?? "" }),
     );
   }
-  console.log(
-    "  Learned one yes/no per answered request, checked by the network: no account at the clinic,",
-  );
-  console.log("  no trust in anyone's server, and nothing else about the patient.");
+  out(2, t("view.researcher.learned1"));
+  out(2, t("view.researcher.learned2"));
 
-  rule(`THE CLINIC: ${view.clinic?.name ?? "no visit yet"}`);
+  rule(t("view.clinic.heading", { name: view.clinic?.name ?? t("view.clinic.noVisit") }));
   if (view.clinic) {
-    const { triage: t, labs: l } = view.clinic.record;
-    console.log(
-      `  Full record of ${view.clinic.record.patient.syntheticId} (decrypted with the clinic's key):`,
+    const { triage: tr, labs: l } = view.clinic.record;
+    out(2, t("view.clinic.record", { id: view.clinic.record.patient.syntheticId }));
+    out(
+      4,
+      t("view.clinic.triage", {
+        hr: tr.heartRate,
+        spo2: tr.oxygen,
+        rr: tr.respiratoryRate,
+        systolic: tr.systolic,
+        diastolic: tr.diastolic,
+        temperature: tr.temperatureC,
+        bmi: tr.bmi,
+      }),
     );
-    console.log(
-      `    Triage  HR ${t.heartRate}, SpO2 ${t.oxygen}%, RR ${t.respiratoryRate}, BP ${t.systolic}/${t.diastolic}, ${t.temperatureC} °C, BMI ${t.bmi}`,
+    out(
+      4,
+      t("view.clinic.labs", {
+        glucose: l.glucose,
+        hdl: l.hdl,
+        ldl: l.ldl,
+        hct: l.hematocrit,
+        hb: l.hemoglobin,
+        creatinine: l.creatinine,
+      }),
     );
-    console.log(
-      `    Labs    glucose ${l.glucose}, HDL ${l.hdl}, LDL ${l.ldl}, Hct ${l.hematocrit}%, Hb ${l.hemoglobin}, creatinine ${l.creatinine}`,
-    );
-    console.log(
-      `  On disk: ${view.clinic.encryptedBytes} encrypted bytes, ${view.clinic.encryptedPreview.slice(0, 48)}…`,
+    out(
+      2,
+      t("view.clinic.disk", {
+        bytes: view.clinic.encryptedBytes,
+        preview: view.clinic.encryptedPreview.slice(0, 48),
+      }),
     );
   }
 
   if (view.tamper) {
-    rule("CAN THE RECORD BE CHANGED AFTERWARDS?");
-    console.log(
-      `  Real record (glucose ${view.tamper.original}): ${view.tamper.originalMatches ? "matches a commitment on the ledger" : "NOT FOUND"}`,
+    rule(t("view.tamper.heading"));
+    out(
+      2,
+      t("view.tamper.real", {
+        glucose: view.tamper.original,
+        result: msg(view.tamper.originalMatches ? "view.tamper.matches" : "view.tamper.notFound"),
+      }),
     );
-    console.log(
-      `  Changed to glucose ${view.tamper.changed}: ${view.tamper.matchesLedger ? "MATCHES (unexpected)" : "matches nothing on the ledger, so no proof can use it"}`,
+    out(
+      2,
+      t("view.tamper.changed", {
+        glucose: view.tamper.changed,
+        result: msg(view.tamper.matchesLedger ? "view.tamper.unexpected" : "view.tamper.nothing"),
+      }),
     );
   }
   console.log("");

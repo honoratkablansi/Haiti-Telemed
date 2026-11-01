@@ -12,10 +12,12 @@ import { bytesToHex, hexToBytes, randomBytes } from "@noble/ciphers/utils.js";
 import { utf8ToBytes } from "@noble/hashes/utils.js";
 import { type Answer, type PrivateState, pureCircuits } from "@telesphoros/contract";
 import { generateVisits, SYNTHETIC_NOTICE, type Visit } from "../data/synthetic.js";
+import { type Lang, type MessageKey, type Msg, msg, render } from "../i18n/messages.js";
 import { commitmentOf, newBundle, openingOf, type VisitBundle } from "../storage/bundle.js";
 import { clinicKey, FolderStore } from "../storage/store.js";
 import type { CallReceipt, CircuitArgs, CircuitName, Executor } from "./executor.js";
 
+/** The study's name in English, which is also its on-chain ID. Shown translated as study.name. */
 export const STUDY_NAME = "FIU diabetes study";
 /** mg/dL: the usual fasting-glucose threshold for diabetes. */
 export const GLUCOSE_THRESHOLD = 126;
@@ -24,14 +26,34 @@ export type PartyKey = "admin" | "hospital" | "satellite" | "patient1" | "patien
 export type PatientKey = "patient1" | "patient2";
 type ClinicKey = "hospital" | "satellite";
 
-export const PARTY_LABELS: Record<PartyKey | "researcher", string> = {
-  admin: "HRDF administrator",
-  hospital: "Aquin Community Hospital",
-  satellite: "Satellite clinic 1",
-  patient1: "Patient SYN-0001",
-  patient2: "Patient SYN-0002",
-  researcher: "FIU researcher",
+export type PartyName = PartyKey | "researcher";
+
+/** Each party's name, as a message: translated wherever it appears. */
+export const PARTY: Record<PartyName, Msg> = {
+  admin: msg("party.admin"),
+  hospital: msg("party.hospital"),
+  satellite: msg("party.satellite"),
+  patient1: msg("party.patient1"),
+  patient2: msg("party.patient2"),
+  researcher: msg("party.researcher"),
 };
+
+/** Each party as named inside a sentence: in French, with its article ("la clinique satellite 1"). */
+export const REF: Record<PartyName, Msg> = {
+  admin: msg("ref.admin"),
+  hospital: msg("ref.hospital"),
+  satellite: msg("ref.satellite"),
+  patient1: msg("ref.patient1"),
+  patient2: msg("ref.patient2"),
+  researcher: msg("ref.researcher"),
+};
+
+/** Each party's name in English, for logs and the end-to-end check. */
+export const PARTY_LABELS = Object.fromEntries(
+  Object.entries(PARTY).map(([key, label]) => [key, render(label, "en")]),
+) as Record<PartyName, string>;
+
+export const partyLabel = (party: PartyName, lang: Lang) => render(PARTY[party], lang);
 
 /** Which synthetic visit each patient gets, and which clinic records it. */
 const PATIENT_VISITS: Record<PatientKey, { index: number; clinic: ClinicKey }> = {
@@ -39,24 +61,60 @@ const PATIENT_VISITS: Record<PatientKey, { index: number; clinic: ClinicKey }> =
   patient2: { index: 1, clinic: "satellite" },
 };
 
-/** One party's view after a step: what they hold or learned. */
-export type Knowledge = { party: string; knows: string[] };
+/** The clinic that records `patient`'s visit in the demo. */
+export const clinicOf = (patient: PatientKey): PartyKey => PATIENT_VISITS[patient].clinic;
 
-/** What a step did, for the CLI and the web page. */
+/** One party's view after a step: what they hold or learned. */
+export type Knowledge = { party: Msg; knows: Msg[] };
+
+/** What a step did, as messages: render it with `renderReport` in the reader's language. */
 export type StepReport = {
   step: string;
-  title: string;
+  title: Msg;
   ok: boolean;
   /** What happened, in order. */
-  actions: string[];
+  actions: Msg[];
   /** What each party knows after the step. */
   knowledge: Knowledge[];
   /** What anyone reading the public ledger learned from this step. */
-  public: string[];
+  public: Msg[];
   txIds: string[];
-  /** Set when the step was refused, with the contract's reason. */
+  /** Set when the step was refused: the contract's reason, in English, as the contract says it. */
   refusal?: string;
 };
+
+/** A step report rendered in one language, for the CLI and the web page. */
+export type RenderedReport = Omit<StepReport, "title" | "actions" | "knowledge" | "public"> & {
+  title: string;
+  actions: string[];
+  knowledge: { party: string; knows: string[] }[];
+  public: string[];
+};
+
+export function renderReport(report: StepReport, lang: Lang): RenderedReport {
+  const r = (m: Msg) => render(m, lang);
+  return {
+    ...report,
+    title: r(report.title),
+    actions: report.actions.map(r),
+    knowledge: report.knowledge.map((k) => ({ party: r(k.party), knows: k.knows.map(r) })),
+    public: report.public.map(r),
+  };
+}
+
+/** The contract's refusal reasons that the demo explains. */
+const REASONS = [
+  "no active consent for this study",
+  "consent already given",
+  "the record does not match a recorded visit",
+  "request already answered",
+  "no such study",
+  "no visit on this device",
+] as const;
+
+/** The message for one of the contract's refusal reasons, or null for an unknown one. */
+export const reasonMessage = (reason: string): Msg | null =>
+  (REASONS as readonly string[]).includes(reason) ? msg(`reason.${reason}` as MessageKey) : null;
 
 type EligibilityRequest = {
   patient: PatientKey;
@@ -248,43 +306,43 @@ export class DemoSession {
   /** Deploys the contract, registers both clinics and opens the demo study. */
   async setup(): Promise<StepReport> {
     const txIds: string[] = [];
-    const actions: string[] = [];
+    const actions: Msg[] = [];
     if (!this.data.contractAddress) {
       this.data.contractAddress = await this.executor.deploy(
         this.state("admin"),
         this.id("admin", "admin"),
       );
-      actions.push(`Deployed the contract at ${this.data.contractAddress} (${this.network}).`);
+      actions.push(
+        msg("setup.deployed", { address: this.data.contractAddress, network: this.network }),
+      );
       this.save();
     }
     if (!this.data.setupDone) {
       for (const clinic of ["hospital", "satellite"] as const) {
         txIds.push(await this.run("setup", "admin", "registerClinic", this.id(clinic, "clinic")));
-        actions.push(`The administrator registered ${PARTY_LABELS[clinic]} by its clinic ID.`);
+        actions.push(msg("setup.registered", { clinic: REF[clinic] }));
       }
       txIds.push(
         await this.run("setup", "admin", "createStudy", this.studyId, BigInt(GLUCOSE_THRESHOLD)),
       );
-      actions.push(
-        `The administrator opened the "${STUDY_NAME}": eligible if glucose ≥ ${GLUCOSE_THRESHOLD} mg/dL.`,
-      );
+      actions.push(msg("setup.opened", { study: msg("study.name"), threshold: GLUCOSE_THRESHOLD }));
       this.data.setupDone = true;
       this.save();
     }
     return {
       step: "setup",
-      title: "Set up: deploy, register two clinics, open the study",
+      title: msg("setup.title"),
       ok: true,
-      actions: actions.length ? actions : ["Already set up."],
+      actions: actions.length ? actions : [msg("setup.already")],
       knowledge: [
-        { party: PARTY_LABELS.admin, knows: ["Their own secret", "Both clinic IDs"] },
-        { party: PARTY_LABELS.hospital, knows: ["Their own secret"] },
-        { party: PARTY_LABELS.satellite, knows: ["Their own secret"] },
+        { party: PARTY.admin, knows: [msg("setup.knows.ownSecret"), msg("setup.knows.clinicIds")] },
+        { party: PARTY.hospital, knows: [msg("setup.knows.ownSecret")] },
+        { party: PARTY.satellite, knows: [msg("setup.knows.ownSecret")] },
       ],
       public: [
-        "The administrator's ID (a hash of their secret)",
-        "Two clinic IDs (hashes of the clinics' secrets)",
-        `The study and its rule: glucose ≥ ${GLUCOSE_THRESHOLD} mg/dL`,
+        msg("setup.public.admin"),
+        msg("setup.public.clinics"),
+        msg("setup.public.study", { threshold: GLUCOSE_THRESHOLD }),
       ],
       txIds,
     };
@@ -294,16 +352,14 @@ export class DemoSession {
 
   async recordVisit(patient: PatientKey): Promise<StepReport> {
     const { clinic } = PATIENT_VISITS[patient];
-    const title = `1. ${PARTY_LABELS[clinic]} records a visit for ${PARTY_LABELS[patient]}`;
+    const title = msg("visit.title", { clinic: REF[clinic], patient: REF[patient] });
     const existing = this.data.visits[patient];
     if (existing) {
       return {
         step: "record-visit",
         title,
         ok: true,
-        actions: [
-          `Already recorded: commitment ${short(existing.commitment)}. The demo keeps one visit per patient.`,
-        ],
+        actions: [msg("visit.already", { commitment: short(existing.commitment) })],
         knowledge: [],
         public: [],
         txIds: [],
@@ -334,24 +390,25 @@ export class DemoSession {
       title,
       ok: true,
       actions: [
-        `Synthetic visit: glucose ${visit.labs.glucose} mg/dL, blood pressure ${visit.triage.systolic}/${visit.triage.diastolic}, and the other mind-map fields.`,
-        `The clinic encrypted the full record and stored it off-chain as ${bundleId}.bundle.`,
-        "The clinic proved it is a registered clinic, without revealing which one.",
-        `Only the salted commitment ${short(commitment)} went on-chain.`,
-        "The clinic handed the patient their copy of the visit and its salt.",
+        msg("visit.synthetic", {
+          glucose: visit.labs.glucose,
+          systolic: visit.triage.systolic,
+          diastolic: visit.triage.diastolic,
+        }),
+        msg("visit.encrypted", { file: `${bundleId}.bundle` }),
+        msg("visit.proved"),
+        msg("visit.onChain", { commitment: short(commitment) }),
+        msg("visit.handed"),
       ],
       knowledge: [
         {
-          party: PARTY_LABELS[clinic],
-          knows: ["The full record (decrypted with its key)", "The salt"],
+          party: PARTY[clinic],
+          knows: [msg("visit.knows.clinicRecord"), msg("visit.knows.clinicSalt")],
         },
-        { party: PARTY_LABELS[patient], knows: ["Their copy of the record and the salt"] },
-        { party: PARTY_LABELS.researcher, knows: ["Nothing"] },
+        { party: PARTY[patient], knows: [msg("visit.knows.patientCopy")] },
+        { party: PARTY.researcher, knows: [msg("visit.knows.nothing")] },
       ],
-      public: [
-        "A new commitment in the visits tree (it hides the clinic, the patient and the record)",
-        "That some registered clinic recorded a visit, and when",
-      ],
+      public: [msg("visit.public.commitment"), msg("visit.public.when")],
       txIds: [txId],
     };
   }
@@ -373,35 +430,25 @@ export class DemoSession {
     const grant = circuit === "grantConsent";
     const step = grant ? "consent-grant" : "consent-revoke";
     const title = grant
-      ? `2. ${PARTY_LABELS[patient]} consents to the ${STUDY_NAME}`
-      : `4. ${PARTY_LABELS[patient]} withdraws consent`;
+      ? msg("consent.grant.title", { patient: REF[patient], study: msg("study.name") })
+      : msg("consent.revoke.title", { patient: REF[patient] });
     try {
       const txId = await this.run(step, patient, circuit, this.studyId);
       this.save();
+      const pseudonym = short(this.pseudonym(patient));
       return {
         step,
         title,
         ok: true,
-        actions: [
-          grant
-            ? `The patient's device computed their pseudonym for this study, ${short(this.pseudonym(patient))}, and added it to the consents.`
-            : `The patient's device proved it holds the secret behind ${short(this.pseudonym(patient))} and removed it from the consents.`,
-        ],
+        actions: [msg(grant ? "consent.grant.action" : "consent.revoke.action", { pseudonym })],
         knowledge: [
+          { party: PARTY[patient], knows: [msg("consent.knows.patient")] },
           {
-            party: PARTY_LABELS[patient],
-            knows: ["Their secret and their pseudonym for this study"],
-          },
-          {
-            party: PARTY_LABELS.researcher,
-            knows: [grant ? "One more participant has consented" : "One participant withdrew"],
+            party: PARTY.researcher,
+            knows: [msg(grant ? "consent.knows.grant" : "consent.knows.revoke")],
           },
         ],
-        public: [
-          grant
-            ? "A pseudonym joined the study's consents (it can't be linked to the patient or to other studies)"
-            : "A pseudonym left the study's consents",
-        ],
+        public: [msg(grant ? "consent.public.grant" : "consent.public.revoke")],
         txIds: [txId],
       };
     } catch (err) {
@@ -424,7 +471,7 @@ export class DemoSession {
       refusal: null,
     };
     this.data.requests.push(request);
-    const title = `3. The ${PARTY_LABELS.researcher} asks whether ${PARTY_LABELS[patient]} qualifies`;
+    const title = msg("eligibility.title", { researcher: REF.researcher, patient: REF[patient] });
     try {
       const txId = await this.run(
         "check-eligibility",
@@ -442,22 +489,26 @@ export class DemoSession {
         title,
         ok: true,
         actions: [
-          `The researcher sent the patient a random request secret; only its key, ${short(request.requestKey)}, will be public.`,
-          "The patient's device proved: active consent, a visit recorded by a registered clinic that matches their copy, and the glucose comparison.",
-          `The researcher read the answer from the ledger: ${answer.eligible ? "YES, eligible" : "NO, not eligible"}.`,
+          msg("eligibility.request", { key: short(request.requestKey) }),
+          msg("eligibility.proved"),
+          msg("eligibility.read", {
+            answer: msg(answer.eligible ? "eligibility.yes" : "eligibility.no"),
+          }),
         ],
         knowledge: [
           {
-            party: PARTY_LABELS.researcher,
+            party: PARTY.researcher,
             knows: [
-              `The answer: ${answer.eligible ? "eligible" : "not eligible"}`,
-              `The participant's pseudonym ${short(request.answer.participant)}`,
-              "Not the glucose value, not the record, not the clinic, not who the patient is",
+              msg("eligibility.knows.answer", {
+                answer: msg(answer.eligible ? "eligibility.eligible" : "eligibility.notEligible"),
+              }),
+              msg("eligibility.knows.pseudonym", { pseudonym: short(request.answer.participant) }),
+              msg("eligibility.knows.notThe"),
             ],
           },
-          { party: PARTY_LABELS[patient], knows: ["Everything about their own visit, as before"] },
+          { party: PARTY[patient], knows: [msg("eligibility.knows.patient")] },
         ],
-        public: ["The request key, the study, the participant's pseudonym and yes or no"],
+        public: [msg("eligibility.public")],
         txIds: [txId],
       };
     } catch (err) {
@@ -466,31 +517,22 @@ export class DemoSession {
       this.save();
       return {
         ...report,
-        knowledge: [
-          { party: PARTY_LABELS.researcher, knows: ["No answer: the request is refused"] },
-        ],
+        knowledge: [{ party: PARTY.researcher, knows: [msg("eligibility.knows.refused")] }],
       };
     }
   }
 
-  private refused(step: string, title: string, err: unknown): StepReport {
+  private refused(step: string, title: Msg, err: unknown): StepReport {
     const message = err instanceof Error ? err.message : String(err);
-    const known = [
-      "no active consent for this study",
-      "consent already given",
-      "the record does not match a recorded visit",
-      "request already answered",
-      "no such study",
-      "no visit on this device",
-    ].find((reason) => message.includes(reason));
+    const known = REASONS.find((reason) => message.includes(reason));
     if (!known) throw err;
     return {
       step,
       title,
       ok: false,
-      actions: [`Refused by the contract: ${known}.`],
+      actions: [msg("refused.action", { reason: msg(`reason.${known}`) })],
       knowledge: [],
-      public: ["Nothing: a refused proof never reaches the ledger"],
+      public: [msg("refused.public")],
       txIds: [],
       refusal: known,
     };

@@ -27,12 +27,14 @@ async function timed(
   const start = performance.now();
   const report = await run();
   const seconds = Number(((performance.now() - start) / 1000).toFixed(1));
-  const answer = report.actions.find((a) => a.includes("read the answer"));
+  // The answer the researcher read, from the report's structured message (not its wording).
+  const read = report.actions.find((a) => a.key === "eligibility.read")?.params?.answer;
+  const answerKey = typeof read === "object" ? read.key : undefined;
   const result = !report.ok
     ? `refused: ${report.refusal}`
-    : answer?.includes("YES")
+    : answerKey === "eligibility.yes"
       ? "yes"
-      : answer?.includes("NO")
+      : answerKey === "eligibility.no"
         ? "no"
         : "ok";
   timings.push({ step: label, seconds, result });

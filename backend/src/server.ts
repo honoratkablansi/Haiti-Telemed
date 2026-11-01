@@ -17,12 +17,14 @@ import { createExecutor } from "./demo/connect.js";
 import {
   DemoSession,
   GLUCOSE_THRESHOLD,
-  PARTY_LABELS,
   type PatientKey,
+  partyLabel,
+  renderReport,
   STUDY_NAME,
   type StepReport,
 } from "./demo/session.js";
 import { attackerView } from "./demo/view.js";
+import { isLang, type Lang, msg, render } from "./i18n/messages.js";
 
 const args = process.argv.slice(2);
 const simulate = args.includes("--simulate");
@@ -56,7 +58,10 @@ const patientOf = (value: unknown): PatientKey => {
   return value;
 };
 
-function status() {
+/** The reader's language, from `?lang=en` or `?lang=fr` on any request; English by default. */
+const langOf = (value: unknown): Lang => (isLang(value) ? value : "en");
+
+function status(lang: Lang) {
   return {
     notice: SYNTHETIC_NOTICE,
     starting,
@@ -65,15 +70,19 @@ function status() {
       session?.network ?? (simulate ? "simulator" : (process.env.MIDNIGHT_NETWORK ?? "undeployed")),
     contractAddress: session?.contractAddress ?? null,
     setUp: session?.isSetUp ?? false,
-    study: { name: STUDY_NAME, glucoseThreshold: GLUCOSE_THRESHOLD },
-    parties: PARTY_LABELS,
+    lang,
+    study: {
+      id: STUDY_NAME,
+      name: render(msg("study.name"), lang),
+      glucoseThreshold: GLUCOSE_THRESHOLD,
+    },
     patients: (["patient1", "patient2"] as const).map((key) => ({
       key,
-      label: PARTY_LABELS[key],
+      label: partyLabel(key, lang),
       hasVisit: session?.hasVisit(key) ?? false,
       glucose: session?.syntheticVisit(key).labs.glucose ?? null,
     })),
-    history: history.map((report, seq) => ({ ...report, seq })),
+    history: history.map((report, seq) => ({ ...renderReport(report, lang), seq })),
   };
 }
 
@@ -81,6 +90,7 @@ function status() {
 async function step(
   res: ServerResponse,
   label: string,
+  lang: Lang,
   run: (s: DemoSession) => Promise<StepReport>,
 ) {
   if (!session) return send(res, 503, { error: starting ?? "not ready" });
@@ -89,7 +99,7 @@ async function step(
   try {
     const report = await run(session);
     history.push(report);
-    send(res, 200, report);
+    send(res, 200, { ...renderReport(report, lang), seq: history.length - 1 });
   } catch (err) {
     send(res, 500, { error: err instanceof Error ? err.message : String(err) });
   } finally {
@@ -120,28 +130,35 @@ function serveStatic(res: ServerResponse, path: string) {
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://localhost");
   try {
-    if (req.method === "GET" && url.pathname === "/api/status") return send(res, 200, status());
+    const lang = langOf(url.searchParams.get("lang"));
+    if (req.method === "GET" && url.pathname === "/api/status") return send(res, 200, status(lang));
     if (req.method === "GET" && url.pathname === "/api/view") {
       if (!session?.isSetUp) return send(res, 409, { error: "Set up the demo first." });
       return send(
         res,
         200,
-        await attackerView(session, patientOf(url.searchParams.get("patient") ?? "patient1")),
+        await attackerView(session, patientOf(url.searchParams.get("patient") ?? "patient1"), lang),
       );
     }
     if (req.method === "POST" && url.pathname.startsWith("/api/")) {
       const input = await body(req);
       switch (url.pathname) {
         case "/api/setup":
-          return step(res, "Setting up", (s) => s.setup());
+          return step(res, "Setting up", lang, (s) => s.setup());
         case "/api/record-visit":
-          return step(res, "Recording the visit", (s) => s.recordVisit(patientOf(input.patient)));
+          return step(res, "Recording the visit", lang, (s) =>
+            s.recordVisit(patientOf(input.patient)),
+          );
         case "/api/consent-grant":
-          return step(res, "Granting consent", (s) => s.grantConsent(patientOf(input.patient)));
+          return step(res, "Granting consent", lang, (s) =>
+            s.grantConsent(patientOf(input.patient)),
+          );
         case "/api/consent-revoke":
-          return step(res, "Withdrawing consent", (s) => s.revokeConsent(patientOf(input.patient)));
+          return step(res, "Withdrawing consent", lang, (s) =>
+            s.revokeConsent(patientOf(input.patient)),
+          );
         case "/api/check-eligibility":
-          return step(res, "Proving eligibility", (s) =>
+          return step(res, "Proving eligibility", lang, (s) =>
             s.checkEligibility(patientOf(input.patient)),
           );
       }

@@ -17,13 +17,21 @@
  *   --network <id>            undeployed (local devnet, default) or preprod
  *   --fresh                   Forget the saved session and start a new contract
  *   --no-pause                Don't wait for Enter between demo steps
+ *   --lang en|fr              Language of the steps and the view (default: en)
  */
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { SYNTHETIC_NOTICE } from "./data/synthetic.js";
 import { createExecutor } from "./demo/connect.js";
-import { DemoSession, PARTY_LABELS, type PatientKey, type StepReport } from "./demo/session.js";
+import {
+  DemoSession,
+  type PatientKey,
+  REF,
+  type RenderedReport,
+  renderReport,
+  type StepReport,
+} from "./demo/session.js";
 import { printView } from "./demo/view.js";
+import { isLang, type Lang, type MessageKey, type Msg, msg, render } from "./i18n/messages.js";
 
 const DATA = join(import.meta.dirname, "..", "..", ".demo-data");
 
@@ -34,6 +42,7 @@ type Options = {
   simulate: boolean;
   fresh: boolean;
   pause: boolean;
+  lang: Lang;
 };
 
 function parse(argv: string[]): Options {
@@ -44,6 +53,7 @@ function parse(argv: string[]): Options {
     simulate: false,
     fresh: false,
     pause: process.stdin.isTTY === true,
+    lang: "en",
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -54,7 +64,11 @@ function parse(argv: string[]): Options {
     } else if (arg === "--simulate") options.simulate = true;
     else if (arg === "--fresh") options.fresh = true;
     else if (arg === "--no-pause") options.pause = false;
-    else if (arg === "--network") {
+    else if (arg === "--lang") {
+      const value = argv[++i];
+      if (!isLang(value)) throw new Error("--lang must be en or fr");
+      options.lang = value;
+    } else if (arg === "--network") {
       const value = argv[++i];
       if (!value) throw new Error("--network needs a value");
       process.env.MIDNIGHT_NETWORK = value;
@@ -68,43 +82,49 @@ function parse(argv: string[]): Options {
 const bold = (s: string) => (process.stdout.isTTY ? `\x1b[1m${s}\x1b[0m` : s);
 const dim = (s: string) => (process.stdout.isTTY ? `\x1b[2m${s}\x1b[0m` : s);
 
-export function printReport(report: StepReport) {
-  console.log(`\n${bold(report.title)}${report.ok ? "" : bold("  [REFUSED]")}`);
+export function printReport(report: RenderedReport, lang: Lang) {
+  const t = (key: MessageKey) => render(msg(key), lang);
+  console.log(`\n${bold(report.title)}${report.ok ? "" : bold(`  [${t("cli.refused")}]`)}`);
   for (const action of report.actions) console.log(`  • ${action}`);
   if (report.knowledge.length) {
-    console.log(dim("  Who knows what:"));
-    for (const k of report.knowledge) console.log(`    ${k.party}: ${k.knows.join("; ")}`);
+    console.log(dim(`  ${t("cli.whoKnows")}`));
+    // French puts a space before a colon and a semicolon.
+    const [colon, semicolon] = lang === "fr" ? [" : ", " ; "] : [": ", "; "];
+    for (const k of report.knowledge) {
+      console.log(`    ${k.party}${colon}${k.knows.join(semicolon)}`);
+    }
   }
   if (report.public.length) {
-    console.log(dim("  Public ledger:"));
+    console.log(dim(`  ${t("cli.publicLedger")}`));
     for (const p of report.public) console.log(`    ${p}`);
   }
   for (const tx of report.txIds) console.log(dim(`  tx ${tx}`));
 }
 
-async function pause(enabled: boolean, next: string) {
+async function pause(enabled: boolean, next: Msg, lang: Lang) {
   if (!enabled) return;
   const rl = createInterface({ input: process.stdin, output: process.stdout });
-  await rl.question(dim(`\nPress Enter for: ${next} `));
+  await rl.question(dim(`\n${render(msg("cli.pressEnter", { next }), lang)} `));
   rl.close();
 }
 
 async function demo(session: DemoSession, options: Options) {
   const p = options.patient;
-  const steps: [string, () => Promise<StepReport>][] = [
-    ["set up", () => session.setup()],
-    [`1. record a visit for ${PARTY_LABELS[p]}`, () => session.recordVisit(p)],
-    ["2. the patient consents", () => session.grantConsent(p)],
-    ["3. the researcher asks", () => session.checkEligibility(p)],
-    ["4. the patient withdraws consent", () => session.revokeConsent(p)],
-    ["3 again: the same request now fails", () => session.checkEligibility(p)],
+  const { lang } = options;
+  const steps: [Msg, () => Promise<StepReport>][] = [
+    [msg("cli.next.setup"), () => session.setup()],
+    [msg("cli.next.visit", { patient: REF[p] }), () => session.recordVisit(p)],
+    [msg("cli.next.consent"), () => session.grantConsent(p)],
+    [msg("cli.next.ask"), () => session.checkEligibility(p)],
+    [msg("cli.next.withdraw"), () => session.revokeConsent(p)],
+    [msg("cli.next.again"), () => session.checkEligibility(p)],
   ];
   for (const [label, step] of steps) {
-    await pause(options.pause, label);
-    printReport(await step());
+    await pause(options.pause, label, lang);
+    printReport(renderReport(await step(), lang), lang);
   }
-  await pause(options.pause, "what an attacker sees");
-  await printView(session, p);
+  await pause(options.pause, msg("cli.next.view"), lang);
+  await printView(session, p, lang);
 }
 
 async function main() {
@@ -117,27 +137,31 @@ async function main() {
   if (options.simulate && options.command !== "demo") {
     throw new Error("--simulate keeps the contract in memory, so it only works with `demo`");
   }
-  console.log(dim(SYNTHETIC_NOTICE));
+  console.log(dim(render(msg("notice"), options.lang)));
   const executor = await createExecutor(options.simulate, (m) => console.log(dim(m)));
   const session = await DemoSession.open(executor, DATA, options.fresh);
   try {
-    if (session.contractAddress) console.log(dim(`Contract: ${session.contractAddress}`));
+    const { lang } = options;
+    const show = (report: StepReport) => printReport(renderReport(report, lang), lang);
+    if (session.contractAddress) {
+      console.log(dim(render(msg("cli.contract", { address: session.contractAddress }), lang)));
+    }
     const needSetup = () => {
       if (!session.isSetUp) throw new Error("Run `npm run cli -- deploy` first.");
     };
     switch (options.command) {
       case "deploy":
-        printReport(await session.setup());
+        show(await session.setup());
         break;
       case "record-visit":
         needSetup();
-        printReport(await session.recordVisit(options.patient));
+        show(await session.recordVisit(options.patient));
         break;
       case "consent": {
         needSetup();
         const [action] = options.rest;
         if (action !== "grant" && action !== "revoke") throw new Error("consent grant|revoke");
-        printReport(
+        show(
           action === "grant"
             ? await session.grantConsent(options.patient)
             : await session.revokeConsent(options.patient),
@@ -151,11 +175,11 @@ async function main() {
             "No visit for this patient yet. Run `npm run cli -- record-visit` first.",
           );
         }
-        printReport(await session.checkEligibility(options.patient));
+        show(await session.checkEligibility(options.patient));
         break;
       case "view":
         needSetup();
-        await printView(session, options.patient);
+        await printView(session, options.patient, lang);
         break;
       case "demo":
         await demo(session, options);
