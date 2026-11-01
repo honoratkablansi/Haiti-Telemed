@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import moonIcon from "../assets/icons/moon.svg";
 import sunIcon from "../assets/icons/sun.svg";
 import { cssUrl } from "../lib/cssUrl";
-import { useT } from "../lib/i18n";
+import { currentLang, SWITCH_TEXT, subscribeLang } from "../lib/lang";
 import { currentTheme, setTheme, subscribeTheme } from "../lib/theme";
 
 /**
@@ -12,7 +12,7 @@ import { currentTheme, setTheme, subscribeTheme } from "../lib/theme";
  */
 export default function ThemeToggle({ className = "" }: { className?: string }) {
   const theme = useSyncExternalStore(subscribeTheme, currentTheme);
-  const { t } = useT();
+  const text = SWITCH_TEXT[useSyncExternalStore(subscribeLang, currentLang)];
   const night = theme === "dark";
   const mask = cssUrl(night ? moonIcon : sunIcon);
 
@@ -21,8 +21,8 @@ export default function ThemeToggle({ className = "" }: { className?: string }) 
       type="button"
       role="switch"
       aria-checked={night}
-      aria-label={t("theme.label")}
-      title={night ? t("theme.toLight") : t("theme.toNight")}
+      aria-label={text.themeLabel}
+      title={night ? text.toLight : text.toNight}
       className={`bracketed theme-toggle ${className}`.trim()}
       onClick={() => setTheme(night ? "light" : "dark")}
     >

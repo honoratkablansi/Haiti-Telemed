@@ -15,6 +15,12 @@ pkgs.mkShell {
     pkgs.cacert # CA certificates, so npm can reach its registry even in `nix-shell --pure`
   ];
 
+  # The browsers for the production page's browser tests (npm run test:browser). Playwright's own
+  # downloads don't run on NixOS; these are built for it, at the version ui/package.json pins
+  # (@playwright/test 1.59.1). Keep the two in step.
+  PLAYWRIGHT_BROWSERS_PATH = pkgs.playwright-driver.browsers;
+  PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
+
   shellHook = ''
     # The Compact installer puts `compact` in ~/.local/bin.
     export PATH="$HOME/.local/bin:$PATH"

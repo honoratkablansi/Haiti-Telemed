@@ -2,17 +2,16 @@
   English and French. Until you pick one with the switch, the page follows the browser's language
   (French if the browser prefers French, otherwise English). Your pick is saved in this browser,
   like the light / night mode, and sets <html lang> so screen readers read the page in the right
-  language. A small script in index.html applies it before the page is drawn: keep KEY in sync.
+  language. A small script in index.html applies it before the page is drawn. The pick itself is
+  kept in lib/lang.ts, shared with the production page.
 
   The page's own text is below. The steps' reports come from the demo backend already translated:
   the page asks for them in its current language.
 */
 import { useSyncExternalStore } from "react";
+import { currentLang, type Lang, subscribeLang } from "./lang";
 
-export type Lang = "en" | "fr";
-
-const KEY = "lang";
-const listeners = new Set<() => void>();
+export { currentLang, type Lang, setLang, subscribeLang } from "./lang";
 
 const en = {
   "brand.second": "data protection demo",
@@ -195,11 +194,6 @@ const en = {
     "the study's name and its rule. Researchers and patients need to know what a yes means.",
   "admin.open": "Open the study",
   "problem.duplicate": "Already registered.",
-  "lang.switch": "Passer en français",
-  "lang.code": "FR",
-  "theme.label": "Night mode",
-  "theme.toLight": "Switch to light mode",
-  "theme.toNight": "Switch to night mode",
 
   title: "Prove it, without showing it.",
   lede: "A clinic in Aquin records a visit. A researcher at FIU needs to know one thing: does this patient qualify for the diabetes study, and have they agreed? With Midnight the researcher gets a yes or no it can check for itself, without an account at the clinic, and without ever seeing who the patient is or what the record says.",
@@ -491,11 +485,6 @@ const fr: Record<Key, string> = {
     "le nom de l'étude et sa règle. Les équipes de recherche et les patients doivent savoir ce que signifie un oui.",
   "admin.open": "Ouvrir l'étude",
   "problem.duplicate": "Déjà enregistrée.",
-  "lang.switch": "Switch to English",
-  "lang.code": "EN",
-  "theme.label": "Mode nuit",
-  "theme.toLight": "Passer en mode clair",
-  "theme.toNight": "Passer en mode nuit",
 
   title: "Le prouver, sans le montrer.",
   lede: "Une clinique d'Aquin enregistre une consultation. Une équipe de recherche de la FIU a besoin de savoir une seule chose : ce patient remplit-il les critères de l'étude sur le diabète, et a-t-il donné son accord ? Avec Midnight, l'équipe de recherche obtient un oui ou un non qu'elle peut vérifier elle-même, sans compte à la clinique, et sans jamais voir qui est le patient ni ce que dit son dossier.",
@@ -619,49 +608,6 @@ export function translate(lang: Lang, key: Key, values?: Record<string, string |
     return typeof value === "number" ? formatNumber(value, lang) : value;
   });
 }
-
-function savedLang(): Lang | null {
-  try {
-    const value = localStorage.getItem(KEY);
-    return value === "en" || value === "fr" ? value : null;
-  } catch {
-    return null;
-  }
-}
-
-function browserLang(): Lang {
-  return navigator.language.toLowerCase().startsWith("fr") ? "fr" : "en";
-}
-
-function applyLang(lang: Lang): void {
-  document.documentElement.lang = lang;
-  for (const listener of listeners) listener();
-}
-
-export function currentLang(): Lang {
-  return document.documentElement.lang === "fr" ? "fr" : "en";
-}
-
-export function setLang(lang: Lang): void {
-  try {
-    localStorage.setItem(KEY, lang);
-  } catch {
-    // storage is blocked: the pick lasts until the page is reloaded
-  }
-  applyLang(lang);
-}
-
-export function subscribeLang(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-// a pick made in another tab of the page applies here too
-window.addEventListener("storage", (event) => {
-  if (event.key === KEY) applyLang(savedLang() ?? browserLang());
-});
 
 /** Keys with a singular form, `<key>.one`, used when the count is 1. */
 type Countable = { [K in Key]: K extends `${infer Base}.one` ? Base : never }[Key];

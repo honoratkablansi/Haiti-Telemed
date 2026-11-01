@@ -26,6 +26,7 @@ A clinic records a synthetic visit; only a salted commitment goes on Midnight. T
 - **Run it on a local devnet:** [the steps below](#run-the-demo-on-a-local-devnet). More options are in [doc/RUNNING.md](doc/RUNNING.md)
 - **Preprod:** [doc/PREPROD.md](doc/PREPROD.md)
 - **Security review:** [doc/SECURITY_REVIEW.md](doc/SECURITY_REVIEW.md)
+- **The production page on Preprod, being built:** [doc/PREPROD_UI.md](doc/PREPROD_UI.md), and [how to build and test it](#the-production-page-being-built)
 - **Flowcharts of the web page:** [doc/UI_FLOW.md](doc/UI_FLOW.md) (the demo) and [doc/PREPROD_UI_FLOW.md](doc/PREPROD_UI_FLOW.md) (the production page on Preprod)
 - **English and French:** [doc/LANGUAGES.md](doc/LANGUAGES.md). The page has an **[ FR ]** / **[ EN ]** switch, and the command line takes `--lang fr`
 - **Contract:** [contract/src/telesphoros.compact](contract/src/telesphoros.compact)
@@ -163,6 +164,30 @@ This stops the containers and deletes the devnet's data, so the next `npm run de
 | `no contract at …` | The devnet was reset since the contract was saved. Add `--fresh` |
 | A step is slow | Normal: each proof takes 35 to 55 seconds |
 | No network at all during a presentation | `npm run cli -- demo --simulate` or `npm run serve -- --simulate` run the same steps locally, without proofs |
+
+---
+
+## The production page (being built)
+
+The page that will run on Preprod, in each party's own browser, without the demo's backend. Its design and the progress of its 7 steps are in [doc/PREPROD_UI.md](doc/PREPROD_UI.md). So far it checks its settings, connects a wallet through the DApp Connector, and keeps secrets encrypted in the browser.
+
+Its settings are fixed when it is built. Copy `ui/.env.example` to `ui/.env` and fill it in, or set the variables in the environment:
+
+```sh
+cp ui/.env.example ui/.env      # then edit it
+npm run ui:prod                 # development server, at http://localhost:5174
+npm run build:prod -w ui        # the files to publish, in ui/dist-prod/
+```
+
+A page built with a wrong setting stops and names the setting.
+
+**Browser tests.** They run the built page in Chromium, with a stand-in wallet (`backend/src/standin/wallet.ts`) that answers the DApp Connector the way a wallet extension would. It approves everything, so it is for tests on a local devnet only.
+
+```sh
+npx playwright install chromium   # once, outside NixOS (nix-shell provides the browsers on NixOS)
+npm run test:browser              # without the devnet
+DEVNET=1 npm run test:browser     # also the tests that need the devnet running (step 4 above)
+```
 
 ---
 
