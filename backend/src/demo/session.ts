@@ -119,8 +119,11 @@ const REASONS = [
 export const reasonMessage = (reason: string): Msg | null =>
   (REASONS as readonly string[]).includes(reason) ? msg(`reason.${reason}` as MessageKey) : null;
 
-type EligibilityRequest = {
-  patient: PatientKey;
+export type EligibilityRequest = {
+  /** The patient who answered, once one did; null while the request waits. */
+  patient: PatientKey | null;
+  /** The study asked about (hex study ID). */
+  study: string;
   requestSecret: string;
   requestKey: string;
   at: string;
@@ -162,10 +165,44 @@ const short = (h: string) => `${h.slice(0, 10)}…`;
  * A saved session, brought up to date: sessions saved before visits became a list kept one visit
  * per patient, keyed by patient.
  */
+/** A study's ID (32 bytes, hex) for its name: the name, padded with spaces. Names longer than 32 bytes are refused. */
+export function studyIdOf(name: string): string {
+  const bytes = utf8ToBytes(name);
+  if (bytes.length === 0 || bytes.length > 32) throw new EntryError("studyName", "invalid");
+  const padded = new Uint8Array(32).fill(0x20);
+  padded.set(bytes);
+  return hex(padded);
+}
+
+/** A study's name, from its ID. */
+export function studyNameOf(studyHex: string): string {
+  return new TextDecoder().decode(hexToBytes(studyHex)).replace(/[ \0]+$/, "");
+}
+
+/**
+ * The code a researcher hands a patient for one request: the study and the request secret. The
+ * patient's device needs both; only the hash of the secret ever goes on-chain.
+ */
+export const requestCodeOf = (r: Pick<EligibilityRequest, "study" | "requestSecret">) =>
+  `tsr1.${r.study}.${r.requestSecret}`;
+
+export function parseRequestCode(code: string): { study: string; requestSecret: string } {
+  const m = code.trim().match(/^tsr1\.([0-9a-f]{64})\.([0-9a-f]{64})$/i);
+  if (!m?.[1] || !m[2]) throw new EntryError("requestCode", "invalid");
+  return { study: m[1].toLowerCase(), requestSecret: m[2].toLowerCase() };
+}
+
 export function migrate(
   saved: SessionData | (Omit<SessionData, "visits"> & { visits: unknown }),
 ): SessionData {
-  if (Array.isArray(saved.visits)) return saved as SessionData;
+  const withStudies = (data: SessionData): SessionData => ({
+    ...data,
+    requests: data.requests.map((r) => ({ ...r, study: r.study ?? data.studyId })),
+  });
+  if (Array.isArray(saved.visits)) {
+    const data = saved as SessionData;
+    return data.requests.every((r) => r.study) ? data : withStudies(data);
+  }
   const old = (saved.visits ?? {}) as Record<
     string,
     { bundleId: string; commitment: string; clinic: ClinicKey }
@@ -178,7 +215,7 @@ export function migrate(
     commitment: v.commitment,
     at: "",
   }));
-  return { ...saved, visits } as SessionData;
+  return withStudies({ ...saved, visits } as SessionData);
 }
 
 /** Every transaction the session submitted, with its bytes, for the privacy check of the e2e run. */
@@ -303,13 +340,52 @@ export class DemoSession {
         : pureCircuits.patientRef(sk);
   }
 
+  /** The guided demo's study (hex study ID). */
+  get demoStudy(): string {
+    return this.data.studyId;
+  }
+
   private get studyId() {
     return hexToBytes(this.data.studyId);
   }
 
   /** The participant pseudonym of `patient` in the demo study. */
-  pseudonym(patient: PatientKey): string {
-    return hex(pureCircuits.consentTag(this.state(patient).secretKey, this.studyId));
+  pseudonym(patient: PatientKey, study = this.data.studyId): string {
+    return hex(pureCircuits.consentTag(this.state(patient).secretKey, hexToBytes(study)));
+  }
+
+  /** A study's name as a message: the guided demo's study is translated, others are shown as named. */
+  private studyMsg(study: string): Msg | string {
+    return study === this.data.studyId ? msg("study.name") : studyNameOf(study);
+  }
+
+  /** The studies on the ledger, with their rule. */
+  async studies(): Promise<{ id: string; name: string; glucoseThreshold: number }[]> {
+    const ledger = await this.executor.ledger();
+    return [...ledger.studies].map(([id, study]) => ({
+      id: hex(id),
+      name: studyNameOf(hex(id)),
+      glucoseThreshold: Number(study.glucoseThreshold),
+    }));
+  }
+
+  /** Each study on the ledger, and whether `patient` has active consent for it. */
+  async consentsOf(patient: PatientKey) {
+    const ledger = await this.executor.ledger();
+    return (await this.studies()).map((study) => ({
+      ...study,
+      active: ledger.consents.member(hexToBytes(this.pseudonym(patient, study.id))),
+    }));
+  }
+
+  /** `patient`'s copies of their visits, from their own device, oldest first. */
+  patientVisits(patient: PatientKey): { entry: VisitEntry; visit: Visit }[] {
+    const device = this.patientDevice(patient);
+    const copies = device.list().map((id) => device.get(id));
+    return this.visitsOf(patient).flatMap((entry) => {
+      const copy = copies.find((b) => hex(commitmentOf(b)) === entry.commitment);
+      return copy ? [{ entry, visit: copy.visit }] : [];
+    });
   }
 
   private async run<K extends CircuitName>(
@@ -555,27 +631,30 @@ export class DemoSession {
 
   // ---------- Step 2: the patient consents (and step 4: withdraws) ----------
 
-  async grantConsent(patient: PatientKey): Promise<StepReport> {
-    return this.consent(patient, "grantConsent");
+  /** The patient consents to `study` (hex study ID; the guided demo's study by default). */
+  async grantConsent(patient: PatientKey, study = this.data.studyId): Promise<StepReport> {
+    return this.consent(patient, "grantConsent", study);
   }
 
-  async revokeConsent(patient: PatientKey): Promise<StepReport> {
-    return this.consent(patient, "revokeConsent");
+  async revokeConsent(patient: PatientKey, study = this.data.studyId): Promise<StepReport> {
+    return this.consent(patient, "revokeConsent", study);
   }
 
   private async consent(
     patient: PatientKey,
     circuit: "grantConsent" | "revokeConsent",
+    study: string,
   ): Promise<StepReport> {
+    if (!/^[0-9a-f]{64}$/.test(study)) throw new EntryError("study", "invalid");
     const grant = circuit === "grantConsent";
     const step = grant ? "consent-grant" : "consent-revoke";
     const title = grant
-      ? msg("consent.grant.title", { patient: REF[patient], study: msg("study.name") })
+      ? msg("consent.grant.title", { patient: REF[patient], study: this.studyMsg(study) })
       : msg("consent.revoke.title", { patient: REF[patient] });
     try {
-      const txId = await this.run(step, patient, circuit, this.studyId);
+      const txId = await this.run(step, patient, circuit, hexToBytes(study));
       this.save();
-      const pseudonym = short(this.pseudonym(patient));
+      const pseudonym = short(this.pseudonym(patient, study));
       return {
         step,
         title,
@@ -598,31 +677,73 @@ export class DemoSession {
 
   // ---------- Step 3: the researcher asks, the patient answers ----------
 
-  async checkEligibility(patient: PatientKey): Promise<StepReport> {
-    // The researcher picks a random request secret and hands it to the patient off-chain.
+  /**
+   * The researcher creates a request for `study`: a random request secret, kept until the
+   * patient answers. Returns the request, whose code (requestCodeOf) is handed to the patient.
+   */
+  createRequest(study = this.data.studyId): EligibilityRequest {
+    if (!/^[0-9a-f]{64}$/.test(study)) throw new EntryError("study", "invalid");
     const requestSecret = randomBytes(32);
-    const requestKey = pureCircuits.requestKey(requestSecret);
     const request: EligibilityRequest = {
-      patient,
+      patient: null,
+      study,
       requestSecret: hex(requestSecret),
-      requestKey: hex(requestKey),
+      requestKey: hex(pureCircuits.requestKey(requestSecret)),
       at: new Date().toISOString(),
       answer: null,
       refusal: null,
     };
     this.data.requests.push(request);
+    this.save();
+    return request;
+  }
+
+  /** The guided demo's step 3: the researcher asks about the demo study, the patient answers. */
+  async checkEligibility(patient: PatientKey): Promise<StepReport> {
+    return this.answerRequest(patient, requestCodeOf(this.createRequest()));
+  }
+
+  /**
+   * The patient answers a request with a proof, using one of their visits (their latest by
+   * default). Only the request key, the study, their pseudonym for it and yes or no go on-chain.
+   */
+  async answerRequest(patient: PatientKey, code: string, visitId?: string): Promise<StepReport> {
+    const { study, requestSecret } = parseRequestCode(code);
+    const request =
+      this.data.requests.find((r) => r.requestSecret === requestSecret) ??
+      this.createRequestRecord(study, requestSecret);
+    // A request keeps the first patient who answered it: a second answer is refused by the contract.
+    request.patient ??= patient;
     const title = msg("eligibility.title", { researcher: REF.researcher, patient: REF[patient] });
+    // The patient's device uses its copy of the chosen visit.
+    const copies = this.patientVisits(patient);
+    const chosen = visitId ? copies.find((c) => c.entry.id === visitId) : copies.at(-1);
+    if (visitId && !chosen) throw new EntryError("visitId", "invalid");
+    const device = this.patientDevice(patient);
+    const copy = chosen
+      ? device
+          .list()
+          .map((id) => device.get(id))
+          .find((b) => hex(commitmentOf(b)) === chosen.entry.commitment)
+      : undefined;
+    this.privateStates.set(patient, {
+      ...this.state(patient),
+      visit: copy ? openingOf(copy) : null,
+    });
     try {
       const txId = await this.run(
         "check-eligibility",
         patient,
         "proveEligibility",
-        requestSecret,
-        this.studyId,
+        hexToBytes(requestSecret),
+        hexToBytes(study),
       );
       // The researcher reads the answer under the key of their request secret.
-      const answer: Answer = (await this.executor.ledger()).answers.lookup(requestKey);
+      const answer: Answer = (await this.executor.ledger()).answers.lookup(
+        hexToBytes(request.requestKey),
+      );
       request.answer = { eligible: answer.eligible, participant: hex(answer.participant) };
+      request.refusal = null;
       this.save();
       return {
         step: "check-eligibility",
@@ -653,13 +774,28 @@ export class DemoSession {
       };
     } catch (err) {
       const report = this.refused("check-eligibility", title, err);
-      request.refusal = report.refusal ?? "refused";
+      if (!request.answer) request.refusal = report.refusal ?? "refused";
       this.save();
       return {
         ...report,
         knowledge: [{ party: PARTY.researcher, knows: [msg("eligibility.knows.refused")] }],
       };
     }
+  }
+
+  /** A request the session hasn't seen: its code came from another researcher's device. */
+  private createRequestRecord(study: string, requestSecret: string): EligibilityRequest {
+    const request: EligibilityRequest = {
+      patient: null,
+      study,
+      requestSecret,
+      requestKey: hex(pureCircuits.requestKey(hexToBytes(requestSecret))),
+      at: new Date().toISOString(),
+      answer: null,
+      refusal: null,
+    };
+    this.data.requests.push(request);
+    return request;
   }
 
   private refused(step: string, title: Msg, err: unknown): StepReport {

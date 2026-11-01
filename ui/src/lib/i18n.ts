@@ -101,6 +101,41 @@ const en = {
   "problem.tooLong": "Too long.",
   "problem.invalid": "Not valid.",
   "problem.future": "Can't be in the future.",
+  "patient.lede":
+    "You keep control: show your card at the clinic, see your visits, give or withdraw consent for each study, and answer a researcher's request.",
+  "patient.who": "Who are you?",
+  "patient.card": "My card",
+  "patient.cardText":
+    "Show this at the clinic. It doesn't reveal your name: it's a pseudonym that only your device can make.",
+  "patient.qrLabel": "QR code of your pseudonym",
+  "patient.pseudonym": "Your pseudonym",
+  "patient.copy": "Copy",
+  "patient.copied": "Copied.",
+  "patient.visits": "My visits",
+  "patient.noVisits": "No visit yet. The clinic gives you a copy of each visit it records.",
+  "patient.visitOn": "{date}, {clinic}",
+  "patient.consents": "My consents",
+  "patient.rule": "for patients with glucose ≥ {threshold} mg/dL",
+  "patient.given": "You agreed to take part.",
+  "patient.notGiven": "You haven't agreed.",
+  "patient.giveText":
+    "If you agree, a pseudonym that only works for this study becomes public. Not your name, not your visits.",
+  "patient.withdrawText":
+    "You can withdraw at any time. New requests will then be refused; answers you already gave stay.",
+  "patient.give": "I agree",
+  "patient.withdraw": "I withdraw",
+  "patient.answer": "Answer a researcher",
+  "patient.answerText": "The researcher gives you a request code. Paste it here.",
+  "patient.code": "Request code",
+  "patient.badCode": "This isn't a request code. It starts with tsr1.",
+  "patient.asks": "This request is about:",
+  "patient.shared.strong": "What the researcher learns:",
+  "patient.shared.text": "only yes or no. Not your glucose value, not your visit, not your name.",
+  "patient.needConsent":
+    "You haven't agreed to this study: your answer will be refused. Agree first in My consents, or don't answer.",
+  "patient.whichVisit": "Which visit should your answer use?",
+  "patient.answerButton": "Answer",
+  "patient.result": "Result",
   "lang.switch": "Passer en français",
   "lang.code": "FR",
   "theme.label": "Night mode",
@@ -297,6 +332,43 @@ const fr: Record<Key, string> = {
   "problem.tooLong": "Trop long.",
   "problem.invalid": "Non valide.",
   "problem.future": "Ne peut pas être dans le futur.",
+  "patient.lede":
+    "Vous gardez le contrôle : montrez votre carte à la clinique, voyez vos consultations, donnez ou retirez votre consentement pour chaque étude, et répondez à une demande de recherche.",
+  "patient.who": "Qui êtes-vous ?",
+  "patient.card": "Ma carte",
+  "patient.cardText":
+    "Montrez-la à la clinique. Elle ne révèle pas votre nom : c'est un pseudonyme que seul votre appareil peut créer.",
+  "patient.qrLabel": "Code QR de votre pseudonyme",
+  "patient.pseudonym": "Votre pseudonyme",
+  "patient.copy": "Copier",
+  "patient.copied": "Copié.",
+  "patient.visits": "Mes consultations",
+  "patient.noVisits":
+    "Aucune consultation pour l'instant. La clinique vous remet une copie de chaque consultation qu'elle enregistre.",
+  "patient.visitOn": "{date}, {clinic}",
+  "patient.consents": "Mes consentements",
+  "patient.rule": "pour les patients dont la glycémie est ≥ {threshold} mg/dL",
+  "patient.given": "Vous avez accepté de participer.",
+  "patient.notGiven": "Vous n'avez pas accepté.",
+  "patient.giveText":
+    "Si vous acceptez, un pseudonyme valable uniquement pour cette étude devient public. Ni votre nom, ni vos consultations.",
+  "patient.withdrawText":
+    "Vous pouvez vous retirer à tout moment. Les nouvelles demandes seront alors refusées ; les réponses déjà données restent.",
+  "patient.give": "J'accepte",
+  "patient.withdraw": "Je me retire",
+  "patient.answer": "Répondre à une équipe de recherche",
+  "patient.answerText": "L'équipe de recherche vous remet un code de demande. Collez-le ici.",
+  "patient.code": "Code de demande",
+  "patient.badCode": "Ce n'est pas un code de demande. Il commence par tsr1.",
+  "patient.asks": "Cette demande concerne :",
+  "patient.shared.strong": "Ce que l'équipe de recherche apprend :",
+  "patient.shared.text":
+    "seulement oui ou non. Ni votre glycémie, ni votre consultation, ni votre nom.",
+  "patient.needConsent":
+    "Vous n'avez pas accepté cette étude : votre réponse sera refusée. Acceptez d'abord dans Mes consentements, ou ne répondez pas.",
+  "patient.whichVisit": "Quelle consultation votre réponse doit-elle utiliser ?",
+  "patient.answerButton": "Répondre",
+  "patient.result": "Résultat",
   "lang.switch": "Switch to English",
   "lang.code": "EN",
   "theme.label": "Mode nuit",
@@ -408,6 +480,9 @@ const dictionaries: Record<Lang, Record<Key, string>> = { en, fr };
 
 /** Every key, for tests. */
 export const KEYS = Object.keys(en) as Key[];
+
+/** `text` with its first letter capitalized: a name written for use inside a sentence, as a title. */
+export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** A number the reader's way: "36.1" in English, "36,1" in French. */
 export const formatNumber = (value: number, lang: Lang) =>

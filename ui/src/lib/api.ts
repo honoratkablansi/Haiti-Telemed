@@ -135,6 +135,26 @@ export type ClinicVisit = {
   diastolic: number;
 };
 
+/** A full visit, as the patient's copy holds it. */
+export type Visit = {
+  patient: { syntheticId: string; age: number; sex: string; language: string };
+  clinic: string;
+  visitDate: string;
+  triage: Record<string, number>;
+  labs: Record<string, number>;
+  attachments: { ecg: string; otoscope: string };
+};
+
+export type PatientVisit = { id: string; at: string; clinic: string; visit: Visit };
+
+export type Consent = {
+  id: string;
+  name: string;
+  label: string;
+  glucoseThreshold: number;
+  active: boolean;
+};
+
 /** The backend refused a value: which field, and why. */
 export class FieldError extends Error {
   constructor(
@@ -184,5 +204,18 @@ export const api = {
   patientCard: (patient: PatientKey, lang: Lang) =>
     request<{ patient: PatientKey; label: string; patientRef: string }>(
       `/api/patient/${patient}/card?lang=${lang}`,
+    ),
+  patientVisits: (patient: PatientKey, lang: Lang) =>
+    request<{ visits: PatientVisit[] }>(`/api/patient/${patient}/visits?lang=${lang}`),
+  patientConsents: (patient: PatientKey, lang: Lang) =>
+    request<{ consents: Consent[] }>(`/api/patient/${patient}/consents?lang=${lang}`),
+  setConsent: (patient: PatientKey, study: string, give: boolean, lang: Lang) =>
+    request<StepReport>(`/api/patient/${patient}/consents/${study}?lang=${lang}`, {
+      method: give ? "POST" : "DELETE",
+    }),
+  answerRequest: (patient: PatientKey, code: string, visitId: string | null, lang: Lang) =>
+    request<StepReport>(
+      `/api/patient/${patient}/answers?lang=${lang}`,
+      json("POST", { code, visitId }),
     ),
 };

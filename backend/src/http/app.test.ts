@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { inputFromVisit } from "../data/entry.js";
 import { generateVisits } from "../data/synthetic.js";
-import { DemoSession } from "../demo/session.js";
+import { DemoSession, requestCodeOf } from "../demo/session.js";
 import { SimulatorExecutor } from "../demo/simulator-executor.js";
 import { type AppState, createApp, newState } from "./app.js";
 
@@ -149,5 +149,118 @@ describe("the clinic's API", () => {
     }
     const status = await call("GET", "/api/status");
     expect((status.json.history as unknown[]).length).toBe(4);
+  });
+});
+
+describe("the patient's API", () => {
+  let api: Awaited<ReturnType<typeof start>>;
+  const call = async (method: string, path: string, body?: unknown) => {
+    const res = await fetch(`${api.url}${path}`, {
+      method,
+      headers: { "content-type": "application/json" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    return { status: res.status, json: (await res.json()) as Record<string, unknown> };
+  };
+  const session = () => {
+    const s = api.state.session;
+    if (!s) throw new Error("no session");
+    return s;
+  };
+  const visits = generateVisits(10, "patient-api");
+  /** A visit with the given glucose value, as the clinic would type it. */
+  const typed = (glucose: number) => {
+    const [first] = visits;
+    if (!first) throw new Error("no example visit");
+    const v = inputFromVisit(first);
+    return { ...v, values: { ...v.values, glucose: String(glucose) } };
+  };
+
+  beforeEach(async () => {
+    api = await start();
+    await call("POST", "/api/setup");
+  });
+
+  afterEach(async () => {
+    await new Promise((resolve) => api.server.close(resolve));
+  });
+
+  it("gives and withdraws consent for a study, and lists it", async () => {
+    const study = session().demoStudy;
+    const before = await call("GET", "/api/patient/patient1/consents?lang=fr");
+    expect(before.json.consents).toEqual([
+      expect.objectContaining({
+        id: study,
+        label: "étude sur le diabète de la FIU",
+        active: false,
+      }),
+    ]);
+    const grant = await call("POST", `/api/patient/patient1/consents/${study}`);
+    expect((grant.json as { ok: boolean }).ok).toBe(true);
+    expect((await call("GET", "/api/patient/patient1/consents")).json.consents).toEqual([
+      expect.objectContaining({ active: true, glucoseThreshold: 126 }),
+    ]);
+    await call("DELETE", `/api/patient/patient1/consents/${study}`);
+    expect((await call("GET", "/api/patient/patient1/consents")).json.consents).toEqual([
+      expect.objectContaining({ active: false }),
+    ]);
+  });
+
+  it("answers a request code, once, and only with consent", async () => {
+    await call("POST", "/api/record-visit", { patient: "patient1" });
+    const study = session().demoStudy;
+    const first = requestCodeOf(session().createRequest(study));
+
+    const noConsent = await call("POST", "/api/patient/patient1/answers", { code: first });
+    expect(noConsent.json).toMatchObject({
+      ok: false,
+      refusal: "no active consent for this study",
+    });
+
+    await call("POST", `/api/patient/patient1/consents/${study}`);
+    const second = requestCodeOf(session().createRequest(study));
+    const yes = await call("POST", "/api/patient/patient1/answers", { code: second });
+    expect(yes.json).toMatchObject({ ok: true });
+    const request = session().requests.find((r) => requestCodeOf(r) === second);
+    expect(request?.answer?.eligible).toBe(true);
+    expect(request?.patient).toBe("patient1");
+
+    const again = await call("POST", "/api/patient/patient2/answers", { code: second });
+    expect(again.json).toMatchObject({ ok: false, refusal: "request already answered" });
+    // The request keeps the patient who answered it first.
+    expect(session().requests.find((r) => requestCodeOf(r) === second)?.patient).toBe("patient1");
+  });
+
+  it("answers with the visit the patient chooses", async () => {
+    const study = session().demoStudy;
+    const ref = session().patientRef("patient2");
+    await call("POST", "/api/clinic/satellite/visits", { patientRef: ref, visit: typed(90) });
+    await call("POST", "/api/clinic/hospital/visits", { patientRef: ref, visit: typed(180) });
+    await call("POST", `/api/patient/patient2/consents/${study}`);
+
+    const mine = await call("GET", "/api/patient/patient2/visits");
+    const list = mine.json.visits as {
+      id: string;
+      clinic: string;
+      visit: { labs: { glucose: number } };
+    }[];
+    expect(list.map((v) => v.visit.labs.glucose)).toEqual([90, 180]);
+    expect(list[0]?.clinic).toBe("Satellite clinic 1");
+
+    const low = requestCodeOf(session().createRequest(study));
+    await call("POST", "/api/patient/patient2/answers", { code: low, visitId: list[0]?.id });
+    const high = requestCodeOf(session().createRequest(study));
+    await call("POST", "/api/patient/patient2/answers", { code: high, visitId: list[1]?.id });
+    const answers = session().requests.map((r) => r.answer?.eligible);
+    expect(answers).toEqual([false, true]);
+  });
+
+  it("names the field when the request code or the visit is wrong", async () => {
+    const bad = await call("POST", "/api/patient/patient1/answers", { code: "not a code" });
+    expect(bad.status).toBe(422);
+    expect(bad.json).toMatchObject({ field: "requestCode", problem: "invalid" });
+    const code = requestCodeOf(session().createRequest());
+    const wrong = await call("POST", "/api/patient/patient1/answers", { code, visitId: "nope" });
+    expect(wrong.json).toMatchObject({ field: "visitId", problem: "invalid" });
   });
 });
