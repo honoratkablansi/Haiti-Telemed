@@ -158,7 +158,7 @@ Each step has an issue in the "Preprod UI" milestones, with the problems met and
 | 1. Browser foundations | #25 | Done (see below) |
 | 2. Proving | #26 | Done (see below) |
 | 3. Administrator and clinic | #27 | Done (see below) |
-| 4. Patient | #28 | To do |
+| 4. Patient | #28 | Done (see below) |
 | 5. Researcher | #29 | To do |
 | 6. HRDF's fee service | #30 | To do |
 | 7. Deployment and end-to-end check | #31 | To do |
@@ -217,4 +217,25 @@ Checked on the devnet in Chromium, from the built page, with the administrator i
 - the QR code, read from a screenshot, gives back the exact copy, and so does the downloaded file;
 - after a reload, the clinic's identity and visits come back from the vault.
 
-**Open for step 4:** a patient has no wallet to give the page the indexer's address. On Preprod the indexer is reached through Blockfrost, whose project ID must not be put in a public page, so HRDF's service will also have to pass the patient's reads to the indexer.
+### Step 4: the patient's page
+
+The patient needs no wallet. Their secret is made in the browser the first time the page opens, and their visit copies are kept in its vault.
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| The patient's page | `ui/src/prod/pages/PatientPage.tsx` | Their card (the pseudonym as a QR code), receiving a visit (camera or file; a copy for another patient is refused), their visits with whether each is on the ledger, consenting and withdrawing per study, and answering a request code (typed or scanned), choosing the visit |
+| Camera | `ui/src/prod/components/QrScanner.tsx` | The back camera, read frame by frame with jsQR in the page. Nothing from the camera leaves the device |
+| Who pays | `ui/src/prod/PayerChoice.tsx`, `action.ts` | Only the build's `VITE_PAYERS`, HRDF suggested. The researcher is offered for answers only. "My own wallet" shows the warning that it links the patient's pseudonyms, and asks for the wallet |
+| HRDF pays | `ui/src/prod/chain/hrdf.ts` | Sends the proven transaction to HRDF's service |
+| The researcher pays | `ui/src/prod/proofFile.ts` | The answer is downloaded as a proof file, for the researcher's page (step 5) |
+| HRDF's service | `backend/src/hrdf/`, `npm run hrdf -w backend` | Pays for a patient's transaction with HRDF's wallet, only if it is a single call to `grantConsent`, `revokeConsent` or `proveEligibility` on this contract. It passes the page's one indexer query on, for this contract only, so a patient without a wallet can read the ledger (on Preprod the indexer needs a key that can't be in a public page). It passes proving requests on to its proof server. It answers only the page's origins. The spending limit is step 6 |
+
+Checked on the devnet in Chromium, from the built page, with the patient in French:
+- with no wallet, the patient's secret and card are made, and the ledger is read through HRDF's service;
+- the clinic's QR code is scanned **with the camera** (Chromium's fake camera, playing the code the clinic showed), and the visit is shown as on the ledger;
+- consenting, paid by HRDF;
+- an answer paid by HRDF: the ledger shows it as eligible, for that study;
+- an answer paid by the researcher: the proof file is downloaded, nothing is on the ledger yet, and once a wallet pays the file, the answer is;
+- HRDF's service refuses to pay for an administrator's `createStudy`;
+- withdrawing, paid by the patient's own wallet, after the warning;
+- after withdrawing, an answer is refused before anything is sent.

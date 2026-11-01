@@ -26,6 +26,7 @@ export function useFailureText() {
       return t(`wallet.problem.${f.error.problem}`, { detail: f.error.detail, network });
     }
     if (f.kind === "indexer") return t("action.indexer", { detail: f.detail });
+    if (f.kind === "service") return t("action.service", { detail: f.detail });
     return t("action.failed", { detail: f.detail });
   };
 }
@@ -58,6 +59,13 @@ export default function ActionStatus({
       </p>
     );
   }
+  if (result?.proofFile) {
+    return (
+      <p className="status" role="status" data-testid="action-file">
+        {t("action.file")}
+      </p>
+    );
+  }
   if (result) {
     const s = (ms: number) => Math.round(ms / 100) / 10;
     return (
@@ -70,7 +78,7 @@ export default function ActionStatus({
             confirm: s(result.ms.confirming),
           })}
         </span>{" "}
-        <code className="break">{result.txId}</code>
+        <code className="break">{result.txId ?? ""}</code>
       </p>
     );
   }

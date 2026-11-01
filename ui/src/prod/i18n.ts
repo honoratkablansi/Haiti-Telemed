@@ -239,6 +239,70 @@ const en = {
   "copy.fileWarning":
     "The file is as sensitive as the medical record: give it only to the patient.",
   "copy.download": "Download the file",
+  "action.service": "HRDF's service couldn't pay: {detail}",
+  "action.file":
+    "The proof is ready, and its file was downloaded: give it to the researcher, who pays and submits it.",
+  "payer.legend": "Who pays the fee?",
+  "payer.hrdf": "HRDF",
+  "payer.hrdf.hint": "Suggested: HRDF's service pays for everyone, so nothing links your actions.",
+  "payer.researcher": "The researcher",
+  "payer.researcher.hint": "You give the researcher a proof file, and their wallet pays.",
+  "payer.researcher.how":
+    "Answering makes a file to give the researcher. Your answer is on the ledger once they pay for it.",
+  "payer.own": "My own wallet",
+  "payer.own.hint": "Needs a funded wallet extension.",
+  "payer.own.warning":
+    "Warning: your wallet's address is public and the same for every transaction, so it links your pseudonyms across studies. Choose HRDF to avoid that.",
+  "scan.view": "Camera view",
+  "scan.aim": "Point the camera at the QR code.",
+  "scan.cancel": "Stop the camera",
+  "scan.problem.denied":
+    "The camera wasn't allowed. Allow it in the browser, or open a file instead.",
+  "scan.problem.none": "No camera here. Open a file instead.",
+  "scan.problem.failed": "The camera couldn't be started. Open a file instead.",
+  "patient.lede":
+    "No wallet needed. Your secret and your visits stay on this device, encrypted, and are never sent anywhere.",
+  "patient.noReader":
+    "This page can't read the ledger: it was built without HRDF's service, and no wallet is connected.",
+  "patient.card.title": "My card",
+  "patient.card.hint":
+    "Show this to the clinic: it is your pseudonym for visits, and doesn't reveal your name or your secret.",
+  "patient.card.qrLabel": "QR code of my pseudonym",
+  "patient.receive.title": "Receive a visit",
+  "patient.receive.hint":
+    "The clinic shows your copy of the visit as a QR code, or gives you a file.",
+  "patient.receive.scan": "Scan the QR code",
+  "patient.receive.file": "Open a file",
+  "patient.received.added": "Visit added to this device.",
+  "patient.received.known": "This visit is already on this device.",
+  "patient.received.other patient": "This copy is for another patient: it wasn't added.",
+  "patient.received.not a copy": "This isn't a copy of a visit.",
+  "patient.visits.title": "My visits",
+  "patient.visits.none": "No visit on this device yet.",
+  "patient.visits.item": "{date}, {clinic}: glucose {glucose} mg/dL.",
+  "patient.visits.onLedger": "Recorded on the ledger.",
+  "patient.visits.notOnLedger": "Not found on the ledger.",
+  "patient.consents.title": "My consents",
+  "patient.consents.hint":
+    "Agreeing puts a pseudonym for that study only on the ledger. You can withdraw at any time: new requests are then refused.",
+  "patient.consents.given": "Consent given.",
+  "patient.consents.notGiven": "No consent.",
+  "patient.consents.agree": "I agree",
+  "patient.consents.withdraw": "I withdraw",
+  "patient.answer.title": "Answer a researcher",
+  "patient.answer.hint": "The researcher gives you a request code, as a QR code or text.",
+  "patient.answer.code": "Request code",
+  "patient.answer.scan": "Scan the request's QR code",
+  "patient.answer.notACode": "This isn't a request code.",
+  "patient.answer.asking": "The study asking: {study}.",
+  "patient.answer.learns":
+    "What the researcher learns: only yes or no, whether your visit meets the rule. Not your name, your values, or your clinic.",
+  "patient.answer.needConsent": "You haven't consented to this study: the answer will be refused.",
+  "patient.answer.needVisit": "Receive a visit first.",
+  "patient.answer.whichVisit": "Which visit to use?",
+  "patient.answer.visitOn": "{date}, {clinic}",
+  "patient.answer.send": "Answer",
+  "patient.answer.downloadAgain": "Download the proof file again",
   footer: "Telesphoros: Haiti telemedicine data protection on Midnight. Synthetic data only.",
 } as const;
 
@@ -484,6 +548,73 @@ const fr: Record<ProdKey, string> = {
   "copy.fileWarning":
     "Le fichier est aussi sensible que le dossier médical : ne le donnez qu'au patient.",
   "copy.download": "Télécharger le fichier",
+  "action.service": "Le service de HRDF n'a pas pu payer : {detail}",
+  "action.file":
+    "La preuve est prête, et son fichier a été téléchargé : donnez-le au chercheur, qui le paie et le soumet.",
+  "payer.legend": "Qui paie les frais ?",
+  "payer.hrdf": "HRDF",
+  "payer.hrdf.hint":
+    "Suggéré : le service de HRDF paie pour tout le monde, donc rien ne relie vos actions.",
+  "payer.researcher": "Le chercheur",
+  "payer.researcher.hint":
+    "Vous donnez au chercheur un fichier de preuve, et son portefeuille paie.",
+  "payer.researcher.how":
+    "Répondre crée un fichier à donner au chercheur. Votre réponse est dans le registre une fois qu'il l'a payée.",
+  "payer.own": "Mon propre portefeuille",
+  "payer.own.hint": "Demande une extension de portefeuille approvisionnée.",
+  "payer.own.warning":
+    "Attention : l'adresse de votre portefeuille est publique et la même pour chaque transaction, donc elle relie vos pseudonymes d'une étude à l'autre. Choisissez HRDF pour l'éviter.",
+  "scan.view": "Vue de la caméra",
+  "scan.aim": "Dirigez la caméra vers le code QR.",
+  "scan.cancel": "Arrêter la caméra",
+  "scan.problem.denied":
+    "La caméra n'a pas été autorisée. Autorisez-la dans le navigateur, ou ouvrez plutôt un fichier.",
+  "scan.problem.none": "Pas de caméra ici. Ouvrez plutôt un fichier.",
+  "scan.problem.failed": "La caméra n'a pas pu démarrer. Ouvrez plutôt un fichier.",
+  "patient.lede":
+    "Sans portefeuille. Votre secret et vos consultations restent sur cet appareil, chiffrés, et ne sont jamais envoyés nulle part.",
+  "patient.noReader":
+    "Cette page ne peut pas lire le registre : elle a été construite sans le service de HRDF, et aucun portefeuille n'est connecté.",
+  "patient.card.title": "Ma carte",
+  "patient.card.hint":
+    "Montrez-la à la clinique : c'est votre pseudonyme pour les consultations, il ne révèle ni votre nom ni votre secret.",
+  "patient.card.qrLabel": "Code QR de mon pseudonyme",
+  "patient.receive.title": "Recevoir une consultation",
+  "patient.receive.hint":
+    "La clinique affiche votre copie de la consultation en code QR, ou vous donne un fichier.",
+  "patient.receive.scan": "Scanner le code QR",
+  "patient.receive.file": "Ouvrir un fichier",
+  "patient.received.added": "Consultation ajoutée à cet appareil.",
+  "patient.received.known": "Cette consultation est déjà sur cet appareil.",
+  "patient.received.other patient":
+    "Cette copie est pour un autre patient : elle n'a pas été ajoutée.",
+  "patient.received.not a copy": "Ce n'est pas une copie de consultation.",
+  "patient.visits.title": "Mes consultations",
+  "patient.visits.none": "Aucune consultation sur cet appareil pour l'instant.",
+  "patient.visits.item": "{date}, {clinic} : glycémie {glucose} mg/dL.",
+  "patient.visits.onLedger": "Enregistrée dans le registre.",
+  "patient.visits.notOnLedger": "Introuvable dans le registre.",
+  "patient.consents.title": "Mes consentements",
+  "patient.consents.hint":
+    "Accepter met dans le registre un pseudonyme pour cette étude seulement. Vous pouvez le retirer à tout moment : les nouvelles demandes sont alors refusées.",
+  "patient.consents.given": "Consentement donné.",
+  "patient.consents.notGiven": "Pas de consentement.",
+  "patient.consents.agree": "J'accepte",
+  "patient.consents.withdraw": "Je retire",
+  "patient.answer.title": "Répondre à un chercheur",
+  "patient.answer.hint": "Le chercheur vous donne un code de demande, en code QR ou en texte.",
+  "patient.answer.code": "Code de demande",
+  "patient.answer.scan": "Scanner le code QR de la demande",
+  "patient.answer.notACode": "Ce n'est pas un code de demande.",
+  "patient.answer.asking": "L'étude qui demande : {study}.",
+  "patient.answer.learns":
+    "Ce que le chercheur apprend : seulement oui ou non, si votre consultation respecte la règle. Ni votre nom, ni vos valeurs, ni votre clinique.",
+  "patient.answer.needConsent": "Vous n'avez pas consenti à cette étude : la réponse sera refusée.",
+  "patient.answer.needVisit": "Recevez d'abord une consultation.",
+  "patient.answer.whichVisit": "Quelle consultation utiliser ?",
+  "patient.answer.visitOn": "{date}, {clinic}",
+  "patient.answer.send": "Répondre",
+  "patient.answer.downloadAgain": "Télécharger à nouveau le fichier de preuve",
   footer:
     "Telesphoros : protection des données de télémédecine en Haïti sur Midnight. Données synthétiques uniquement.",
 };

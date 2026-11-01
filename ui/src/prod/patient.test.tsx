@@ -1,0 +1,117 @@
+import "fake-indexeddb/auto";
+import { visitFromInput } from "@telesphoros/backend/data/entry";
+import { newBundle } from "@telesphoros/backend/storage/bundle";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { setLang } from "../lib/lang";
+import PayerChoice, { defaultPayer, payersFor } from "./PayerChoice";
+import PatientPage from "./pages/PatientPage";
+import { makeProofFile, readProofFile } from "./proofFile";
+import { readSettings, type Settings } from "./settings";
+import { forgetVault, vault } from "./store";
+import { fromHex } from "./vault";
+import { encodeCopy } from "./visitCopy";
+
+const result = readSettings({
+  VITE_CONTRACT_ADDRESS: "ab".repeat(32),
+  VITE_NETWORK_ID: "undeployed",
+  VITE_PROVERS: "device",
+  VITE_PAYERS: "hrdf,researcher,own",
+  VITE_HRDF_SERVICE: "http://127.0.0.1:1",
+});
+const settings = (result.ok ? result.settings : null) as Settings;
+
+const copyFor = (patientRef: string) =>
+  encodeCopy(
+    newBundle(
+      visitFromInput(
+        {
+          patient: { localId: "AQ-1", age: "40", sex: "M", language: "fr" },
+          visitDate: "2026-10-01",
+          values: {
+            heartRate: "70",
+            oxygen: "98",
+            respiratoryRate: "14",
+            systolic: "120",
+            diastolic: "80",
+            temperatureC: "36.6",
+            bmi: "24",
+            hematocrit: "42",
+            glucose: "95",
+            hdl: "50",
+            ldl: "100",
+            hemoglobin: "14",
+            creatinine: "0.9",
+          },
+          notes: { ecg: "", otoscope: "" },
+        },
+        "Satellite clinic 1",
+        new Date("2026-11-01"),
+      ),
+      new Uint8Array(32).fill(9),
+      fromHex(patientRef),
+      (n) => new Uint8Array(n).fill(4),
+    ),
+  );
+
+beforeEach(async () => {
+  setLang("en");
+  forgetVault();
+  await (await vault()).destroy();
+});
+afterEach(() => cleanup());
+
+describe("who pays a patient's fee", () => {
+  it("suggests HRDF, and offers the researcher only for answers", () => {
+    expect(defaultPayer(["own", "hrdf"])).toBe("hrdf");
+    expect(defaultPayer(["own"])).toBe("own");
+    expect(payersFor(["hrdf", "researcher", "own"], false)).toEqual(["hrdf", "own"]);
+    expect(payersFor(["hrdf", "researcher", "own"], true)).toEqual(["hrdf", "researcher", "own"]);
+  });
+
+  it("warns that the patient's own wallet links their pseudonyms", () => {
+    render(<PayerChoice offered={["hrdf", "own"]} value="own" onChange={() => {}} name="p" />);
+    expect(screen.getByTestId("own-wallet-warning").textContent).toContain(
+      "links your pseudonyms across studies",
+    );
+  });
+});
+
+describe("the proof file", () => {
+  it("is read back, and nothing else is", () => {
+    const f = makeProofFile("undeployed", "ab".repeat(32), "00ff");
+    expect(readProofFile(JSON.stringify(f))).toEqual(f);
+    expect(readProofFile("{}")).toBeNull();
+    expect(readProofFile(JSON.stringify({ ...f, tx: "xyz" }))).toBeNull();
+  });
+});
+
+describe("the patient's page", () => {
+  it("makes the patient's secret and shows their card, with no wallet", async () => {
+    render(<PatientPage settings={settings} />);
+    const ref = await screen.findByTestId("patient-ref");
+    expect(ref.textContent).toMatch(/^[0-9a-f]{64}$/);
+    expect(screen.getByRole("img", { name: "QR code of my pseudonym" })).toBeTruthy();
+  });
+
+  it("keeps a copy for this patient only, from a file, in French", async () => {
+    act(() => setLang("fr"));
+    render(<PatientPage settings={settings} />);
+    const ref = (await screen.findByTestId("patient-ref")).textContent ?? "";
+    const input = screen.getByLabelText("Ouvrir un fichier") as HTMLInputElement;
+    const open = async (text: string, expected: string) => {
+      fireEvent.change(input, { target: { files: [new File([text], "visit.json")] } });
+      // The line of the previous file is still shown until this one is read: wait for the new text.
+      expect((await screen.findByText(expected)).getAttribute("data-testid")).toBe("received");
+    };
+    await open("hello", "Ce n'est pas une copie de consultation.");
+    await open(
+      copyFor("cd".repeat(32)),
+      "Cette copie est pour un autre patient : elle n'a pas été ajoutée.",
+    );
+    await open(copyFor(ref), "Consultation ajoutée à cet appareil.");
+    expect((await screen.findByTestId("patient-visits")).textContent).toContain(
+      "2026-10-01, Satellite clinic 1 : glycémie 95 mg/dL.",
+    );
+  });
+});
