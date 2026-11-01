@@ -18,6 +18,7 @@ Flowcharts of these parts and flows are in [PREPROD_UI_FLOW.md](PREPROD_UI_FLOW.
 - [Build settings](#build-settings)
 - [To verify while building](#to-verify-while-building)
 - [Suggested steps](#suggested-steps)
+- [Progress](#progress)
 
 ## Decisions
 
@@ -146,3 +147,33 @@ These come from how vespers and dokimasia work, but haven't been checked in this
 5. **The researcher's page** on their wallet, including paying for a patient's proof file.
 6. **HRDF's fee service,** with its spending limit.
 7. **Deployment on Preprod and an end-to-end check,** with measured timings on the target devices.
+
+## Progress
+
+Each step has an issue in the "Preprod UI" milestones, with the problems met and how they were fixed. How to build and test the page is in the README, under "The production page (being built)".
+
+| Step | Issue | State |
+| --- | --- | --- |
+| Flowcharts | #24 | Done: [PREPROD_UI_FLOW.md](PREPROD_UI_FLOW.md) |
+| 1. Browser foundations | #25 | Done (see below) |
+| 2. Proving | #26 | To do |
+| 3. Administrator and clinic | #27 | To do |
+| 4. Patient | #28 | To do |
+| 5. Researcher | #29 | To do |
+| 6. HRDF's fee service | #30 | To do |
+| 7. Deployment and end-to-end check | #31 | To do |
+
+### Step 1: browser foundations
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Production build | `ui/prod/index.html`, `ui/vite.prod.config.ts`, `ui/src/prod/` | A separate page, built into `ui/dist-prod/`. It shares the styles and the language and light / night switches with the demo, but none of the demo's pages, text or backend calls: a browser test checks the built files for them |
+| Build settings | `ui/src/prod/settings.ts`, `ui/.env.example` | Checks the five settings when the page loads, and names every wrong one. HRDF's service must use HTTPS, except on the same computer |
+| Wallet connection | `ui/src/prod/wallet.ts` | Finds the wallets in `window.midnight`, connects on the page's network, and refuses a wallet on another network or with another DApp Connector version. It reads the wallet's addresses and the network's addresses (indexer, node) |
+| Browser vault | `ui/src/prod/vault.ts` | Each entry is stored in IndexedDB, encrypted with AES-GCM under a key WebCrypto makes in the browser as non-extractable, with the entry's name bound to it. Byte arrays and big integers are kept as such |
+| Stand-in wallet | `backend/src/standin/wallet.ts`, `ui/e2e/standin.ts` | Answers the DApp Connector calls from a wallet run with the wallet SDK. Offline it derives its addresses; live it syncs with the devnet, reports balances, and balances and submits transactions |
+| Browser tests | `ui/e2e/`, `ui/playwright.config.ts` | Playwright 1.59.1 with Chromium. On NixOS, `nix-shell` provides the matching browsers |
+
+Checked in a real browser: the vault keeps no plaintext and its key can't be exported; the page connects the stand-in wallet, and says when the connection is declined, or the wallet is on another network or another version. On the devnet, the live stand-in reports a DUST balance, and the page reads the ledger directly from the indexer the wallet gives it.
+
+**Open for step 4:** a patient has no wallet to give the page the indexer's address. On Preprod the indexer is reached through Blockfrost, whose project ID must not be put in a public page, so HRDF's service will also have to pass the patient's reads to the indexer.

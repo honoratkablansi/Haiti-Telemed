@@ -26,7 +26,9 @@
     "demo": "npm run demo --workspace backend --",
     "cli": "npm run cli --workspace backend --",
     "serve": "npm run serve --workspace backend --",
-    "ui": "npm run dev --workspace ui"
+    "ui": "npm run dev --workspace ui",
+    "ui:prod": "npm run dev:prod --workspace ui",
+    "test:browser": "npm run test:browser --workspace ui"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.3",

@@ -15,7 +15,7 @@ import {
 import * as Rx from "rxjs";
 import { network } from "./network.js";
 
-function deriveKeys(seed: string) {
+export function deriveKeys(seed: string) {
   const hd = HDWallet.fromSeed(Buffer.from(seed, "hex"));
   if (hd.type !== "seedOk") throw new Error("Invalid seed");
   const result = hd.hdWallet

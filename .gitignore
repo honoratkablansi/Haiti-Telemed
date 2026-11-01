@@ -217,3 +217,7 @@ midnight-level-db/
 
 # The Python template above ignores every lib/ folder; the demo page keeps its helpers in one.
 !ui/src/lib/
+ui/dist-prod/
+# Playwright
+ui/test-results/
+ui/playwright-report/

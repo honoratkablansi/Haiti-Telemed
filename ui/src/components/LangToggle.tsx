@@ -1,4 +1,5 @@
-import { setLang, useT } from "../lib/i18n";
+import { useSyncExternalStore } from "react";
+import { currentLang, SWITCH_TEXT, setLang, subscribeLang } from "../lib/lang";
 
 /**
  * The English / French switch: a bracketed button like the light / night switch, showing the
@@ -6,18 +7,19 @@ import { setLang, useT } from "../lib/i18n";
  * current one can still find it.
  */
 export default function LangToggle() {
-  const { lang, t } = useT();
+  const lang = useSyncExternalStore(subscribeLang, currentLang);
+  const text = SWITCH_TEXT[lang];
   const other = lang === "en" ? "fr" : "en";
   return (
     <button
       type="button"
       lang={other}
-      aria-label={t("lang.switch")}
-      title={t("lang.switch")}
+      aria-label={text.langSwitch}
+      title={text.langSwitch}
       className="bracketed lang-toggle"
       onClick={() => setLang(other)}
     >
-      {t("lang.code")}
+      {text.langCode}
     </button>
   );
 }
