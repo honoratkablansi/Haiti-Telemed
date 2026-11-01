@@ -143,12 +143,12 @@ This interface must work for people with low digital literacy, on a shared or ba
 
 **Screens**
 
-1. **Studies:** the studies on the ledger with their rule, and the number of active consents for each (public data).
+1. **Studies:** the studies on the ledger with their rule, and the number of active consents **for all studies together**. The ledger can't give a count per study: every study's consents are in one set of pseudonyms, and a pseudonym can't be linked to its study. That's part of the privacy design.
 2. **New request.** Choose a study. The interface generates a random **request secret** and shows it as a QR code or a link to give to the patient off-chain.
    - Only its hash, the request key, will appear on-chain.
    - Keep the request secret locally, encrypted, to find the answer later.
 3. **Answers**
-   - For each request: waiting, **yes**, **no**, or no answer.
+   - For each request: waiting, **yes** or **no**. A refused proof never reaches the ledger, so "refused" and "not answered yet" both show as waiting: the researcher can't tell them apart, and the page must not pretend it can.
    - The participant's pseudonym, so the same patient isn't counted twice.
    - Totals per study: yes, no, waiting.
    - Say plainly what the researcher doesn't learn: the values, the record, the clinic, who the patient is.

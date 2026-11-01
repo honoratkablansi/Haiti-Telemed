@@ -136,6 +136,35 @@ const en = {
   "patient.whichVisit": "Which visit should your answer use?",
   "patient.answerButton": "Answer",
   "patient.result": "Result",
+  "researcher.lede":
+    "Ask whether patients qualify for a study, and read answers you can check yourself on the ledger. You never see a patient's identity or values.",
+  "researcher.studies": "Studies",
+  "researcher.consents":
+    "Active consents on the ledger, for all studies together: {count}. The ledger can't tell which study each one is for: that's part of the privacy design.",
+  "researcher.new": "New request",
+  "researcher.newText":
+    "Choose a study, then give the code to the patient: by QR code, or as text. Only a hash of it ever goes on-chain.",
+  "researcher.create": "Create a request",
+  "researcher.code": "Request code",
+  "researcher.qrLabel": "QR code of the request",
+  "researcher.handOver": "Give this code to the patient. Their device answers with a proof.",
+  "researcher.requests": "Requests and answers",
+  "researcher.noRequests": "No request yet.",
+  "researcher.when": "Created",
+  "researcher.study": "Study",
+  "researcher.key": "Request key",
+  "researcher.answer": "Answer",
+  "researcher.participant": "Participant",
+  "researcher.waiting": "waiting",
+  "researcher.yes": "yes",
+  "researcher.no": "no",
+  "researcher.waitingNote":
+    "Waiting means no answer has reached the ledger: either the patient hasn't answered, or their device refused. You can't tell which.",
+  "researcher.totals": "Totals per study",
+  "researcher.totalsLine": "{yes} yes, {no} no, {waiting} waiting, {people} distinct participants",
+  "researcher.notLearned.strong": "What you don't learn:",
+  "researcher.notLearned.text":
+    "the patient's name, their glucose value or any other value, their record, or which clinic recorded their visit.",
   "lang.switch": "Passer en français",
   "lang.code": "FR",
   "theme.label": "Night mode",
@@ -204,7 +233,8 @@ const en = {
   "view.researcher.none": "No request yet.",
   "view.researcher.yes": "Yes, eligible",
   "view.researcher.no": "No, not eligible",
-  "view.researcher.refused": "No answer: {reason}",
+  "view.researcher.refused":
+    "No answer arrived. Shown for the demo only: the patient's device refused ({reason}). The researcher can't see this.",
   "view.researcher.request": "request {key}",
   "view.researcher.foot":
     "One yes or no per request, checked by the network. No account at the clinic, no trust in anyone's server, nothing else about the patient.",
@@ -369,6 +399,36 @@ const fr: Record<Key, string> = {
   "patient.whichVisit": "Quelle consultation votre réponse doit-elle utiliser ?",
   "patient.answerButton": "Répondre",
   "patient.result": "Résultat",
+  "researcher.lede":
+    "Demandez si des patients remplissent les critères d'une étude, et lisez des réponses vérifiables vous-même dans le registre. Vous ne voyez jamais l'identité ni les valeurs d'un patient.",
+  "researcher.studies": "Études",
+  "researcher.consents":
+    "Consentements actifs dans le registre, toutes études confondues : {count}. Le registre ne permet pas de savoir à quelle étude chacun se rapporte : cela fait partie de la protection de la vie privée.",
+  "researcher.new": "Nouvelle demande",
+  "researcher.newText":
+    "Choisissez une étude, puis remettez le code au patient : par code QR, ou en texte. Seul un hachage de ce code est inscrit sur la chaîne.",
+  "researcher.create": "Créer une demande",
+  "researcher.code": "Code de demande",
+  "researcher.qrLabel": "Code QR de la demande",
+  "researcher.handOver": "Remettez ce code au patient. Son appareil répond avec une preuve.",
+  "researcher.requests": "Demandes et réponses",
+  "researcher.noRequests": "Aucune demande pour l'instant.",
+  "researcher.when": "Créée",
+  "researcher.study": "Étude",
+  "researcher.key": "Clé de la demande",
+  "researcher.answer": "Réponse",
+  "researcher.participant": "Personne participante",
+  "researcher.waiting": "en attente",
+  "researcher.yes": "oui",
+  "researcher.no": "non",
+  "researcher.waitingNote":
+    "En attente signifie qu'aucune réponse n'a atteint le registre : soit le patient n'a pas répondu, soit son appareil a refusé. Vous ne pouvez pas savoir lequel.",
+  "researcher.totals": "Totaux par étude",
+  "researcher.totalsLine":
+    "{yes} oui, {no} non, {waiting} en attente, {people} personnes participantes distinctes",
+  "researcher.notLearned.strong": "Ce que vous n'apprenez pas :",
+  "researcher.notLearned.text":
+    "le nom du patient, sa glycémie ou toute autre valeur, son dossier, ni la clinique qui a enregistré sa consultation.",
   "lang.switch": "Switch to English",
   "lang.code": "EN",
   "theme.label": "Mode nuit",
@@ -442,7 +502,8 @@ const fr: Record<Key, string> = {
   "view.researcher.none": "Aucune demande pour l'instant.",
   "view.researcher.yes": "Oui, admissible",
   "view.researcher.no": "Non, non admissible",
-  "view.researcher.refused": "Aucune réponse : {reason}",
+  "view.researcher.refused":
+    "Aucune réponse n'est arrivée. Affiché pour la démonstration seulement : l'appareil du patient a refusé ({reason}). L'équipe de recherche ne peut pas le voir.",
   "view.researcher.request": "demande {key}",
   "view.researcher.foot":
     "Un oui ou un non par demande, vérifié par le réseau. Sans compte à la clinique, sans faire confiance au serveur de quiconque, rien d'autre sur le patient.",

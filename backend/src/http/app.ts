@@ -18,6 +18,7 @@ import {
   type PatientKey,
   partyLabel,
   renderReport,
+  requestCodeOf,
   STUDY_NAME,
   type StepReport,
 } from "../demo/session.js";
@@ -248,6 +249,49 @@ export function createApp(state: AppState, dist: string) {
       const visit = visits[Math.abs(Math.trunc(index)) % visits.length];
       if (!visit) throw new HttpError(500, "no example visit");
       return [200, inputFromVisit(visit)];
+    }
+
+    // ---------- The researcher ----------
+
+    if (get && path === "/api/researcher/studies") {
+      const session = setUp();
+      const studies = await session.studies();
+      return [
+        200,
+        {
+          studies: studies.map((study) => ({
+            ...study,
+            label: study.id === session.demoStudy ? render(msg("study.name"), lang) : study.name,
+          })),
+          activeConsents: await session.activeConsents(),
+        },
+      ];
+    }
+
+    if (path === "/api/researcher/requests") {
+      const session = setUp();
+      if (post) {
+        const input = await body(req);
+        const study = typeof input.study === "string" ? input.study : session.demoStudy;
+        const request = session.createRequest(study);
+        return [
+          200,
+          { code: requestCodeOf(request), requestKey: request.requestKey, at: request.at },
+        ];
+      }
+      if (get) {
+        // Read from the ledger, as the researcher would: only answers that reached it.
+        const requests = await Promise.all(
+          session.requests.map(async (r) => ({
+            requestKey: r.requestKey,
+            code: requestCodeOf(r),
+            study: r.study,
+            at: r.at,
+            answer: await session.readAnswer(r.requestKey),
+          })),
+        );
+        return [200, { requests: requests.reverse() }];
+      }
     }
 
     // ---------- The patient ----------

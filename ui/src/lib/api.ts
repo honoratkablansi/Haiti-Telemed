@@ -155,6 +155,17 @@ export type Consent = {
   active: boolean;
 };
 
+export type Study = { id: string; name: string; label: string; glucoseThreshold: number };
+
+/** A request as the researcher reads it: its answer is null until one reaches the ledger. */
+export type ResearchRequest = {
+  requestKey: string;
+  code: string;
+  study: string;
+  at: string;
+  answer: { eligible: boolean; participant: string } | null;
+};
+
 /** The backend refused a value: which field, and why. */
 export class FieldError extends Error {
   constructor(
@@ -217,5 +228,13 @@ export const api = {
     request<StepReport>(
       `/api/patient/${patient}/answers?lang=${lang}`,
       json("POST", { code, visitId }),
+    ),
+  researcherStudies: (lang: Lang) =>
+    request<{ studies: Study[]; activeConsents: number }>(`/api/researcher/studies?lang=${lang}`),
+  researcherRequests: () => request<{ requests: ResearchRequest[] }>("/api/researcher/requests"),
+  createRequest: (study: string) =>
+    request<{ code: string; requestKey: string; at: string }>(
+      "/api/researcher/requests",
+      json("POST", { study }),
     ),
 };

@@ -264,3 +264,70 @@ describe("the patient's API", () => {
     expect(wrong.json).toMatchObject({ field: "visitId", problem: "invalid" });
   });
 });
+
+describe("the researcher's API", () => {
+  let api: Awaited<ReturnType<typeof start>>;
+  const call = async (method: string, path: string, body?: unknown) => {
+    const res = await fetch(`${api.url}${path}`, {
+      method,
+      headers: { "content-type": "application/json" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    return { status: res.status, json: (await res.json()) as Record<string, unknown> };
+  };
+  type Listed = {
+    requestKey: string;
+    code: string;
+    answer: { eligible: boolean; participant: string } | null;
+  };
+  const list = async () =>
+    (await call("GET", "/api/researcher/requests")).json.requests as Listed[];
+
+  beforeEach(async () => {
+    api = await start();
+    await call("POST", "/api/setup");
+  });
+
+  afterEach(async () => {
+    await new Promise((resolve) => api.server.close(resolve));
+  });
+
+  it("lists the studies, and only a total of consents: the ledger can't tell studies apart", async () => {
+    const r = await call("GET", "/api/researcher/studies?lang=fr");
+    expect(r.json.studies).toEqual([
+      expect.objectContaining({ glucoseThreshold: 126, label: "étude sur le diabète de la FIU" }),
+    ]);
+    expect(r.json.activeConsents).toBe(0);
+  });
+
+  it("creates a request whose code the patient answers, and reads yes from the ledger", async () => {
+    await call("POST", "/api/record-visit", { patient: "patient1" });
+    const study = api.state.session?.demoStudy;
+    await call("POST", `/api/patient/patient1/consents/${study}`);
+
+    const created = await call("POST", "/api/researcher/requests", { study });
+    const code = created.json.code as string;
+    expect(code).toMatch(/^tsr1\.[0-9a-f]{64}\.[0-9a-f]{64}$/);
+    expect((await list())[0]).toMatchObject({ code, answer: null });
+
+    await call("POST", "/api/patient/patient1/answers", { code });
+    const [answered] = await list();
+    expect(answered?.answer?.eligible).toBe(true);
+    expect(answered?.answer?.participant).toBe(api.state.session?.pseudonym("patient1"));
+    expect((await call("GET", "/api/researcher/studies")).json.activeConsents).toBe(1);
+  });
+
+  it("can't tell a refused answer from no answer: both are waiting", async () => {
+    await call("POST", "/api/record-visit", { patient: "patient2" });
+    const created = await call("POST", "/api/researcher/requests", {});
+    const code = created.json.code as string;
+    const refused = await call("POST", "/api/patient/patient2/answers", { code });
+    expect(refused.json).toMatchObject({ ok: false, refusal: "no active consent for this study" });
+    const [listed] = await list();
+    expect(listed?.answer).toBeNull();
+    // Nothing in what the researcher reads names the patient or the reason.
+    const text = JSON.stringify(await list());
+    expect(text).not.toContain("patient2");
+    expect(text).not.toContain("consent");
+  });
+});
