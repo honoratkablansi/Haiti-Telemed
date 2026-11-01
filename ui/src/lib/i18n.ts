@@ -16,6 +16,26 @@ const listeners = new Set<() => void>();
 
 const en = {
   "brand.second": "data protection demo",
+  "nav.label": "Pages",
+  "nav.demo": "Guided demo",
+  "nav.admin": "Administrator",
+  "nav.clinic": "Clinic",
+  "nav.patient": "Patient",
+  "nav.researcher": "Researcher",
+  "nav.public": "Public view",
+  "home.lede":
+    "Each party in the demo has its own page: choose who you are. The guided demo runs every step in order on one page, with synthetic visits.",
+  "home.chooser": "Choose a page",
+  "home.demo": "Every step in order, for a presentation.",
+  "home.admin": "HRDF: register clinics and open studies.",
+  "home.clinic": "Nurse, triage and doctor: enter a visit. Only a salted commitment goes on-chain.",
+  "home.patient": "Show your card, see your visits, give or withdraw consent, answer a researcher.",
+  "home.researcher": "FIU: ask whether patients qualify, and read answers you can check yourself.",
+  "home.public": "Everything anyone can read on the ledger, and what it doesn't contain.",
+  "notfound.title": "Page not found",
+  "notfound.text": "There is no page at this address.",
+  "notfound.home": "Back to the home page",
+  "page.building": "This page is being built.",
   "lang.switch": "Passer en français",
   "lang.code": "FR",
   "theme.label": "Night mode",
@@ -123,6 +143,29 @@ export type Key = keyof typeof en;
 /** French: every key of the English dictionary, checked by the type. */
 const fr: Record<Key, string> = {
   "brand.second": "démonstration de protection des données",
+  "nav.label": "Pages",
+  "nav.demo": "Démonstration guidée",
+  "nav.admin": "Administration",
+  "nav.clinic": "Clinique",
+  "nav.patient": "Patient",
+  "nav.researcher": "Recherche",
+  "nav.public": "Vue publique",
+  "home.lede":
+    "Chaque partie de la démonstration a sa propre page : choisissez qui vous êtes. La démonstration guidée enchaîne toutes les étapes sur une seule page, avec des consultations synthétiques.",
+  "home.chooser": "Choisir une page",
+  "home.demo": "Toutes les étapes dans l'ordre, pour une présentation.",
+  "home.admin": "HRDF : enregistrer les cliniques et ouvrir des études.",
+  "home.clinic":
+    "Infirmerie, triage et médecin : saisir une consultation. Seul un engagement salé est inscrit sur la chaîne.",
+  "home.patient":
+    "Montrer sa carte, voir ses consultations, donner ou retirer son consentement, répondre à une équipe de recherche.",
+  "home.researcher":
+    "FIU : demander si des patients remplissent les critères, et lire des réponses vérifiables soi-même.",
+  "home.public": "Tout ce que chacun peut lire dans le registre, et ce qu'il ne contient pas.",
+  "notfound.title": "Page introuvable",
+  "notfound.text": "Il n'y a aucune page à cette adresse.",
+  "notfound.home": "Retour à l'accueil",
+  "page.building": "Cette page est en cours de construction.",
   "lang.switch": "Switch to English",
   "lang.code": "EN",
   "theme.label": "Mode nuit",
