@@ -1,7 +1,11 @@
 import type { StepReport } from "../lib/api";
+import { useT } from "../lib/i18n";
 
 /** Every step run so far, newest first: what it did, who knows what, what became public. */
 export default function StepLog({ reports, label }: { reports: StepReport[]; label: string }) {
+  const { lang, t } = useT();
+  // French puts a space before a semicolon.
+  const list = (items: string[]) => items.join(lang === "fr" ? " ; " : "; ");
   if (!reports.length) return null;
   return (
     <ol className="log" reversed aria-label={label}>
@@ -9,7 +13,7 @@ export default function StepLog({ reports, label }: { reports: StepReport[]; lab
         <li key={r.seq ?? r.title} className={`log__item${r.ok ? "" : " log__item--refused"}`}>
           <h3 className="log__title">
             {r.title}
-            {!r.ok && <span className="tag">Refused</span>}
+            {!r.ok && <span className="tag">{t("log.refused")}</span>}
           </h3>
           <ul className="log__actions">
             {r.actions.map((a) => (
@@ -21,12 +25,12 @@ export default function StepLog({ reports, label }: { reports: StepReport[]; lab
               {r.knowledge.map((k) => (
                 <div key={k.party}>
                   <dt>{k.party}</dt>
-                  <dd>{k.knows.join("; ")}</dd>
+                  <dd>{list(k.knows)}</dd>
                 </div>
               ))}
               <div>
-                <dt>Public ledger</dt>
-                <dd>{r.public.join("; ")}</dd>
+                <dt>{t("log.publicLedger")}</dt>
+                <dd>{list(r.public)}</dd>
               </div>
             </dl>
           )}

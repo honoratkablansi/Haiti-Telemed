@@ -9,6 +9,7 @@ A short script for presenting the data protection demo, with a fallback if somet
 - [Timing](#timing)
 - [Fallback](#fallback)
 - [Likely questions](#likely-questions)
+- [Presenting in French](#presenting-in-french)
 - [Points clés en français](#points-clés-en-français)
 
 ## Before the meeting
@@ -87,7 +88,7 @@ If the devnet, the proof server or the laptop fails:
 
 1. **Same demo, no network:** `npm run serve -- --simulate` (or `npm run cli -- demo --simulate`). The same circuits and checks run locally without proofs, and the page says so.
 2. **Recorded run:** [demo-run-devnet.txt](demo-run-devnet.txt) is the output of a full run with real proofs on the local devnet.
-3. **Screenshots:** [images/demo-page-night.png](images/demo-page-night.png) and [images/demo-page-light.png](images/demo-page-light.png).
+3. **Screenshots:** [images/demo-page-night.png](images/demo-page-night.png), [images/demo-page-light.png](images/demo-page-light.png) and, in French, [images/demo-page-french.png](images/demo-page-french.png).
 
 ## Likely questions
 
@@ -114,6 +115,15 @@ No. Every value is synthetic and marked as such. No real data should be used unt
 
 **Has it been audited?**
 It has had an internal security review with tests ([SECURITY_REVIEW.md](SECURITY_REVIEW.md)), not an independent audit. An audit is listed as required before any real use.
+
+## Presenting in French
+
+The page and the command line run in French too:
+
+- **Page:** press **[ FR ]** at the top right. Steps already run switch to French too, so you can change language in the middle of the demo.
+- **Command line:** `npm run cli -- demo --lang fr`.
+
+Data stays as it is: the synthetic patients' IDs, and the study's name as stored on-chain ("FIU diabetes study"), shown in quotation marks.
 
 ## Points clés en français
 

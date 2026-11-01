@@ -20,6 +20,16 @@
         if (theme === "light") {
           document.querySelector('meta[name="theme-color"]').setAttribute("content", "#ffffff");
         }
+        // English or French, the same way: the saved pick, or else the browser's language.
+        // See src/lib/i18n.ts.
+        var lang;
+        try {
+          lang = localStorage.getItem("lang");
+        } catch (_e) {}
+        if (lang !== "en" && lang !== "fr") {
+          lang = (navigator.language || "").toLowerCase().indexOf("fr") === 0 ? "fr" : "en";
+        }
+        document.documentElement.lang = lang;
       })();
     </script>
     <meta name="description" content="Haiti Telemedicine data protection demo on Midnight. Synthetic data only." />

@@ -377,7 +377,11 @@ button.bracketed {
   font-weight: 400;
 }
 
-.page__top > .theme-toggle {
+/* The language and the light / night switches, together on the right of the top line. */
+.page__switches {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   margin-left: auto;
 }
 

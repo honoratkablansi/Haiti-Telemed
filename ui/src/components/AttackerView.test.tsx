@@ -1,10 +1,13 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { View } from "../lib/api";
+import { setLang } from "../lib/i18n";
 import AttackerView from "./AttackerView";
 
 const view: View = {
+  lang: "en",
   patient: "Patient SYN-0001",
+  patientRef: "Patient SYN-0001",
   public: {
     network: "simulator",
     contractAddress: "ab".repeat(32),
@@ -68,7 +71,10 @@ const view: View = {
 };
 
 describe("what an attacker sees", () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    act(() => setLang("en"));
+  });
 
   it("shows the clinic the full record", () => {
     render(<AttackerView view={view} />);
@@ -97,5 +103,29 @@ describe("what an attacker sees", () => {
   it("shows that a changed record matches nothing on the ledger", () => {
     render(<AttackerView view={view} />);
     expect(screen.getByText(/matches nothing on the ledger/)).toBeTruthy();
+  });
+
+  it("shows everything in French, with French decimals", () => {
+    act(() => setLang("fr"));
+    render(<AttackerView view={{ ...view, lang: "fr", patientRef: "le patient SYN-0001" }} />);
+    const clinic = screen.getByRole("region", { name: /La clinique/ });
+    expect(within(clinic).getByText("Glycémie")).toBeTruthy();
+    expect(within(clinic).getByText("1,2 mg/dL")).toBeTruthy();
+    expect(within(clinic).getByText("36,1 °C")).toBeTruthy();
+    expect(screen.getByRole("region", { name: /registre public/ })).toBeTruthy();
+    expect(screen.getByText("Oui, admissible")).toBeTruthy();
+    expect(screen.getByText("Pour le patient SYN-0001 :")).toBeTruthy();
+    expect(screen.getByText(/1 engagement salé, qui cache/)).toBeTruthy();
+    expect(screen.getByText(/2 enregistrées/)).toBeTruthy();
+    expect(screen.getByText(/ne correspond à rien dans le registre/)).toBeTruthy();
+  });
+
+  it("keeps record values out of the public column in French too", () => {
+    act(() => setLang("fr"));
+    render(<AttackerView view={view} />);
+    const text = screen.getByRole("region", { name: /registre public/ }).textContent ?? "";
+    expect(text).not.toContain("152");
+    expect(text).not.toContain("SYN-0001");
+    expect(text).toContain("OUI");
   });
 });

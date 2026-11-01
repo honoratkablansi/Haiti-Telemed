@@ -77,7 +77,9 @@ npm run build --workspace ui
 npm run serve          # then open http://127.0.0.1:8787
 ```
 
-Add `-- --fresh` to start with a new contract instead of the saved one. Press the steps in order. "What an attacker sees" shows:
+Add `-- --fresh` to start with a new contract instead of the saved one. The **[ FR ]** / **[ EN ]** button at the top right switches the page between English and French, steps already run included. On a first visit the page follows the browser's language; the choice is then saved in the browser.
+
+Press the steps in order. "What an attacker sees" shows:
 
 - the contract's full public state,
 - the researcher's answers,
@@ -114,6 +116,7 @@ It runs every step for both patients with real proofs and prints the time each s
 | `--fresh` | Deploy a new contract instead of reusing the saved one |
 | `--no-pause` | Don't wait for Enter between demo steps |
 | `--simulate` | No network (see below); only with `demo` |
+| `--lang en` or `fr` | Language of the steps and the view: English (default) or French |
 
 Other scripts:
 

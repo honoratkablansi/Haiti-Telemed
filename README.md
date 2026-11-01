@@ -119,7 +119,7 @@ The demo deploys a new contract, then walks through each step, waiting for you t
 | 3 again | The same request | **REFUSED**: no active consent |
 | What an attacker sees | The public ledger, next to what the researcher and the clinic know | No name, no value, no secret on the ledger |
 
-Each step with a proof takes 35 to 55 seconds. Run it again with `--patient 2` for the patient below the threshold: the answer is **NO**. Add `--no-pause` to run straight through.
+Each step with a proof takes 35 to 55 seconds. Run it again with `--patient 2` for the patient below the threshold: the answer is **NO**. Add `--no-pause` to run straight through, and `--lang fr` to run it in French.
 
 ### 6b. Or run it in the browser
 
@@ -128,7 +128,7 @@ npm run build --workspace ui
 npm run serve -- --fresh
 ```
 
-Wait for `Ready on undeployed` in the terminal, then open **http://127.0.0.1:8787**. Choose a synthetic patient, and press the steps in order, starting with **0. Set up**. Below the steps, "What an attacker sees" shows the contract's full public state, the researcher's answers and the clinic's record side by side. Stop the server with Ctrl+C.
+Wait for `Ready on undeployed` in the terminal, then open **http://127.0.0.1:8787**. The **[ FR ]** / **[ EN ]** button at the top right switches the page between English and French. Choose a synthetic patient, and press the steps in order, starting with **0. Set up**. Below the steps, "What an attacker sees" shows the contract's full public state, the researcher's answers and the clinic's record side by side. Stop the server with Ctrl+C.
 
 Without `--fresh`, the page and the command line reuse the contract saved in `.demo-data/undeployed/`.
 

@@ -1,4 +1,8 @@
-/** The demo backend's API (backend/src/server.ts). Types mirror backend/src/demo/session.ts. */
+/**
+ * The demo backend's API (backend/src/server.ts). Types mirror backend/src/demo/session.ts. Every
+ * request carries the page's language, and the backend answers in it.
+ */
+import type { Lang } from "./i18n";
 
 export type PatientKey = "patient1" | "patient2";
 
@@ -22,13 +26,18 @@ export type Status = {
   network: string;
   contractAddress: string | null;
   setUp: boolean;
-  study: { name: string; glucoseThreshold: number };
+  lang: Lang;
+  /** `id` is the study's name as stored on-chain; `name` is translated. */
+  study: { id: string; name: string; glucoseThreshold: number };
   patients: { key: PatientKey; label: string; hasVisit: boolean; glucose: number | null }[];
   history: StepReport[];
 };
 
 export type View = {
+  lang: Lang;
+  /** The patient's name on its own, and as named inside a sentence ("le patient SYN-0001"). */
   patient: string;
+  patientRef: string;
   public: {
     network: string;
     contractAddress: string | null;
@@ -80,10 +89,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  status: () => request<Status>("/api/status"),
-  view: (patient: PatientKey) => request<View>(`/api/view?patient=${patient}`),
-  step: (path: string, patient: PatientKey) =>
-    request<StepReport>(`/api/${path}`, {
+  status: (lang: Lang) => request<Status>(`/api/status?lang=${lang}`),
+  view: (patient: PatientKey, lang: Lang) =>
+    request<View>(`/api/view?patient=${patient}&lang=${lang}`),
+  step: (path: string, patient: PatientKey, lang: Lang) =>
+    request<StepReport>(`/api/${path}?lang=${lang}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ patient }),
