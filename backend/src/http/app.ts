@@ -252,6 +252,70 @@ export function createApp(state: AppState, dist: string) {
 
     // ---------- The patient ----------
 
+    m = path.match(/^\/api\/patient\/([^/]+)\/visits$/);
+    if (get && m) {
+      const patient = patientOf(m[1]);
+      const session = ready();
+      return [
+        200,
+        {
+          visits: session.patientVisits(patient).map(({ entry, visit }) => ({
+            id: entry.id,
+            at: entry.at,
+            clinic: partyLabel(entry.clinic, lang),
+            visit,
+          })),
+        },
+      ];
+    }
+
+    m = path.match(/^\/api\/patient\/([^/]+)\/consents$/);
+    if (get && m) {
+      const patient = patientOf(m[1]);
+      const session = setUp();
+      const consents = await session.consentsOf(patient);
+      return [
+        200,
+        {
+          consents: consents.map((c) => ({
+            ...c,
+            label: c.id === session.demoStudy ? render(msg("study.name"), lang) : c.name,
+          })),
+        },
+      ];
+    }
+
+    m = path.match(/^\/api\/patient\/([^/]+)\/consents\/([0-9a-f]{64})$/);
+    if (m && (post || req.method === "DELETE")) {
+      const patient = patientOf(m[1]);
+      const study = m[2] ?? "";
+      const session = setUp();
+      const { report } = await step(
+        post ? "Granting consent" : "Withdrawing consent",
+        async () => ({
+          report: post
+            ? await session.grantConsent(patient, study)
+            : await session.revokeConsent(patient, study),
+        }),
+      );
+      return [200, rendered(report, lang)];
+    }
+
+    m = path.match(/^\/api\/patient\/([^/]+)\/answers$/);
+    if (post && m) {
+      const patient = patientOf(m[1]);
+      const input = await body(req);
+      const session = setUp();
+      const { report } = await step("Proving eligibility", async () => ({
+        report: await session.answerRequest(
+          patient,
+          typeof input.code === "string" ? input.code : "",
+          typeof input.visitId === "string" && input.visitId ? input.visitId : undefined,
+        ),
+      }));
+      return [200, rendered(report, lang)];
+    }
+
     m = path.match(/^\/api\/patient\/([^/]+)\/card$/);
     if (get && m) {
       const patient = patientOf(m[1]);
