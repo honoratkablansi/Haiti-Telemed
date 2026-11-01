@@ -14,7 +14,8 @@ export type EntryProblem =
   | "outOfRange"
   | "tooLong"
   | "invalid"
-  | "future";
+  | "future"
+  | "duplicate";
 
 /** A field the clinic must correct, and why. Translated by the web page. */
 export class EntryError extends Error {

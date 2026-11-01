@@ -101,3 +101,22 @@ describe("translations", () => {
     expect(() => render(msg("visit.onChain"), "en")).toThrow("no value for {commitment}");
   });
 });
+
+describe("the contract's refusals", () => {
+  it("are explained in both languages, the administrator's and the clinic's included", async () => {
+    const { reasonMessage } = await import("../demo/session.js");
+    for (const reason of [
+      "not the administrator",
+      "study already exists",
+      "not a registered clinic",
+    ]) {
+      const message = reasonMessage(reason);
+      expect(message, reason).not.toBeNull();
+      if (message) {
+        expect(render(message, "en")).toBe(reason);
+        expect(render(message, "fr")).not.toBe(reason);
+      }
+    }
+    expect(reasonMessage("something else")).toBeNull();
+  });
+});

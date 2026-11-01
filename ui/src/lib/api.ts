@@ -237,4 +237,16 @@ export const api = {
       "/api/researcher/requests",
       json("POST", { study }),
     ),
+  adminClinics: () =>
+    request<{ clinics: { id: string; name: string; at: string; onLedger: boolean }[] }>(
+      "/api/admin/clinics",
+    ),
+  registerClinic: (clinicId: string, name: string, lang: Lang) =>
+    request<StepReport>(`/api/admin/clinics?lang=${lang}`, json("POST", { clinicId, name })),
+  openStudy: (name: string, glucoseThreshold: number, lang: Lang) =>
+    request<StepReport>(
+      `/api/admin/studies?lang=${lang}`,
+      json("POST", { name, glucoseThreshold }),
+    ),
+  setup: (lang: Lang) => request<StepReport>(`/api/setup?lang=${lang}`, json("POST", {})),
 };

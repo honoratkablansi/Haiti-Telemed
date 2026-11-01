@@ -331,3 +331,100 @@ describe("the researcher's API", () => {
     expect(text).not.toContain("consent");
   });
 });
+
+describe("the administrator's API", () => {
+  let api: Awaited<ReturnType<typeof start>>;
+  const call = async (method: string, path: string, body?: unknown) => {
+    const res = await fetch(`${api.url}${path}`, {
+      method,
+      headers: { "content-type": "application/json" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    return { status: res.status, json: (await res.json()) as Record<string, unknown> };
+  };
+  const THIRD = "3c".repeat(32);
+  type Listed = { id: string; name: string; onLedger: boolean };
+
+  beforeEach(async () => {
+    api = await start();
+  });
+
+  afterEach(async () => {
+    await new Promise((resolve) => api.server.close(resolve));
+  });
+
+  it("needs the demo set up, then lists the two demo clinics on the ledger", async () => {
+    expect((await call("GET", "/api/admin/clinics")).json.clinics).toEqual([]);
+    expect((await call("POST", "/api/admin/clinics", { clinicId: THIRD, name: "x" })).status).toBe(
+      409,
+    );
+    await call("POST", "/api/setup");
+    const clinics = (await call("GET", "/api/admin/clinics")).json.clinics as Listed[];
+    expect(clinics.map((c) => [c.name, c.onLedger])).toEqual([
+      ["Aquin Community Hospital", true],
+      ["Satellite clinic 1", true],
+    ]);
+  });
+
+  it("registers a clinic by its ID, once, and keeps its name off the ledger", async () => {
+    await call("POST", "/api/setup");
+    const r = await call("POST", "/api/admin/clinics?lang=fr", {
+      clinicId: THIRD,
+      name: "Clinique de Saint-Louis",
+    });
+    expect(r.json).toMatchObject({ ok: true, title: "L'administration enregistre une clinique" });
+    const clinics = (await call("GET", "/api/admin/clinics")).json.clinics as Listed[];
+    expect(clinics.find((c) => c.id === THIRD)?.onLedger).toBe(true);
+    const view = await api.state.session?.publicView();
+    expect(Buffer.from(view?.rawStateHex ?? "", "hex").toString("latin1")).not.toContain(
+      "Saint-Louis",
+    );
+
+    const twice = await call("POST", "/api/admin/clinics", { clinicId: THIRD, name: "Again" });
+    expect(twice.json).toMatchObject({ field: "clinicId", problem: "duplicate" });
+    const bad = await call("POST", "/api/admin/clinics", { clinicId: "xyz", name: "Bad" });
+    expect(bad.json).toMatchObject({ field: "clinicId", problem: "invalid" });
+  });
+
+  it("opens a study that the researcher and the patient then see", async () => {
+    await call("POST", "/api/setup");
+    const r = await call("POST", "/api/admin/studies", {
+      name: "Hypertension study",
+      glucoseThreshold: 140,
+    });
+    expect(r.json).toMatchObject({ ok: true });
+    const studies = (await call("GET", "/api/researcher/studies")).json.studies as {
+      name: string;
+    }[];
+    expect(studies.map((s) => s.name).sort()).toEqual(["FIU diabetes study", "Hypertension study"]);
+    const consents = (await call("GET", "/api/patient/patient1/consents")).json.consents as {
+      name: string;
+      glucoseThreshold: number;
+    }[];
+    expect(consents.find((c) => c.name === "Hypertension study")?.glucoseThreshold).toBe(140);
+  });
+
+  it("explains the contract's refusal of a study that exists, in French", async () => {
+    await call("POST", "/api/setup");
+    const r = await call("POST", "/api/admin/studies?lang=fr", {
+      name: "FIU diabetes study",
+      glucoseThreshold: 100,
+    });
+    expect(r.json).toMatchObject({
+      ok: false,
+      refusal: "study already exists",
+      actions: ["Refusé par le contrat : l'étude existe déjà."],
+    });
+  });
+
+  it("names the field when a study's name or threshold is wrong", async () => {
+    await call("POST", "/api/setup");
+    const long = await call("POST", "/api/admin/studies", {
+      name: "x".repeat(33),
+      glucoseThreshold: 100,
+    });
+    expect(long.json).toMatchObject({ field: "studyName", problem: "invalid" });
+    const zero = await call("POST", "/api/admin/studies", { name: "Zero", glucoseThreshold: 0 });
+    expect(zero.json).toMatchObject({ field: "glucoseThreshold", problem: "outOfRange" });
+  });
+});

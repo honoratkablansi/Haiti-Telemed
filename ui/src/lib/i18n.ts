@@ -46,6 +46,10 @@ const en = {
   "clinic.notRegistered":
     "not registered yet: the administrator must register it before it can record visits.",
   "clinic.setUpFirst": "The demo isn't set up yet. Set it up first:",
+  "clinic.showId": "Show the full clinic ID",
+  "clinic.qrLabel": "QR code of the clinic ID",
+  "clinic.giveId":
+    "Give this ID to the administrator to be registered. It doesn't reveal the clinic's secret.",
   "clinic.newVisit": "New visit",
   "clinic.review": "Check the visit before recording it",
   "clinic.syntheticOnly": "enter made-up values only, never a real patient's.",
@@ -165,6 +169,32 @@ const en = {
   "researcher.notLearned.strong": "What you don't learn:",
   "researcher.notLearned.text":
     "the patient's name, their glucose value or any other value, their record, or which clinic recorded their visit.",
+  "admin.lede":
+    "HRDF registers the clinics that may record visits, and opens the studies patients can consent to.",
+  "admin.setup": "Set up the demo",
+  "admin.setupText":
+    "Deploys the contract, registers the two demo clinics and opens the FIU diabetes study. On a devnet it takes about 2 minutes.",
+  "admin.clinics": "Clinics",
+  "admin.clinicsText":
+    "Your register: each clinic's name stays here. The ledger only holds its ID and can't list them.",
+  "admin.name": "Name",
+  "admin.clinicId": "Clinic ID",
+  "admin.onLedger": "On the ledger",
+  "admin.registerClinic": "Register a clinic",
+  "admin.clinicIdHint": "The clinic shows you its ID on its own page, for example as a QR code.",
+  "admin.publicClinic.strong": "What becomes public:",
+  "admin.publicClinic.text": "the clinic's ID, a hash of its secret. Not its name.",
+  "admin.register": "Register",
+  "admin.studies": "Studies",
+  "admin.openStudy": "Open a study",
+  "admin.studyName": "Study name",
+  "admin.studyNameHint": "At most 32 characters: the name is the study's ID on the ledger.",
+  "admin.threshold": "Eligible if glucose ≥ (mg/dL)",
+  "admin.publicStudy.strong": "What becomes public:",
+  "admin.publicStudy.text":
+    "the study's name and its rule. Researchers and patients need to know what a yes means.",
+  "admin.open": "Open the study",
+  "problem.duplicate": "Already registered.",
   "lang.switch": "Passer en français",
   "lang.code": "FR",
   "theme.label": "Night mode",
@@ -306,6 +336,10 @@ const fr: Record<Key, string> = {
   "clinic.notRegistered":
     "pas encore enregistrée : l'administration doit l'enregistrer avant qu'elle puisse enregistrer des consultations.",
   "clinic.setUpFirst": "La démonstration n'est pas encore mise en place. Commencez par :",
+  "clinic.showId": "Afficher l'identifiant complet de la clinique",
+  "clinic.qrLabel": "Code QR de l'identifiant de la clinique",
+  "clinic.giveId":
+    "Remettez cet identifiant à l'administration pour être enregistrée. Il ne révèle pas le secret de la clinique.",
   "clinic.newVisit": "Nouvelle consultation",
   "clinic.review": "Vérifier la consultation avant de l'enregistrer",
   "clinic.syntheticOnly":
@@ -429,6 +463,34 @@ const fr: Record<Key, string> = {
   "researcher.notLearned.strong": "Ce que vous n'apprenez pas :",
   "researcher.notLearned.text":
     "le nom du patient, sa glycémie ou toute autre valeur, son dossier, ni la clinique qui a enregistré sa consultation.",
+  "admin.lede":
+    "HRDF enregistre les cliniques autorisées à enregistrer des consultations, et ouvre les études auxquelles les patients peuvent consentir.",
+  "admin.setup": "Mettre en place la démonstration",
+  "admin.setupText":
+    "Déploie le contrat, enregistre les deux cliniques de la démonstration et ouvre l'étude sur le diabète de la FIU. Sur un devnet, cela prend environ 2 minutes.",
+  "admin.clinics": "Cliniques",
+  "admin.clinicsText":
+    "Votre registre : le nom de chaque clinique reste ici. Le registre public ne contient que son identifiant et ne peut pas les lister.",
+  "admin.name": "Nom",
+  "admin.clinicId": "Identifiant de la clinique",
+  "admin.onLedger": "Dans le registre",
+  "admin.registerClinic": "Enregistrer une clinique",
+  "admin.clinicIdHint":
+    "La clinique vous montre son identifiant sur sa propre page, par exemple sous forme de code QR.",
+  "admin.publicClinic.strong": "Ce qui devient public :",
+  "admin.publicClinic.text": "l'identifiant de la clinique, un hachage de son secret. Pas son nom.",
+  "admin.register": "Enregistrer",
+  "admin.studies": "Études",
+  "admin.openStudy": "Ouvrir une étude",
+  "admin.studyName": "Nom de l'étude",
+  "admin.studyNameHint":
+    "32 caractères au plus : le nom sert d'identifiant à l'étude dans le registre.",
+  "admin.threshold": "Admissible si la glycémie est ≥ (mg/dL)",
+  "admin.publicStudy.strong": "Ce qui devient public :",
+  "admin.publicStudy.text":
+    "le nom de l'étude et sa règle. Les équipes de recherche et les patients doivent savoir ce que signifie un oui.",
+  "admin.open": "Ouvrir l'étude",
+  "problem.duplicate": "Déjà enregistrée.",
   "lang.switch": "Switch to English",
   "lang.code": "EN",
   "theme.label": "Mode nuit",

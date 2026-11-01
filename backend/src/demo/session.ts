@@ -107,6 +107,9 @@ export function renderReport(report: StepReport, lang: Lang): RenderedReport {
 
 /** The contract's refusal reasons that the demo explains. */
 const REASONS = [
+  "not the administrator",
+  "study already exists",
+  "not a registered clinic",
   "no active consent for this study",
   "consent already given",
   "the record does not match a recorded visit",
@@ -153,6 +156,11 @@ type SessionData = {
   studyId: string;
   secrets: Record<PartyKey, string>;
   setupDone: boolean;
+  /**
+   * The administrator's own register of the clinics it registered: the ledger stores only clinic
+   * IDs, can't list them, and never holds names.
+   */
+  clinics: { id: string; name: string; at: string }[];
   /** Every recorded visit, oldest first. */
   visits: VisitEntry[];
   requests: EligibilityRequest[];
@@ -197,11 +205,12 @@ export function migrate(
 ): SessionData {
   const withStudies = (data: SessionData): SessionData => ({
     ...data,
+    clinics: data.clinics ?? [],
     requests: data.requests.map((r) => ({ ...r, study: r.study ?? data.studyId })),
   });
   if (Array.isArray(saved.visits)) {
     const data = saved as SessionData;
-    return data.requests.every((r) => r.study) ? data : withStudies(data);
+    return data.clinics && data.requests.every((r) => r.study) ? data : withStudies(data);
   }
   const old = (saved.visits ?? {}) as Record<
     string,
@@ -267,6 +276,7 @@ export class DemoSession {
         patient2: secret(),
       },
       setupDone: false,
+      clinics: [],
       visits: [],
       requests: [],
     });
@@ -492,6 +502,11 @@ export class DemoSession {
     if (!this.data.setupDone) {
       for (const clinic of ["hospital", "satellite"] as const) {
         txIds.push(await this.run("setup", "admin", "registerClinic", this.id(clinic, "clinic")));
+        this.data.clinics.push({
+          id: this.clinicId(clinic),
+          name: PARTY_LABELS[clinic],
+          at: new Date().toISOString(),
+        });
         actions.push(msg("setup.registered", { clinic: REF[clinic] }));
       }
       txIds.push(
@@ -518,6 +533,85 @@ export class DemoSession {
       ],
       txIds,
     };
+  }
+
+  // ---------- The administrator's page ----------
+
+  /** The clinics the administrator registered, with the names it gave them. */
+  get registeredClinics(): readonly { id: string; name: string; at: string }[] {
+    if (this.data.setupDone && this.data.clinics.length === 0) {
+      // A session saved before the register existed: set-up registered the two demo clinics.
+      return CLINIC_KEYS.map((c) => ({ id: this.clinicId(c), name: PARTY_LABELS[c], at: "" }));
+    }
+    return this.data.clinics;
+  }
+
+  /** Whether a clinic ID is in the ledger's clinics tree. */
+  async isClinicIdRegistered(idHex: string): Promise<boolean> {
+    const ledger = await this.executor.ledger();
+    return ledger.clinics.findPathForLeaf(hexToBytes(idHex)) !== undefined;
+  }
+
+  /** The administrator registers a clinic by the ID the clinic gave it; the name stays here. */
+  async registerClinic(idHex: string, name: string): Promise<StepReport> {
+    const id = idHex.trim().toLowerCase();
+    if (!/^[0-9a-f]{64}$/.test(id)) throw new EntryError("clinicId", "invalid");
+    const label = name.trim();
+    if (label === "") throw new EntryError("clinicName", "required");
+    if (label.length > 60) throw new EntryError("clinicName", "tooLong");
+    if (this.registeredClinics.some((c) => c.id === id)) {
+      throw new EntryError("clinicId", "duplicate");
+    }
+    const title = msg("admin.clinic.title");
+    try {
+      const txId = await this.run("admin", "admin", "registerClinic", hexToBytes(id));
+      this.data.clinics = [
+        ...this.registeredClinics,
+        { id, name: label, at: new Date().toISOString() },
+      ];
+      this.save();
+      return {
+        step: "admin-clinic",
+        title,
+        ok: true,
+        actions: [msg("admin.clinic.action", { name: label, id: short(id) })],
+        knowledge: [{ party: PARTY.admin, knows: [msg("admin.knows.name")] }],
+        public: [msg("admin.public.clinic")],
+        txIds: [txId],
+      };
+    } catch (err) {
+      return this.refused("admin-clinic", title, err);
+    }
+  }
+
+  /** The administrator opens a study with its public rule. */
+  async openStudy(name: string, glucoseThreshold: number): Promise<StepReport> {
+    const study = studyIdOf(name.trim());
+    if (!Number.isInteger(glucoseThreshold) || glucoseThreshold < 1 || glucoseThreshold > 65535) {
+      throw new EntryError("glucoseThreshold", "outOfRange");
+    }
+    const title = msg("admin.study.title");
+    try {
+      const txId = await this.run(
+        "admin",
+        "admin",
+        "createStudy",
+        hexToBytes(study),
+        BigInt(glucoseThreshold),
+      );
+      this.save();
+      return {
+        step: "admin-study",
+        title,
+        ok: true,
+        actions: [msg("setup.opened", { study: name.trim(), threshold: glucoseThreshold })],
+        knowledge: [],
+        public: [msg("setup.public.study", { threshold: glucoseThreshold })],
+        txIds: [txId],
+      };
+    } catch (err) {
+      return this.refused("admin-study", title, err);
+    }
   }
 
   // ---------- Step 1: the clinic records a visit ----------

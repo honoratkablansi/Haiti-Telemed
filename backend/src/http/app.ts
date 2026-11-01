@@ -251,6 +251,45 @@ export function createApp(state: AppState, dist: string) {
       return [200, inputFromVisit(visit)];
     }
 
+    // ---------- The administrator ----------
+
+    if (path === "/api/admin/clinics") {
+      const session = ready();
+      if (get) {
+        const clinics = await Promise.all(
+          session.registeredClinics.map(async (c) => ({
+            ...c,
+            onLedger: session.isSetUp ? await session.isClinicIdRegistered(c.id) : false,
+          })),
+        );
+        return [200, { clinics }];
+      }
+      if (post) {
+        const input = await body(req);
+        setUp();
+        const { report } = await step("Registering a clinic", async () => ({
+          report: await session.registerClinic(
+            typeof input.clinicId === "string" ? input.clinicId : "",
+            typeof input.name === "string" ? input.name : "",
+          ),
+        }));
+        return [200, rendered(report, lang)];
+      }
+    }
+
+    if (post && path === "/api/admin/studies") {
+      const input = await body(req);
+      const session = setUp();
+      const threshold = Number(input.glucoseThreshold);
+      const { report } = await step("Opening a study", async () => ({
+        report: await session.openStudy(
+          typeof input.name === "string" ? input.name : "",
+          threshold,
+        ),
+      }));
+      return [200, rendered(report, lang)];
+    }
+
     // ---------- The researcher ----------
 
     if (get && path === "/api/researcher/studies") {
