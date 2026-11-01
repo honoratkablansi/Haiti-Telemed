@@ -256,11 +256,17 @@ export function createApp(state: AppState, dist: string) {
     if (path === "/api/admin/clinics") {
       const session = ready();
       if (get) {
+        // The two demo clinics have translated names; names the administrator typed stay as typed.
+        const demo = new Map(CLINIC_KEYS.map((k) => [session.clinicId(k), k] as const));
         const clinics = await Promise.all(
-          session.registeredClinics.map(async (c) => ({
-            ...c,
-            onLedger: session.isSetUp ? await session.isClinicIdRegistered(c.id) : false,
-          })),
+          session.registeredClinics.map(async (c) => {
+            const key = demo.get(c.id);
+            return {
+              ...c,
+              name: key ? partyLabel(key, lang) : c.name,
+              onLedger: session.isSetUp ? await session.isClinicIdRegistered(c.id) : false,
+            };
+          }),
         );
         return [200, { clinics }];
       }

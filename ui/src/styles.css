@@ -816,9 +816,15 @@ code {
 }
 
 .heading-sm {
-  padding: 0 var(--space-2);
+  margin: var(--space-6) 0 var(--space-3);
   font-size: var(--text-lg);
   font-weight: 700;
+}
+
+/* A form group's title sits in its border, with a little room on each side. */
+legend.heading-sm {
+  margin: 0;
+  padding: 0 var(--space-2);
 }
 
 .field-grid {

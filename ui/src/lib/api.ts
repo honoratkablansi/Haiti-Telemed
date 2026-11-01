@@ -237,9 +237,9 @@ export const api = {
       "/api/researcher/requests",
       json("POST", { study }),
     ),
-  adminClinics: () =>
+  adminClinics: (lang: Lang) =>
     request<{ clinics: { id: string; name: string; at: string; onLedger: boolean }[] }>(
-      "/api/admin/clinics",
+      `/api/admin/clinics?lang=${lang}`,
     ),
   registerClinic: (clinicId: string, name: string, lang: Lang) =>
     request<StepReport>(`/api/admin/clinics?lang=${lang}`, json("POST", { clinicId, name })),
