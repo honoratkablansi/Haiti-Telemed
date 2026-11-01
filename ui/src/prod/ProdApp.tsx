@@ -32,6 +32,7 @@ function Page({ route, settings }: { route: Route; settings: Settings }) {
   if (route === "home") return <HomePage settings={settings} />;
   if (route === "admin") return <AdminPage settings={settings} />;
   if (route === "clinic") return <ClinicPage settings={settings} />;
+  if (route === "patient") return <PatientPage settings={settings} />;
   if (route === "notfound") return <NotFound />;
   return <Building route={route} />;
 }
@@ -39,6 +40,7 @@ function Page({ route, settings }: { route: Route; settings: Settings }) {
 import AdminPage from "./pages/AdminPage";
 import ClinicPage from "./pages/ClinicPage";
 import HomePage from "./pages/HomePage";
+import PatientPage from "./pages/PatientPage";
 import { hrefOf, ROUTES, type Route, useRoute } from "./router";
 
 /** The settings are wrong: say which, and go no further. */

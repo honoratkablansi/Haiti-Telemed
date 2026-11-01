@@ -16,18 +16,32 @@ export const SETTINGS = {
 };
 
 /*
-  With DEVNET=1, the page is built for the contract from `npm run devnet:contract`, and the
-  devnet's proof server stands in for HRDF's proving service.
+  With DEVNET=1, the page is built for the contract from `npm run devnet:contract`, and HRDF's
+  service runs for it (backend/src/hrdf), paying with the devnet's second pre-funded wallet and
+  passing proving requests on to the devnet's proof server.
 */
 const devnetFile = new URL("./e2e/.devnet.json", import.meta.url);
-if (process.env.DEVNET === "1" && existsSync(devnetFile)) {
-  const devnet = JSON.parse(readFileSync(devnetFile, "utf8")) as {
-    contractAddress: string;
-    proofServer: string;
-  };
-  SETTINGS.VITE_CONTRACT_ADDRESS = devnet.contractAddress;
-  SETTINGS.VITE_HRDF_SERVICE = devnet.proofServer;
-}
+const devnet =
+  process.env.DEVNET === "1" && existsSync(devnetFile)
+    ? (JSON.parse(readFileSync(devnetFile, "utf8")) as { contractAddress: string })
+    : null;
+if (devnet) SETTINGS.VITE_CONTRACT_ADDRESS = devnet.contractAddress;
+
+const hrdfService = devnet
+  ? [
+      {
+        command: "npm run hrdf --workspace backend",
+        cwd: "..",
+        url: "http://127.0.0.1:8790/v1/status",
+        env: {
+          CONTRACT_ADDRESS: devnet.contractAddress,
+          HRDF_ORIGINS: "http://localhost:4174,http://localhost:5174",
+        },
+        timeout: 300_000,
+        stdout: "pipe" as const,
+      },
+    ]
+  : [];
 
 export default defineConfig({
   testDir: "e2e",
@@ -36,9 +50,10 @@ export default defineConfig({
   reporter: "list",
   use: { browserName: "chromium", baseURL: "http://localhost:4174" },
   webServer: [
+    ...hrdfService,
     {
       command:
-        "vite build --config vite.prod.config.ts && vite preview --config vite.prod.config.ts --port 4174 --strictPort",
+        "npm run build:prod && vite preview --config vite.prod.config.ts --port 4174 --strictPort",
       url: "http://localhost:4174",
       env: SETTINGS,
       timeout: 120_000,

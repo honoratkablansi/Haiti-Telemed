@@ -16,7 +16,13 @@ export default defineConfig({
   publicDir: `${ui}prod/public`,
   envDir: ui,
   // prod/index.html loads /src/prod/main.tsx: the page's sources stay in ui/src, outside the root.
-  resolve: { alias: [{ find: /^\/src\//, replacement: `${ui}src/` }] },
+  resolve: {
+    alias: [
+      { find: /^\/src\//, replacement: `${ui}src/` },
+      // The SDK's address codec imports Node's assert (src/prod/shims/assert.ts).
+      { find: /^assert$/, replacement: `${ui}src/prod/shims/assert.ts` },
+    ],
+  },
   plugins: [react(), wasm()],
   build: { outDir: `${ui}dist-prod`, emptyOutDir: true, target: "es2022", assetsInlineLimit: 0 },
   // The device prover runs in a worker and loads the zkir WASM module there.

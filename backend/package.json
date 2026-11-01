@@ -14,12 +14,14 @@
     "test": "vitest run",
     "wallet": "tsx src/wallet-check.ts",
     "e2e:parties": "tsx src/e2e-parties.ts",
-    "devnet:contract": "tsx src/standin/devnet-contract.ts"
+    "devnet:contract": "tsx src/standin/devnet-contract.ts",
+    "hrdf": "tsx src/hrdf/main.ts"
   },
   "exports": {
     ".": "./src/index.ts",
     "./data/*": "./src/data/*.ts",
-    "./storage/bundle": "./src/storage/bundle.ts"
+    "./storage/bundle": "./src/storage/bundle.ts",
+    "./hrdf/refuse": "./src/hrdf/refuse.ts"
   },
   "dependencies": {
     "@midnight-ntwrk/compact-runtime": "0.16.0",

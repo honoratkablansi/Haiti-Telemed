@@ -1029,3 +1029,27 @@ legend.heading-sm {
 .admin-form p {
   margin: 0;
 }
+
+/* ---------- The production page's camera scanner ---------- */
+
+.scanner {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+}
+
+.scanner__video {
+  width: 100%;
+  max-width: 28rem;
+  border: 1px solid currentColor;
+}
+
+/* Hidden on screen, still read by screen readers and usable, like a file input inside its label. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
