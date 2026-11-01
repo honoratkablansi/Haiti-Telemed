@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { bytesToHex, hexToBytes, randomBytes } from "@noble/ciphers/utils.js";
 import { utf8ToBytes } from "@noble/hashes/utils.js";
 import { type Answer, type PrivateState, pureCircuits } from "@telesphoros/contract";
+import { EntryError, type VisitInput, visitFromInput } from "../data/entry.js";
 import { generateVisits, SYNTHETIC_NOTICE, type Visit } from "../data/synthetic.js";
 import { type Lang, type MessageKey, type Msg, msg, render } from "../i18n/messages.js";
 import { commitmentOf, newBundle, openingOf, type VisitBundle } from "../storage/bundle.js";
@@ -24,7 +25,9 @@ export const GLUCOSE_THRESHOLD = 126;
 
 export type PartyKey = "admin" | "hospital" | "satellite" | "patient1" | "patient2";
 export type PatientKey = "patient1" | "patient2";
-type ClinicKey = "hospital" | "satellite";
+export type ClinicKey = "hospital" | "satellite";
+export const CLINIC_KEYS: readonly ClinicKey[] = ["hospital", "satellite"];
+export const PATIENT_KEYS: readonly PatientKey[] = ["patient1", "patient2"];
 
 export type PartyName = PartyKey | "researcher";
 
@@ -125,6 +128,20 @@ type EligibilityRequest = {
   refusal: string | null;
 };
 
+/** One recorded visit: where its encrypted record is, and its on-chain commitment. */
+export type VisitEntry = {
+  /** The record's ID in the clinic's encrypted store. */
+  id: string;
+  clinic: ClinicKey;
+  /** The demo patient whose pseudonym was entered, or null for a pseudonym no demo patient has. */
+  patient: PatientKey | null;
+  /** The patient's visit pseudonym (hex), as the clinic entered it. */
+  patientRef: string;
+  commitment: string;
+  /** When it was recorded (ISO time). */
+  at: string;
+};
+
 /** What the session keeps between runs, in .demo-data/session.json. DEMO ONLY: secrets in clear. */
 type SessionData = {
   notice: typeof SYNTHETIC_NOTICE;
@@ -133,13 +150,36 @@ type SessionData = {
   studyId: string;
   secrets: Record<PartyKey, string>;
   setupDone: boolean;
-  /** Bundle IDs of each patient's visit in their clinic's store. */
-  visits: Partial<Record<PatientKey, { bundleId: string; commitment: string; clinic: ClinicKey }>>;
+  /** Every recorded visit, oldest first. */
+  visits: VisitEntry[];
   requests: EligibilityRequest[];
 };
 
 const hex = bytesToHex;
 const short = (h: string) => `${h.slice(0, 10)}…`;
+
+/**
+ * A saved session, brought up to date: sessions saved before visits became a list kept one visit
+ * per patient, keyed by patient.
+ */
+export function migrate(
+  saved: SessionData | (Omit<SessionData, "visits"> & { visits: unknown }),
+): SessionData {
+  if (Array.isArray(saved.visits)) return saved as SessionData;
+  const old = (saved.visits ?? {}) as Record<
+    string,
+    { bundleId: string; commitment: string; clinic: ClinicKey }
+  >;
+  const visits: VisitEntry[] = Object.entries(old).map(([patient, v]) => ({
+    id: v.bundleId,
+    clinic: v.clinic,
+    patient: patient as PatientKey,
+    patientRef: "",
+    commitment: v.commitment,
+    at: "",
+  }));
+  return { ...saved, visits } as SessionData;
+}
 
 /** Every transaction the session submitted, with its bytes, for the privacy check of the e2e run. */
 export type SubmittedTx = { step: string; receipt: CallReceipt };
@@ -167,7 +207,7 @@ export class DemoSession {
     const file = join(dir, "session.json");
     if (executor.network === "simulator" || fresh) rmSync(dir, { recursive: true, force: true });
     if (existsSync(file)) {
-      const saved = JSON.parse(readFileSync(file, "utf8")) as SessionData;
+      const saved = migrate(JSON.parse(readFileSync(file, "utf8")));
       if (saved.contractAddress) {
         const session = new DemoSession(executor, dir, saved);
         await executor.connect(saved.contractAddress);
@@ -190,7 +230,7 @@ export class DemoSession {
         patient2: secret(),
       },
       setupDone: false,
-      visits: {},
+      visits: [],
       requests: [],
     });
   }
@@ -208,7 +248,36 @@ export class DemoSession {
   }
 
   hasVisit(patient: PatientKey) {
-    return this.data.visits[patient] !== undefined;
+    return this.visitsOf(patient).length > 0;
+  }
+
+  /** The visits recorded for a demo patient, oldest first. */
+  visitsOf(patient: PatientKey): readonly VisitEntry[] {
+    return this.data.visits.filter((v) => v.patient === patient);
+  }
+
+  /** The visits a clinic recorded, oldest first. */
+  visitsAt(clinic: ClinicKey): readonly VisitEntry[] {
+    return this.data.visits.filter((v) => v.clinic === clinic);
+  }
+
+  private latestVisit(patient: PatientKey): VisitEntry | undefined {
+    return this.visitsOf(patient).at(-1);
+  }
+
+  /** The demo patient whose visit pseudonym is `refHex`, if any. */
+  patientByRef(refHex: string): PatientKey | null {
+    const ref = refHex.toLowerCase();
+    return PATIENT_KEYS.find((p) => hex(this.id(p, "patient")) === ref) ?? null;
+  }
+
+  /** A party's public identifier: a clinic's ID, or a patient's visit pseudonym (hex). */
+  clinicId(clinic: ClinicKey): string {
+    return hex(this.id(clinic, "clinic"));
+  }
+
+  patientRef(patient: PatientKey): string {
+    return hex(this.id(patient, "patient"));
   }
 
   get requests(): readonly EligibilityRequest[] {
@@ -271,13 +340,17 @@ export class DemoSession {
     );
   }
 
+  /** Puts each patient's copy of their latest visit back into their private state. */
   private async reloadPatientCopies() {
-    for (const patient of ["patient1", "patient2"] as const) {
-      const [id] = this.patientDevice(patient).list();
-      if (id) {
-        const bundle = this.patientDevice(patient).get(id);
-        this.privateStates.set(patient, { ...this.state(patient), visit: openingOf(bundle) });
-      }
+    for (const patient of PATIENT_KEYS) {
+      const latest = this.latestVisit(patient);
+      if (!latest) continue;
+      const device = this.patientDevice(patient);
+      const copy = device
+        .list()
+        .map((id) => device.get(id))
+        .find((bundle) => hex(commitmentOf(bundle)) === latest.commitment);
+      if (copy) this.privateStates.set(patient, { ...this.state(patient), visit: openingOf(copy) });
     }
   }
 
@@ -289,16 +362,21 @@ export class DemoSession {
     return { ...visit, clinic: PARTY_LABELS[clinic] as Visit["clinic"] };
   }
 
-  /** The bundle the clinic stored for `patient`, decrypted with the clinic's key. */
-  clinicBundle(patient: PatientKey): VisitBundle | null {
-    const saved = this.data.visits[patient];
-    return saved ? this.clinicStore(saved.clinic).get(saved.bundleId) : null;
+  /** The record the clinic stored for a visit, decrypted with the clinic's key. */
+  bundleOf(entry: VisitEntry): VisitBundle {
+    return this.clinicStore(entry.clinic).get(entry.id);
   }
 
-  /** The encrypted bytes the clinic stored for `patient`, as a thief of the disk would see them. */
+  /** The bundle the clinic stored for `patient`'s latest visit, decrypted with the clinic's key. */
+  clinicBundle(patient: PatientKey): VisitBundle | null {
+    const latest = this.latestVisit(patient);
+    return latest ? this.bundleOf(latest) : null;
+  }
+
+  /** The encrypted bytes of `patient`'s latest visit, as a thief of the clinic's disk would see them. */
   clinicCiphertext(patient: PatientKey): Uint8Array | null {
-    const saved = this.data.visits[patient];
-    return saved ? this.clinicStore(saved.clinic).raw(saved.bundleId) : null;
+    const latest = this.latestVisit(patient);
+    return latest ? this.clinicStore(latest.clinic).raw(latest.id) : null;
   }
 
   // ---------- Step 0: set up ----------
@@ -350,10 +428,84 @@ export class DemoSession {
 
   // ---------- Step 1: the clinic records a visit ----------
 
+  /**
+   * Records `visit` as `clinic`, for the patient whose pseudonym is `patientRef`: stores the
+   * encrypted record, puts its commitment on-chain, and hands the copy to the patient when the
+   * pseudonym belongs to a demo patient.
+   */
+  private async recordBundle(
+    clinic: ClinicKey,
+    patientRef: Uint8Array,
+    visit: Visit,
+  ): Promise<{ entry: VisitEntry; txId: string }> {
+    const bundle = newBundle(visit, this.id(clinic, "clinic"), patientRef, randomBytes);
+    const id = this.clinicStore(clinic).put(bundle);
+    const opening = openingOf(bundle);
+    const txId = await this.run(
+      "record-visit",
+      clinic,
+      "recordVisit",
+      patientRef,
+      opening.record,
+      opening.salt,
+    );
+    const patient = this.patientByRef(hex(patientRef));
+    const entry: VisitEntry = {
+      id,
+      clinic,
+      patient,
+      patientRef: hex(patientRef),
+      commitment: hex(commitmentOf(bundle)),
+      at: new Date().toISOString(),
+    };
+    this.data.visits.push(entry);
+    if (patient) {
+      // The clinic hands the patient their copy: the visit and its salt.
+      this.patientDevice(patient).put(bundle);
+      this.privateStates.set(patient, { ...this.state(patient), visit: opening });
+    }
+    this.save();
+    return { entry, txId };
+  }
+
+  private visitReport(
+    title: Msg,
+    clinic: ClinicKey,
+    patient: PatientKey | null,
+    summary: Msg,
+    entry: VisitEntry,
+    txId: string,
+  ): StepReport {
+    const holder = patient ? PARTY[patient] : msg("party.unknownPatient");
+    return {
+      step: "record-visit",
+      title,
+      ok: true,
+      actions: [
+        summary,
+        msg("visit.encrypted", { file: `${entry.id}.bundle` }),
+        msg("visit.proved"),
+        msg("visit.onChain", { commitment: short(entry.commitment) }),
+        msg(patient ? "visit.handed" : "visit.noCopy"),
+      ],
+      knowledge: [
+        {
+          party: PARTY[clinic],
+          knows: [msg("visit.knows.clinicRecord"), msg("visit.knows.clinicSalt")],
+        },
+        ...(patient ? [{ party: holder, knows: [msg("visit.knows.patientCopy")] }] : []),
+        { party: PARTY.researcher, knows: [msg("visit.knows.nothing")] },
+      ],
+      public: [msg("visit.public.commitment"), msg("visit.public.when")],
+      txIds: [txId],
+    };
+  }
+
+  /** The guided demo's step 1: the clinic records `patient`'s synthetic visit, once. */
   async recordVisit(patient: PatientKey): Promise<StepReport> {
     const { clinic } = PATIENT_VISITS[patient];
     const title = msg("visit.title", { clinic: REF[clinic], patient: REF[patient] });
-    const existing = this.data.visits[patient];
+    const existing = this.latestVisit(patient);
     if (existing) {
       return {
         step: "record-visit",
@@ -367,50 +519,38 @@ export class DemoSession {
     }
     const visit = this.syntheticVisit(patient);
     // The patient shows the clinic their visit pseudonym (for example on a card or a phone).
-    const patientRef = this.id(patient, "patient");
-    const bundle = newBundle(visit, this.id(clinic, "clinic"), patientRef, randomBytes);
-    const bundleId = this.clinicStore(clinic).put(bundle);
-    const opening = openingOf(bundle);
-    const txId = await this.run(
-      "record-visit",
-      clinic,
-      "recordVisit",
-      patientRef,
-      opening.record,
-      opening.salt,
-    );
-    const commitment = hex(commitmentOf(bundle));
-    this.data.visits[patient] = { bundleId, commitment, clinic };
-    // The clinic hands the patient their copy: the visit and its salt.
-    this.patientDevice(patient).put(bundle);
-    this.privateStates.set(patient, { ...this.state(patient), visit: opening });
-    this.save();
-    return {
-      step: "record-visit",
-      title,
-      ok: true,
-      actions: [
-        msg("visit.synthetic", {
-          glucose: visit.labs.glucose,
-          systolic: visit.triage.systolic,
-          diastolic: visit.triage.diastolic,
-        }),
-        msg("visit.encrypted", { file: `${bundleId}.bundle` }),
-        msg("visit.proved"),
-        msg("visit.onChain", { commitment: short(commitment) }),
-        msg("visit.handed"),
-      ],
-      knowledge: [
-        {
-          party: PARTY[clinic],
-          knows: [msg("visit.knows.clinicRecord"), msg("visit.knows.clinicSalt")],
-        },
-        { party: PARTY[patient], knows: [msg("visit.knows.patientCopy")] },
-        { party: PARTY.researcher, knows: [msg("visit.knows.nothing")] },
-      ],
-      public: [msg("visit.public.commitment"), msg("visit.public.when")],
-      txIds: [txId],
-    };
+    const { entry, txId } = await this.recordBundle(clinic, this.id(patient, "patient"), visit);
+    const summary = msg("visit.synthetic", {
+      glucose: visit.labs.glucose,
+      systolic: visit.triage.systolic,
+      diastolic: visit.triage.diastolic,
+    });
+    return this.visitReport(title, clinic, patient, summary, entry, txId);
+  }
+
+  /**
+   * The clinic's page: records a visit the clinic entered, for the patient whose visit pseudonym
+   * is `patientRefHex`. Throws EntryError for a value the clinic must correct.
+   */
+  async recordEnteredVisit(
+    clinic: ClinicKey,
+    patientRefHex: string,
+    input: VisitInput,
+  ): Promise<{ report: StepReport; entry: VisitEntry }> {
+    if (!/^[0-9a-fA-F]{64}$/.test(patientRefHex)) throw new EntryError("patientRef", "invalid");
+    const visit = visitFromInput(input, PARTY_LABELS[clinic] as Visit["clinic"]);
+    const { entry, txId } = await this.recordBundle(clinic, hexToBytes(patientRefHex), visit);
+    const patient = entry.patient;
+    const title = msg("visit.title", {
+      clinic: REF[clinic],
+      patient: patient ? REF[patient] : msg("ref.pseudonym", { id: short(entry.patientRef) }),
+    });
+    const summary = msg("visit.entered", {
+      glucose: visit.labs.glucose,
+      systolic: visit.triage.systolic,
+      diastolic: visit.triage.diastolic,
+    });
+    return { report: this.visitReport(title, clinic, patient, summary, entry, txId), entry };
   }
 
   // ---------- Step 2: the patient consents (and step 4: withdraws) ----------
@@ -574,6 +714,17 @@ export class DemoSession {
   }
 
   // ---------- The attacker's view ----------
+
+  /** Whether `clinic`'s ID is in the ledger's clinics tree. */
+  async isClinicRegistered(clinic: ClinicKey): Promise<boolean> {
+    const ledger = await this.executor.ledger();
+    return ledger.clinics.findPathForLeaf(this.id(clinic, "clinic")) !== undefined;
+  }
+
+  /** Whether a recorded visit's commitment is in the ledger's visits tree. */
+  async isVisitOnLedger(entry: VisitEntry): Promise<boolean> {
+    return (await this.ledgerFindVisit(hexToBytes(entry.commitment))) !== undefined;
+  }
 
   /** The path to `commitment` in the on-chain visits tree, if a clinic recorded it. */
   async ledgerFindVisit(commitment: Uint8Array) {

@@ -81,12 +81,84 @@ export type View = {
   } | null;
 };
 
+/** One measured field of the visit form, as the backend defines it (backend/src/data/fields.ts). */
+export type FieldSpec = {
+  key: string;
+  group: "triage" | "labs";
+  unit: string;
+  decimals: number;
+  min: number;
+  max: number;
+  warnMin: number;
+  warnMax: number;
+};
+
+export type VisitFields = {
+  fields: FieldSpec[];
+  limits: {
+    localIdMax: number;
+    ageMax: number;
+    notesMax: number;
+    sexes: string[];
+    languages: string[];
+  };
+};
+
+/** A visit as the clinic's form holds it: every value as typed. */
+export type VisitInput = {
+  patient: { localId: string; age: string; sex: string; language: string };
+  visitDate: string;
+  values: Record<string, string>;
+  notes: { ecg: string; otoscope: string };
+};
+
+export type ClinicKey = "hospital" | "satellite";
+
+export type ClinicIdentity = {
+  clinic: ClinicKey;
+  label: string;
+  clinicId: string;
+  registered: boolean;
+};
+
+export type ClinicVisit = {
+  id: string;
+  at: string;
+  visitDate: string;
+  localId: string;
+  patient: string | null;
+  patientRef: string;
+  commitment: string;
+  onLedger: boolean;
+  glucose: number;
+  systolic: number;
+  diastolic: number;
+};
+
+/** The backend refused a value: which field, and why. */
+export class FieldError extends Error {
+  constructor(
+    readonly field: string,
+    readonly problem: string,
+  ) {
+    super(`${field}: ${problem}`);
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, init);
-  const data = (await res.json()) as T & { error?: string };
+  const data = (await res.json()) as T & { error?: string; field?: string; problem?: string };
+  if (res.status === 422 && data.field && data.problem)
+    throw new FieldError(data.field, data.problem);
   if (!res.ok) throw new Error(data.error ?? `${res.status} ${res.statusText}`);
   return data;
 }
+
+const json = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify(body),
+});
 
 export const api = {
   status: (lang: Lang) => request<Status>(`/api/status?lang=${lang}`),
@@ -98,4 +170,19 @@ export const api = {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ patient }),
     }),
+  visitFields: () => request<VisitFields>("/api/visit-fields"),
+  exampleVisit: (n: number) => request<VisitInput>(`/api/clinic/example?n=${n}`),
+  clinicIdentity: (clinic: ClinicKey, lang: Lang) =>
+    request<ClinicIdentity>(`/api/clinic/${clinic}/identity?lang=${lang}`),
+  clinicVisits: (clinic: ClinicKey, lang: Lang) =>
+    request<{ visits: ClinicVisit[] }>(`/api/clinic/${clinic}/visits?lang=${lang}`),
+  recordVisit: (clinic: ClinicKey, patientRef: string, visit: VisitInput, lang: Lang) =>
+    request<{ report: StepReport; visit: { id: string; commitment: string } }>(
+      `/api/clinic/${clinic}/visits?lang=${lang}`,
+      json("POST", { patientRef, visit }),
+    ),
+  patientCard: (patient: PatientKey, lang: Lang) =>
+    request<{ patient: PatientKey; label: string; patientRef: string }>(
+      `/api/patient/${patient}/card?lang=${lang}`,
+    ),
 };

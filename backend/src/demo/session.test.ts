@@ -80,3 +80,32 @@ describe("the four demo steps on the simulator", () => {
     expect(raw).not.toContain("SYN-0001");
   });
 });
+
+describe("sessions saved before visits became a list", () => {
+  it("are converted on load, keeping each patient's visit", async () => {
+    const { migrate } = await import("./session.js");
+    const old = {
+      notice: "",
+      network: "undeployed",
+      contractAddress: "ab",
+      studyId: "",
+      secrets: {},
+      setupDone: true,
+      visits: { patient1: { bundleId: "b-1", commitment: "c1", clinic: "hospital" } },
+      requests: [],
+    };
+    const migrated = migrate(old as never);
+    expect(migrated.visits).toEqual([
+      {
+        id: "b-1",
+        clinic: "hospital",
+        patient: "patient1",
+        patientRef: "",
+        commitment: "c1",
+        at: "",
+      },
+    ]);
+    // A session already in the new shape is left as it is.
+    expect(migrate(migrated)).toBe(migrated);
+  });
+});
