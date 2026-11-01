@@ -362,6 +362,37 @@ button.bracketed {
   color: var(--text);
 }
 
+.page__nav ul,
+.page__footer nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* tighter on phones, so the four menu items fit on one line */
+@media (max-width: 30rem) {
+  .page__nav ul,
+  .page__footer nav ul {
+    gap: 0 var(--space-2);
+  }
+
+  .page__nav .bracketed,
+  .page__footer nav .bracketed {
+    padding-inline: 0.9em;
+  }
+
+  /* no room to hold the brackets open: the white text alone marks the current page */
+  .page__nav .bracketed[aria-current]::before,
+  .page__nav .bracketed[aria-current]::after,
+  .page__footer nav .bracketed[aria-current]::before,
+  .page__footer nav .bracketed[aria-current]::after {
+    transform: translate(0, -50%);
+  }
+}
+
 /* ---------- This page ---------- */
 
 .wordmark {
@@ -709,4 +740,50 @@ code {
 .raw pre code {
   padding: 0;
   background: none;
+}
+
+/* ---------- Party pages ---------- */
+
+/* Six menu items don't fit beside the name: the name and the switches share the first line, and
+   the menu has a line of its own below, at every width. */
+.page__top > .page__switches {
+  order: 1;
+  margin-left: auto;
+}
+
+.page__top > .page__nav {
+  order: 2;
+  flex-basis: 100%;
+  margin-left: 0;
+}
+
+.page__home.wordmark {
+  color: var(--fg);
+}
+
+/* The role chooser: one bracketed link per page, with what it is for. */
+.roles {
+  display: grid;
+  gap: var(--space-4);
+  margin: var(--space-10) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 48rem) {
+  .roles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.role {
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--rule);
+  border-radius: 0.5rem;
+}
+
+.role__text {
+  margin: var(--space-2) 0 0;
+  color: var(--text);
+  font-size: var(--text-sm);
 }
