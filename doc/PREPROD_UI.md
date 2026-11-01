@@ -4,6 +4,8 @@ The design of the web page that runs on **Midnight Preprod**, built on the `prep
 
 **Preprod is a public test network.** "Production" here means production-grade software running on Preprod. The data must stay **synthetic** until FIU's ethics approval and a data-protection review, and everything written to Preprod stays public.
 
+Flowcharts of these parts and flows are in [PREPROD_UI_FLOW.md](PREPROD_UI_FLOW.md).
+
 ## Table of contents
 
 - [Decisions](#decisions)
