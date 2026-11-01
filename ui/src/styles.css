@@ -787,3 +787,157 @@ code {
   color: var(--text);
   font-size: var(--text-sm);
 }
+
+/* ---------- Forms (the clinic's visit form) ---------- */
+
+.visit-form {
+  display: grid;
+  gap: var(--space-6);
+}
+
+/* Buttons keep their own width in the form's grid, instead of stretching across it. */
+.visit-form > .bracketed {
+  justify-self: start;
+}
+
+/* A line of text followed by bracketed buttons, spaced like the patient chooser. */
+.inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.form-group {
+  margin: 0;
+  padding: var(--space-5);
+  border: 1px solid var(--rule);
+  border-radius: 0.5rem;
+}
+
+.heading-sm {
+  padding: 0 var(--space-2);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.field-grid {
+  display: grid;
+  gap: var(--space-4) var(--space-5);
+}
+
+@media (min-width: 48rem) {
+  .field-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 64rem) {
+  .field-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+}
+
+.field + .field {
+  margin-top: var(--space-4);
+}
+
+.field-grid > .field + .field {
+  margin-top: 0;
+}
+
+/* In a row of fields, a label on two lines doesn't push its input below the others. */
+.field-grid > .field {
+  grid-template-rows: 1fr auto auto;
+}
+
+.field-grid > .field > label {
+  align-self: end;
+}
+
+.field label {
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.field input,
+.field select,
+.field textarea {
+  min-height: var(--hit);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--rule-strong);
+  border-radius: 0.25rem;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: var(--text-md);
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.field input:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 1px;
+}
+
+.field [aria-invalid="true"] {
+  border-color: var(--fg);
+  border-width: 2px;
+}
+
+.input--wide {
+  width: 100%;
+  font-size: var(--text-sm);
+}
+
+.field__error {
+  color: var(--fg);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.warnings {
+  margin: var(--space-4) 0;
+  padding-left: var(--space-5);
+  color: var(--fg);
+  font-size: var(--text-sm);
+}
+
+.review .kv {
+  margin-bottom: var(--space-4);
+}
+
+/* ---------- Tables (the clinic's visits) ---------- */
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table th {
+  color: var(--grey);
+  font-weight: 400;
+}

@@ -30,6 +30,8 @@ const en = {
   "ref.patient1": "Patient SYN-0001",
   "ref.patient2": "Patient SYN-0002",
   "ref.researcher": "the FIU researcher",
+  "ref.pseudonym": "the patient with pseudonym {id}",
+  "party.unknownPatient": "The patient",
   notice: "SYNTHETIC DATA: generated for the demo, not a real patient.",
 
   // Set up
@@ -55,6 +57,10 @@ const en = {
   "visit.proved": "The clinic proved it is a registered clinic, without revealing which one.",
   "visit.onChain": "Only the salted commitment {commitment} went on-chain.",
   "visit.handed": "The clinic handed the patient their copy of the visit and its salt.",
+  "visit.entered":
+    "Visit entered by the clinic: glucose {glucose} mg/dL, blood pressure {systolic}/{diastolic}, and the other fields.",
+  "visit.noCopy":
+    "No patient in the demo has this pseudonym, so no copy was handed over: without it, nobody can prove anything about this visit.",
   "visit.knows.clinicRecord": "The full record (decrypted with its key)",
   "visit.knows.clinicSalt": "The salt",
   "visit.knows.patientCopy": "Their copy of the record and the salt",
@@ -177,6 +183,8 @@ const fr: Record<MessageKey, string> = {
   "ref.patient1": "le patient SYN-0001",
   "ref.patient2": "le patient SYN-0002",
   "ref.researcher": "l'équipe de recherche de la FIU",
+  "ref.pseudonym": "le patient de pseudonyme {id}",
+  "party.unknownPatient": "Le patient",
   notice: "DONNÉES SYNTHÉTIQUES : générées pour la démonstration, aucun patient réel.",
 
   "setup.title":
@@ -203,6 +211,10 @@ const fr: Record<MessageKey, string> = {
     "La clinique a prouvé qu'elle est une clinique enregistrée, sans révéler laquelle.",
   "visit.onChain": "Seul l'engagement salé {commitment} a été inscrit sur la chaîne.",
   "visit.handed": "La clinique a remis au patient sa copie de la consultation et son sel.",
+  "visit.entered":
+    "Consultation saisie par la clinique : glycémie {glucose} mg/dL, tension artérielle {systolic}/{diastolic}, et les autres champs.",
+  "visit.noCopy":
+    "Aucun patient de la démonstration n'a ce pseudonyme, donc aucune copie n'a été remise : sans elle, personne ne peut rien prouver sur cette consultation.",
   "visit.knows.clinicRecord": "Le dossier complet (déchiffré avec sa clé)",
   "visit.knows.clinicSalt": "Le sel",
   "visit.knows.patientCopy": "Sa copie du dossier et le sel",
