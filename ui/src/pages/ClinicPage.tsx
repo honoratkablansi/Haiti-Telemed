@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import QrCode from "../components/QrCode";
 import StepLog from "../components/StepLog";
 import {
   api,
@@ -228,6 +229,18 @@ export default function ClinicPage() {
           {t("clinic.id")} <code>{short(identity.clinicId, 16)}</code>{" "}
           {identity.registered ? t("clinic.registered") : t("clinic.notRegistered")}
         </p>
+      )}
+      {identity && (
+        <details className="raw">
+          <summary className="bracketed">{t("clinic.showId")}</summary>
+          <div className="card-box">
+            <QrCode value={identity.clinicId} label={t("clinic.qrLabel")} />
+            <div>
+              <p className="hint">{t("clinic.giveId")}</p>
+              <code className="block break">{identity.clinicId}</code>
+            </div>
+          </div>
+        </details>
       )}
       {!setUp && (
         <p className="notice" role="note">

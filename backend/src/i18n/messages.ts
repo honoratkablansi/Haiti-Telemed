@@ -105,7 +105,15 @@ const en = {
   // Refusals: the contract's reasons
   "refused.action": "Refused by the contract: {reason}.",
   "refused.public": "Nothing: a refused proof never reaches the ledger",
+  "reason.not the administrator": "not the administrator",
+  "reason.study already exists": "study already exists",
+  "reason.not a registered clinic": "not a registered clinic",
   "reason.no active consent for this study": "no active consent for this study",
+  "admin.clinic.title": "The administrator registers a clinic",
+  "admin.clinic.action": "The administrator registered {name} by its clinic ID, {id}.",
+  "admin.knows.name": "The clinic's name, kept in its own register",
+  "admin.public.clinic": "The clinic's ID (a hash of the clinic's secret). Not its name.",
+  "admin.study.title": "The administrator opens a study",
   "reason.consent already given": "consent already given",
   "reason.the record does not match a recorded visit": "the record does not match a recorded visit",
   "reason.request already answered": "request already answered",
@@ -257,7 +265,16 @@ const fr: Record<MessageKey, string> = {
 
   "refused.action": "Refusé par le contrat : {reason}.",
   "refused.public": "Rien : une preuve refusée n'atteint jamais le registre",
+  "reason.not the administrator": "ce n'est pas l'administration",
+  "reason.study already exists": "l'étude existe déjà",
+  "reason.not a registered clinic": "ce n'est pas une clinique enregistrée",
   "reason.no active consent for this study": "aucun consentement actif pour cette étude",
+  "admin.clinic.title": "L'administration enregistre une clinique",
+  "admin.clinic.action":
+    "L'administration a enregistré {name} par son identifiant de clinique, {id}.",
+  "admin.knows.name": "Le nom de la clinique, gardé dans son propre registre",
+  "admin.public.clinic": "L'identifiant de la clinique (un hachage de son secret). Pas son nom.",
+  "admin.study.title": "L'administration ouvre une étude",
   "reason.consent already given": "consentement déjà donné",
   "reason.the record does not match a recorded visit":
     "le dossier ne correspond à aucune consultation enregistrée",
