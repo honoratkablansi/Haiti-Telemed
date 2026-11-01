@@ -1,0 +1,133 @@
+/*
+  One action that writes to the ledger (doc/PREPROD_UI_FLOW.md, "One action"): build the call in
+  the page, prove it with the person's choice, pay and submit, then wait until the ledger shows it.
+  The page shows each stage, since a proof can take minutes.
+*/
+
+import type { Ledger } from "@telesphoros/contract/managed/telesphoros/contract/index.js";
+import type { PrivateState } from "@telesphoros/contract/witnesses";
+import { useState } from "react";
+import { buildCall, type CircuitName, proveCall, RefusedError } from "./chain/call";
+import { IndexerError } from "./chain/indexer";
+import { payWithWallet } from "./chain/pay";
+import { openProver } from "./chain/provers";
+import { waitForLedger } from "./chain/read";
+import type { Prover, Settings } from "./settings";
+import { type Connection, toWalletError, WalletError } from "./wallet";
+
+export type Stage = "building" | "proving" | "paying" | "confirming";
+
+export type ActionRequest = {
+  readonly circuit: CircuitName;
+  readonly args: readonly unknown[];
+  readonly privateState: PrivateState;
+  /** True once the action shows on the ledger. */
+  readonly landed: (ledger: Ledger) => boolean;
+};
+
+export type ActionContext = {
+  readonly settings: Settings;
+  readonly connection: Connection | null;
+  readonly prover: Prover;
+  /** Where to read the ledger (chain/read.ts). */
+  readonly readUrl: string;
+};
+
+export type ActionResult = {
+  readonly txId: string;
+  readonly ledger: Ledger;
+  /** How long each stage took, in milliseconds. */
+  readonly ms: Readonly<Record<Stage, number>>;
+};
+
+/** Why an action failed, in a form the page can translate. */
+export type ActionFailure =
+  | { readonly kind: "refused"; readonly reason: string }
+  | { readonly kind: "wallet"; readonly error: WalletError }
+  | { readonly kind: "indexer"; readonly detail: string }
+  | { readonly kind: "failed"; readonly detail: string };
+
+export function failureOf(err: unknown): ActionFailure {
+  if (err instanceof RefusedError) return { kind: "refused", reason: err.reason };
+  if (err instanceof WalletError) return { kind: "wallet", error: err };
+  if (err instanceof IndexerError) return { kind: "indexer", detail: err.message };
+  const e = err as { type?: unknown } | null;
+  if (e?.type === "DAppConnectorAPIError") return { kind: "wallet", error: toWalletError(err) };
+  return { kind: "failed", detail: err instanceof Error ? err.message : String(err) };
+}
+
+/** Runs an action paid by the person's own wallet. */
+export async function runAction(
+  request: ActionRequest,
+  ctx: ActionContext,
+  onStage: (stage: Stage) => void,
+): Promise<ActionResult> {
+  if (!ctx.connection) throw new WalletError("none");
+  const ms: Record<Stage, number> = { building: 0, proving: 0, paying: 0, confirming: 0 };
+  let t = performance.now();
+  const lap = (stage: Stage) => {
+    const now = performance.now();
+    ms[stage] = now - t;
+    t = now;
+  };
+
+  onStage("building");
+  const unproven = await buildCall({
+    networkId: ctx.settings.networkId,
+    indexer: ctx.readUrl,
+    contract: ctx.settings.contractAddress,
+    circuit: request.circuit,
+    args: request.args,
+    privateState: request.privateState,
+  });
+  lap("building");
+
+  onStage("proving");
+  const prover = await openProver(ctx.prover, {
+    connection: ctx.connection,
+    service: ctx.settings.hrdfService,
+  });
+  let proven: string;
+  try {
+    proven = await proveCall(unproven, prover);
+  } finally {
+    prover.stop();
+  }
+  lap("proving");
+
+  onStage("paying");
+  const txId = await payWithWallet(ctx.connection, proven);
+  lap("paying");
+
+  onStage("confirming");
+  const ledger = await waitForLedger(ctx.readUrl, ctx.settings.contractAddress, request.landed);
+  lap("confirming");
+  return { txId, ledger, ms };
+}
+
+/** An action's state for a page: the stage while it runs, then its result or failure. */
+export function useAction() {
+  const [stage, setStage] = useState<Stage | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
+  const [result, setResult] = useState<ActionResult | null>(null);
+
+  const run = async (request: ActionRequest, ctx: ActionContext): Promise<ActionResult | null> => {
+    setFailure(null);
+    setResult(null);
+    try {
+      const r = await runAction(request, ctx, setStage);
+      setResult(r);
+      return r;
+    } catch (err) {
+      setFailure(failureOf(err));
+      return null;
+    } finally {
+      setStage(null);
+    }
+  };
+  const reset = () => {
+    setFailure(null);
+    setResult(null);
+  };
+  return { stage, failure, result, run, reset, busy: stage !== null };
+}

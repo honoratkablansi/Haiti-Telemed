@@ -17,7 +17,9 @@
     "devnet:contract": "tsx src/standin/devnet-contract.ts"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./data/*": "./src/data/*.ts",
+    "./storage/bundle": "./src/storage/bundle.ts"
   },
   "dependencies": {
     "@midnight-ntwrk/compact-runtime": "0.16.0",
