@@ -19,6 +19,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./witnesses": "./src/witnesses.ts",
     "./managed/*": "./src/managed/*"
   }
 }

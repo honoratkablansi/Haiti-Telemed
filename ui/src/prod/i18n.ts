@@ -69,6 +69,16 @@ const en = {
   "parties.public": "Public view",
   "parties.building": "being built.",
 
+  "prover.legend": "Who makes the proof?",
+  "prover.device": "This device",
+  "prover.device.hint":
+    "The private inputs never leave this device. It downloads the circuit's files the first time and can take a minute.",
+  "prover.wallet": "My wallet",
+  "prover.wallet.hint": "The wallet extension proves. Connect it first.",
+  "prover.service": "HRDF's proving service",
+  "prover.service.hint":
+    "Works on any device, but HRDF's server sees the private inputs: your secret and the values used. Choose it only if this device can't prove.",
+
   footer: "Telesphoros: Haiti telemedicine data protection on Midnight. Synthetic data only.",
 } as const;
 
@@ -138,6 +148,16 @@ const fr: Record<ProdKey, string> = {
   "parties.researcher": "Chercheur (FIU)",
   "parties.public": "Vue publique",
   "parties.building": "en construction.",
+
+  "prover.legend": "Qui fait la preuve ?",
+  "prover.device": "Cet appareil",
+  "prover.device.hint":
+    "Les données privées ne quittent jamais cet appareil. Il télécharge les fichiers du circuit la première fois et peut prendre une minute.",
+  "prover.wallet": "Mon portefeuille",
+  "prover.wallet.hint": "L'extension du portefeuille fait la preuve. Connectez-la d'abord.",
+  "prover.service": "Le service de preuve de HRDF",
+  "prover.service.hint":
+    "Fonctionne sur tout appareil, mais le serveur de HRDF voit les données privées : votre secret et les valeurs utilisées. Choisissez-le seulement si cet appareil ne peut pas faire la preuve.",
 
   footer:
     "Telesphoros : protection des données de télémédecine en Haïti sur Midnight. Données synthétiques uniquement.",

@@ -28,7 +28,8 @@
     "serve": "npm run serve --workspace backend --",
     "ui": "npm run dev --workspace ui",
     "ui:prod": "npm run dev:prod --workspace ui",
-    "test:browser": "npm run test:browser --workspace ui"
+    "test:browser": "npm run test:browser --workspace ui",
+    "test:browser:devnet": "npm run devnet:contract --workspace backend && DEVNET=1 npm run test:browser --workspace ui"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.3",
