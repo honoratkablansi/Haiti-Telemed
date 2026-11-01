@@ -157,7 +157,7 @@ Each step has an issue in the "Preprod UI" milestones, with the problems met and
 | Flowcharts | #24 | Done: [PREPROD_UI_FLOW.md](PREPROD_UI_FLOW.md) |
 | 1. Browser foundations | #25 | Done (see below) |
 | 2. Proving | #26 | Done (see below) |
-| 3. Administrator and clinic | #27 | To do |
+| 3. Administrator and clinic | #27 | Done (see below) |
 | 4. Patient | #28 | To do |
 | 5. Researcher | #29 | To do |
 | 6. HRDF's fee service | #30 | To do |
@@ -197,6 +197,24 @@ Checked on the devnet in Chromium, for each prover: the page built `createStudy`
 | The wallet (the stand-in proves with the same WASM, in Node) | 1.0 s | **154 s** | 18 s | 1.3 s |
 | A proof server (native, the devnet's) | 1.1 s | 7 s | 23 s | 1.3 s |
 
-**This puts the "on the device" default in question.** The published WASM prover is single-threaded and about 20 times slower than the native proof server, as dokimasia found (8 to 9 minutes for its admission proof). Recording a visit and answering a request use the large circuits (2^15), about four times the work: roughly 10 minutes on this laptop, and more on a phone. Step 3 measures `recordVisit`. Until then the device stays the default as decided, but HRDF should expect most people to need the proving service for those two actions.
+**This puts the "on the device" default in question.** The published WASM prover is single-threaded and about 20 times slower than the native proof server, as dokimasia found (8 to 9 minutes for its admission proof). Recording a visit and answering a request use the large circuits (2^15), about four times the work: roughly 10 minutes on this laptop, and more on a phone. Step 3 measured `recordVisit` on the device, from the built page: **529 s, almost 9 minutes**, against 36 s on the proof server. The device stays the default as decided, but HRDF should expect most people to need the proving service for recording visits and answering requests, at least on phones.
+
+### Step 3: the administrator's and the clinic's pages
+
+The page now has an address per party (`#/admin`, `#/clinic`, …), and every action goes through one runner (`ui/src/prod/action.ts`): build, prove, pay with the person's wallet, then wait until the ledger shows it, with each stage on screen.
+
+| Page | What it does |
+| --- | --- |
+| Administrator (`pages/AdminPage.tsx`) | Imports the secret the contract was deployed with, and checks it against the ledger before keeping it in the vault. Registers a clinic by its ID and opens a study with its threshold. Names stay in the browser: the ledger keeps only the clinic IDs, in a tree that doesn't list them |
+| Clinic (`pages/ClinicPage.tsx`) | Makes the clinic's secret in the browser and shows its ID as a QR code and text for the administrator. Once registered, the visit form (the demo's checks and warnings, `components/VisitForm.tsx`), a review, then recording. Each visit is kept in the vault, encrypted |
+| Visit copy (`components/VisitCopyPanel.tsx`, `visitCopy.ts`) | The clinic's bundle as one JSON text: a QR code by default, a file, or Iagon, shown as "not available yet". With both doctor's notes at their 500-character maximum it still fits one QR code |
+
+Checked on the devnet in Chromium, from the built page, with the administrator in English and the clinic in French, each in its own browser profile:
+- a wrong administrator secret is refused, and the right one is kept;
+- a clinic is registered (proved on the device: 153 s);
+- a study is opened, and the same study again is refused;
+- the clinic records a visit (proved by the proof server: 36 s);
+- the QR code, read from a screenshot, gives back the exact copy, and so does the downloaded file;
+- after a reload, the clinic's identity and visits come back from the vault.
 
 **Open for step 4:** a patient has no wallet to give the page the indexer's address. On Preprod the indexer is reached through Blockfrost, whose project ID must not be put in a public page, so HRDF's service will also have to pass the patient's reads to the indexer.

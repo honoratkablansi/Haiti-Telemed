@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import { defineConfig } from "@playwright/test";
 
 /*
@@ -13,6 +14,20 @@ export const SETTINGS = {
   VITE_PAYERS: "hrdf,researcher,own",
   VITE_HRDF_SERVICE: "http://127.0.0.1:8790",
 };
+
+/*
+  With DEVNET=1, the page is built for the contract from `npm run devnet:contract`, and the
+  devnet's proof server stands in for HRDF's proving service.
+*/
+const devnetFile = new URL("./e2e/.devnet.json", import.meta.url);
+if (process.env.DEVNET === "1" && existsSync(devnetFile)) {
+  const devnet = JSON.parse(readFileSync(devnetFile, "utf8")) as {
+    contractAddress: string;
+    proofServer: string;
+  };
+  SETTINGS.VITE_CONTRACT_ADDRESS = devnet.contractAddress;
+  SETTINGS.VITE_HRDF_SERVICE = devnet.proofServer;
+}
 
 export default defineConfig({
   testDir: "e2e",

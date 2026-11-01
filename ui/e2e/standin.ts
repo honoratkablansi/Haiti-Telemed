@@ -14,9 +14,10 @@ const BINDING = "__telesphorosStandin";
  */
 export async function installStandin(
   page: Page,
-  options: Partial<StandinOptions> & { apiVersion?: string } = {},
+  options: Partial<StandinOptions> & { apiVersion?: string; wallet?: StandinWallet } = {},
 ): Promise<StandinWallet> {
-  const wallet = await StandinWallet.create({ seed: GENESIS_SEED, ...options });
+  // One live wallet can serve several pages: two syncing the same seed would spend the same DUST.
+  const wallet = options.wallet ?? (await StandinWallet.create({ seed: GENESIS_SEED, ...options }));
   await page.exposeBinding(BINDING, (_source, method: string, args: unknown[]) =>
     wallet.handle(method, args),
   );

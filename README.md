@@ -169,7 +169,7 @@ This stops the containers and deletes the devnet's data, so the next `npm run de
 
 ## The production page (being built)
 
-The page that will run on Preprod, in each party's own browser, without the demo's backend. Its design and the progress of its 7 steps are in [doc/PREPROD_UI.md](doc/PREPROD_UI.md). So far it checks its settings, connects a wallet through the DApp Connector, keeps secrets encrypted in the browser, and builds and proves the contract's calls on the device, with the wallet, or with a proving service.
+The page that will run on Preprod, in each party's own browser, without the demo's backend. Its design and the progress of its 7 steps are in [doc/PREPROD_UI.md](doc/PREPROD_UI.md). So far it checks its settings, connects a wallet through the DApp Connector, keeps secrets encrypted in the browser, and builds and proves the contract's calls on the device, with the wallet, or with a proving service. The administrator's page (`#/admin`) registers clinics and opens studies; the clinic's page (`#/clinic`) records visits and hands the patient their copy as a QR code or a file.
 
 Its settings are fixed when it is built. Copy `ui/.env.example` to `ui/.env` and fill it in, or set the variables in the environment:
 
@@ -188,6 +188,7 @@ npx playwright install chromium   # once, outside NixOS (nix-shell provides the 
 npm run test:browser              # without the devnet
 npm run test:browser:devnet       # with the devnet running (step 4 above) and the proving keys (step 5):
                                   # deploys a test contract, then runs every test, proofs included
+MEASURE=1 DEVNET=1 npm run test:browser -w ui   # also times recording a visit proved on the device (about 10 minutes)
 ```
 
 The production page serves the circuits' files and public parameters from `ui/prod/public/zk/` (38 MB), copied there by `npm run zk -w ui` before each build: it needs the proving keys from step 5.

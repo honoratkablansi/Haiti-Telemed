@@ -1,0 +1,252 @@
+import { FIELDS, LIMITS } from "@telesphoros/backend/data/fields";
+import type { VisitInput } from "../../lib/api";
+import { type Problem, readValue, warningsOf } from "../../lib/visitForm";
+import { type ProdKey, useProdT } from "../i18n";
+
+/** The visit's fields in the order of the consultation, checked as the demo checks them. */
+export const FORM_FIELDS = FIELDS.map((f) => ({ ...f }));
+export const FORM_LIMITS = {
+  ...LIMITS,
+  sexes: [...LIMITS.sexes],
+  languages: [...LIMITS.languages],
+};
+
+type InputProps = {
+  id: string;
+  "aria-invalid": true | undefined;
+  "aria-describedby": string | undefined;
+};
+
+/**
+ * The clinic's visit form: the patient (nurse), triage, labs and the doctor's notes. Each problem
+ * is shown on its field, for screen readers too.
+ */
+export function VisitFormFields({
+  input,
+  setInput,
+  patientRef,
+  setPatientRef,
+  problems,
+}: {
+  input: VisitInput;
+  setInput: (f: (v: VisitInput) => VisitInput) => void;
+  patientRef: string;
+  setPatientRef: (v: string) => void;
+  problems: Record<string, Problem>;
+}) {
+  const { t } = useProdT();
+  const { lang } = useProdT();
+  const num = (n: number) =>
+    new Intl.NumberFormat(lang, { maximumFractionDigits: 2, useGrouping: false }).format(n);
+  const problemText = (id: string, problem: Problem) => {
+    const f = FORM_FIELDS.find((x) => x.key === id);
+    if (f)
+      return t(`problem.${problem}`, { min: num(f.min), max: num(f.max), decimals: f.decimals });
+    if (id === "age") return t(`problem.${problem}`, { min: 0, max: LIMITS.ageMax, decimals: 0 });
+    return t(`problem.${problem}`, { min: "", max: "", decimals: 0 });
+  };
+
+  const field = (
+    id: string,
+    label: string,
+    control: (props: InputProps) => React.ReactNode,
+    unit?: string,
+  ) => {
+    const problem = problems[id];
+    return (
+      <div className="field" key={id}>
+        <label htmlFor={`f-${id}`}>
+          {label}
+          {unit && <span className="muted"> ({unit})</span>}
+        </label>
+        {control({
+          id: `f-${id}`,
+          "aria-invalid": problem ? true : undefined,
+          "aria-describedby": problem ? `e-${id}` : undefined,
+        })}
+        {problem && (
+          <span id={`e-${id}`} className="field__error" role="alert">
+            {problemText(id, problem)}
+          </span>
+        )}
+      </div>
+    );
+  };
+  const setPatient = (key: keyof VisitInput["patient"], value: string) =>
+    setInput((v) => ({ ...v, patient: { ...v.patient, [key]: value } }));
+  const measured = (f: (typeof FORM_FIELDS)[number]) =>
+    field(
+      f.key,
+      t(`field.${f.key}` as ProdKey),
+      (props) => (
+        <input
+          {...props}
+          inputMode="decimal"
+          autoComplete="off"
+          value={input.values[f.key] ?? ""}
+          onChange={(e) => {
+            const value = e.target.value;
+            setInput((v) => ({ ...v, values: { ...v.values, [f.key]: value } }));
+          }}
+        />
+      ),
+      f.unit,
+    );
+
+  return (
+    <>
+      <fieldset className="form-group">
+        <legend className="heading-sm">{t("visit.group.patient")}</legend>
+        <p className="hint">{t("visit.pseudonymHint")}</p>
+        {field("patientRef", t("visit.pseudonym"), (props) => (
+          <input
+            {...props}
+            className="input--wide"
+            autoComplete="off"
+            spellCheck={false}
+            value={patientRef}
+            onChange={(e) => setPatientRef(e.target.value)}
+          />
+        ))}
+        <div className="field-grid">
+          {field("localId", t("visit.localId"), (props) => (
+            <input
+              {...props}
+              autoComplete="off"
+              value={input.patient.localId}
+              onChange={(e) => setPatient("localId", e.target.value)}
+            />
+          ))}
+          {field("age", t("visit.age"), (props) => (
+            <input
+              {...props}
+              inputMode="numeric"
+              autoComplete="off"
+              value={input.patient.age}
+              onChange={(e) => setPatient("age", e.target.value)}
+            />
+          ))}
+          {field("sex", t("visit.sex"), (props) => (
+            <select
+              {...props}
+              value={input.patient.sex}
+              onChange={(e) => setPatient("sex", e.target.value)}
+            >
+              <option value="">—</option>
+              <option value="F">{t("visit.sex.F")}</option>
+              <option value="M">{t("visit.sex.M")}</option>
+            </select>
+          ))}
+          {field("language", t("visit.language"), (props) => (
+            <select
+              {...props}
+              value={input.patient.language}
+              onChange={(e) => setPatient("language", e.target.value)}
+            >
+              <option value="">—</option>
+              <option value="ht">{t("visit.language.ht")}</option>
+              <option value="fr">{t("visit.language.fr")}</option>
+            </select>
+          ))}
+          {field("visitDate", t("visit.date"), (props) => (
+            <input
+              {...props}
+              type="date"
+              value={input.visitDate}
+              onChange={(e) => {
+                const value = e.target.value;
+                setInput((v) => ({ ...v, visitDate: value }));
+              }}
+            />
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset className="form-group">
+        <legend className="heading-sm">{t("visit.group.triage")}</legend>
+        <div className="field-grid">
+          {FORM_FIELDS.filter((f) => f.group === "triage").map(measured)}
+        </div>
+      </fieldset>
+
+      <fieldset className="form-group">
+        <legend className="heading-sm">{t("visit.group.labs")}</legend>
+        <div className="field-grid">
+          {FORM_FIELDS.filter((f) => f.group === "labs").map(measured)}
+        </div>
+      </fieldset>
+
+      <fieldset className="form-group">
+        <legend className="heading-sm">{t("visit.group.doctor")}</legend>
+        {(["ecg", "otoscope"] as const).map((note) =>
+          field(note, t(`visit.${note}`), (props) => (
+            <textarea
+              {...props}
+              rows={2}
+              value={input.notes[note]}
+              onChange={(e) => {
+                const value = e.target.value;
+                setInput((v) => ({ ...v, notes: { ...v.notes, [note]: value } }));
+              }}
+            />
+          )),
+        )}
+      </fieldset>
+    </>
+  );
+}
+
+/** The checked visit before recording: every value with its unit, and warnings for unusual ones. */
+export function VisitReview({ input, patientRef }: { input: VisitInput; patientRef: string }) {
+  const { t, lang } = useProdT();
+  const num = (n: number) =>
+    new Intl.NumberFormat(lang, { maximumFractionDigits: 2, useGrouping: false }).format(n);
+  const warnings = warningsOf(input, FORM_FIELDS);
+  return (
+    <>
+      <dl className="kv kv--grid">
+        <div>
+          <dt>{t("visit.pseudonym")}</dt>
+          <dd>
+            <code>{patientRef.trim().slice(0, 16)}…</code>
+          </dd>
+        </div>
+        <div>
+          <dt>{t("visit.localId")}</dt>
+          <dd>{input.patient.localId}</dd>
+        </div>
+        <div>
+          <dt>{t("visit.date")}</dt>
+          <dd>{input.visitDate}</dd>
+        </div>
+        {FORM_FIELDS.map((f) => {
+          const r = readValue(input.values[f.key] ?? "", f);
+          return (
+            <div key={f.key}>
+              <dt>{t(`field.${f.key}` as ProdKey)}</dt>
+              <dd>
+                {r.value === null ? "—" : num(r.value)} {f.unit}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+      {warnings.length > 0 && (
+        <ul className="warnings" aria-label={t("visit.warnings")}>
+          {warnings.map((w) => (
+            <li key={`${w.field}-${w.kind}`}>
+              {w.kind === "diastolic"
+                ? t("warn.diastolic")
+                : t("warn.unusual", {
+                    field: t(`field.${w.field}` as ProdKey),
+                    min: num(w.spec?.warnMin ?? 0),
+                    max: num(w.spec?.warnMax ?? 0),
+                    unit: w.spec?.unit ?? "",
+                  })}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}

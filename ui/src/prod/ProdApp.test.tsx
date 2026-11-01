@@ -95,11 +95,17 @@ describe("production page", () => {
     expect((await screen.findByTestId("vault-ready")).textContent).toContain("0 entries stored.");
   });
 
-  it("lists the parties", () => {
+  it("links each party's page", () => {
     render(<ProdApp settings={settings} />);
     const parties = screen.getByRole("heading", { name: "Who are you?" })
       .parentElement as HTMLElement;
-    expect(within(parties).getAllByRole("listitem")).toHaveLength(5);
+    const links = within(parties).getAllByRole("link");
+    expect(links.map((a) => a.getAttribute("href"))).toEqual([
+      "#/admin",
+      "#/clinic",
+      "#/patient",
+      "#/researcher",
+    ]);
   });
 
   it("says when this browser can't keep secrets", async () => {

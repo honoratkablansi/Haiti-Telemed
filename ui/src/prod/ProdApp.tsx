@@ -2,10 +2,44 @@ import LangToggle from "../components/LangToggle";
 import ThemeToggle from "../components/ThemeToggle";
 import { useProdT } from "./i18n";
 import type { Settings, SettingsResult } from "./settings";
-import VaultStatus from "./VaultStatus";
-import WalletPanel from "./WalletPanel";
 
-const PARTIES = ["admin", "clinic", "patient", "researcher", "public"] as const;
+const MENU = ROUTES.filter((r) => r !== "home");
+
+/** A party's page that isn't built yet. */
+function Building({ route }: { route: Route }) {
+  const { t } = useProdT();
+  return (
+    <>
+      <h1 className="title">{t(`parties.${route as "patient"}`)}</h1>
+      <p className="lede">{t("page.building")}</p>
+    </>
+  );
+}
+
+function NotFound() {
+  const { t } = useProdT();
+  return (
+    <>
+      <h1 className="title">{t("notfound.title")}</h1>
+      <a href={hrefOf("home")} className="bracketed">
+        {t("notfound.home")}
+      </a>
+    </>
+  );
+}
+
+function Page({ route, settings }: { route: Route; settings: Settings }) {
+  if (route === "home") return <HomePage settings={settings} />;
+  if (route === "admin") return <AdminPage settings={settings} />;
+  if (route === "clinic") return <ClinicPage settings={settings} />;
+  if (route === "notfound") return <NotFound />;
+  return <Building route={route} />;
+}
+
+import AdminPage from "./pages/AdminPage";
+import ClinicPage from "./pages/ClinicPage";
+import HomePage from "./pages/HomePage";
+import { hrefOf, ROUTES, type Route, useRoute } from "./router";
 
 /** The settings are wrong: say which, and go no further. */
 function SettingsErrors({ result }: { result: Extract<SettingsResult, { ok: false }> }) {
@@ -27,51 +61,33 @@ function SettingsErrors({ result }: { result: Extract<SettingsResult, { ok: fals
   );
 }
 
-function Home({ settings }: { settings: Settings }) {
-  const { t } = useProdT();
-  return (
-    <>
-      <section className="section" aria-labelledby="network-heading">
-        <p id="network-heading" className="lede">
-          {t("network.label")} <strong>{t(`network.${settings.networkId}`)}</strong>
-        </p>
-        <p className="notice" role="note">
-          {t("network.synthetic")}
-        </p>
-        <p className="muted">
-          {t("network.contract")} <code className="break">{settings.contractAddress}</code>
-        </p>
-      </section>
-
-      <WalletPanel networkId={settings.networkId} />
-      <VaultStatus />
-
-      <section className="section" aria-labelledby="parties-heading">
-        <h2 id="parties-heading" className="heading">
-          {t("parties.title")}
-        </h2>
-        <ul className="roles">
-          {PARTIES.map((p) => (
-            <li key={p} className="role">
-              <strong>{t(`parties.${p}`)}</strong>{" "}
-              <span className="muted">{t("parties.building")}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </>
-  );
-}
-
 /** The production page: each party's page, run in their own browser (doc/PREPROD_UI.md). */
 export default function ProdApp({ settings }: { settings: SettingsResult }) {
   const { t } = useProdT();
+  const route = useRoute();
   return (
     <div className="page page--wide">
       <header className="page__top">
-        <span className="wordmark page__home">
+        <a href={hrefOf("home")} className="wordmark page__home">
           Telesphoros <span className="wordmark__second">{t("brand.second")}</span>
-        </span>
+        </a>
+        {settings.ok && (
+          <nav className="page__nav" aria-label={t("nav.label")}>
+            <ul>
+              {MENU.map((item) => (
+                <li key={item}>
+                  <a
+                    href={hrefOf(item)}
+                    className="bracketed"
+                    aria-current={route === item ? "page" : undefined}
+                  >
+                    {t(`parties.${item}`)}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
         <span className="page__switches">
           <LangToggle />
           <ThemeToggle />
@@ -79,7 +95,11 @@ export default function ProdApp({ settings }: { settings: SettingsResult }) {
       </header>
 
       <main className="page__main">
-        {settings.ok ? <Home settings={settings.settings} /> : <SettingsErrors result={settings} />}
+        {settings.ok ? (
+          <Page route={route} settings={settings.settings} />
+        ) : (
+          <SettingsErrors result={settings} />
+        )}
       </main>
 
       <footer className="page__footer">
