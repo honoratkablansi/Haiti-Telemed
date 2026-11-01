@@ -2,6 +2,8 @@
 
 The interfaces for each party, so each enters their own data instead of the demo running everything with fixed synthetic visits. **They are built**: the six steps are tracked in the "Party interfaces" milestone (issues #18 to #23), and [how to run them](#running-the-party-interfaces) is below. The rest of this page is the design they follow. **The demo still uses synthetic data only**: these interfaces must not be used with real patient data until ethics approval (FIU) and a data-protection review are done.
 
+Flowcharts of the pages, of the flow across the parties and of each page's screens are in [UI_FLOW.md](UI_FLOW.md).
+
 ## Table of contents
 
 - [Running the party interfaces](#running-the-party-interfaces)

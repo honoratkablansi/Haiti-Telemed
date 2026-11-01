@@ -26,6 +26,7 @@ A clinic records a synthetic visit; only a salted commitment goes on Midnight. T
 - **Run it on a local devnet:** [the steps below](#run-the-demo-on-a-local-devnet). More options are in [doc/RUNNING.md](doc/RUNNING.md)
 - **Preprod:** [doc/PREPROD.md](doc/PREPROD.md)
 - **Security review:** [doc/SECURITY_REVIEW.md](doc/SECURITY_REVIEW.md)
+- **Flowcharts of the web page:** [doc/UI_FLOW.md](doc/UI_FLOW.md)
 - **English and French:** [doc/LANGUAGES.md](doc/LANGUAGES.md). The page has an **[ FR ]** / **[ EN ]** switch, and the command line takes `--lang fr`
 - **Contract:** [contract/src/telesphoros.compact](contract/src/telesphoros.compact)
 
