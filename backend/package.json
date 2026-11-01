@@ -13,7 +13,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "wallet": "tsx src/wallet-check.ts",
-    "e2e:parties": "tsx src/e2e-parties.ts"
+    "e2e:parties": "tsx src/e2e-parties.ts",
+    "devnet:contract": "tsx src/standin/devnet-contract.ts"
   },
   "exports": {
     ".": "./src/index.ts"
@@ -29,6 +30,7 @@
     "@midnight-ntwrk/midnight-js-protocol": "4.1.1",
     "@midnight-ntwrk/midnight-js-types": "4.1.1",
     "@midnight-ntwrk/wallet-sdk": "1.2.0",
+    "@midnight-ntwrk/zkir-v2": "2.1.1",
     "@noble/ciphers": "2.4.0",
     "@noble/hashes": "2.4.0",
     "@scure/bip39": "2.4.0",

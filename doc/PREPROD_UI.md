@@ -156,7 +156,7 @@ Each step has an issue in the "Preprod UI" milestones, with the problems met and
 | --- | --- | --- |
 | Flowcharts | #24 | Done: [PREPROD_UI_FLOW.md](PREPROD_UI_FLOW.md) |
 | 1. Browser foundations | #25 | Done (see below) |
-| 2. Proving | #26 | To do |
+| 2. Proving | #26 | Done (see below) |
 | 3. Administrator and clinic | #27 | To do |
 | 4. Patient | #28 | To do |
 | 5. Researcher | #29 | To do |
@@ -175,5 +175,28 @@ Each step has an issue in the "Preprod UI" milestones, with the problems met and
 | Browser tests | `ui/e2e/`, `ui/playwright.config.ts` | Playwright 1.59.1 with Chromium. On NixOS, `nix-shell` provides the matching browsers |
 
 Checked in a real browser: the vault keeps no plaintext and its key can't be exported; the page connects the stand-in wallet, and says when the connection is declined, or the wallet is on another network or another version. On the devnet, the live stand-in reports a DUST balance, and the page reads the ledger directly from the indexer the wallet gives it.
+
+### Step 2: proving
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Reading the contract | `ui/src/prod/chain/indexer.ts` | One GraphQL query by plain fetch: the contract's state, the zswap state and the ledger parameters, and the public ledger |
+| Building a call | `ui/src/prod/chain/call.ts` | Runs the circuit in the page against the current state, with the party's private state and no wallet. A call the contract would refuse fails here, with the contract's reason, before anything is sent |
+| Provers | `ui/src/prod/chain/provers.ts`, `prove-worker.ts` | The device (zkir-v2 WASM in a worker), the wallet (the DApp Connector's proving provider) and a proof server, all as one ProvingProvider. `ProverChoice.tsx` offers only the build's options, the device by default, and says that the service sees the private inputs |
+| The wallet pays | `ui/src/prod/chain/pay.ts` | Balances, binds and submits the proven transaction through the DApp Connector |
+| Circuits' files | `ui/scripts/zk-assets.mjs` | Copies each circuit's keys and compiled circuit into `ui/prod/public/zk/`, and the public parameters for the circuits' sizes (2^13 and 2^15), 38 MB in all |
+| Test contract | `backend/src/standin/devnet-contract.ts` | Deploys a fresh contract on the devnet for the browser tests |
+
+Checked on the devnet in Chromium, for each prover: the page built `createStudy` as the administrator, proved it, the stand-in wallet paid and submitted it, and the new study appeared on the ledger. A call with the wrong secret was refused before the wallet was asked for anything.
+
+**Measured** on this laptop (local devnet, 1 November 2026), for `createStudy`, one of the small circuits (2^13):
+
+| Prover | Build | Prove | Pay and submit | In a block |
+| --- | --- | --- | --- | --- |
+| The device (WASM, browser worker) | 0.9 s | **146 s** | 23 s | 1.3 s |
+| The wallet (the stand-in proves with the same WASM, in Node) | 1.0 s | **154 s** | 18 s | 1.3 s |
+| A proof server (native, the devnet's) | 1.1 s | 7 s | 23 s | 1.3 s |
+
+**This puts the "on the device" default in question.** The published WASM prover is single-threaded and about 20 times slower than the native proof server, as dokimasia found (8 to 9 minutes for its admission proof). Recording a visit and answering a request use the large circuits (2^15), about four times the work: roughly 10 minutes on this laptop, and more on a phone. Step 3 measures `recordVisit`. Until then the device stays the default as decided, but HRDF should expect most people to need the proving service for those two actions.
 
 **Open for step 4:** a patient has no wallet to give the page the indexer's address. On Preprod the indexer is reached through Blockfrost, whose project ID must not be put in a public page, so HRDF's service will also have to pass the patient's reads to the indexer.

@@ -221,3 +221,5 @@ ui/dist-prod/
 # Playwright
 ui/test-results/
 ui/playwright-report/
+ui/prod/public/zk/
+ui/e2e/.devnet.json

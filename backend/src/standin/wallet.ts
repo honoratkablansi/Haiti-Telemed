@@ -12,6 +12,9 @@
  * with the devnet, so it can report balances and balance, pay and submit transactions.
  */
 import { Buffer } from "node:buffer";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import * as ledger from "@midnight-ntwrk/midnight-js-protocol/ledger";
 import {
   createKeystore,
@@ -22,6 +25,7 @@ import {
   ShieldedCoinPublicKey,
   ShieldedEncryptionPublicKey,
 } from "@midnight-ntwrk/wallet-sdk";
+import * as zkir from "@midnight-ntwrk/zkir-v2";
 import * as Rx from "rxjs";
 import { network } from "../midnight/network.js";
 import { createWallet, deriveKeys, ensureDust, type WalletContext } from "../midnight/wallet.js";
@@ -40,6 +44,40 @@ const tag = (value: unknown): unknown =>
   JSON.parse(
     JSON.stringify(value, (_k, v) => (typeof v === "bigint" ? { $bigint: v.toString() } : v)),
   );
+
+/** Public parameters for circuits of size 2^k, from Midnight's server, cached as the proof server does. */
+async function params(k: number): Promise<Uint8Array> {
+  const dir = join(homedir(), ".cache/midnight/zk-params");
+  const file = join(dir, `bls_midnight_2p${k}`);
+  try {
+    return new Uint8Array(readFileSync(file));
+  } catch {}
+  const res = await fetch(`https://srs.midnight.network/bls_midnight_2p${k}`);
+  if (!res.ok) throw new Error(`public parameters k=${k}: HTTP ${res.status}`);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(file, bytes);
+  return bytes;
+}
+
+/** The circuit's files, as the page's key material provider gave them, in hex. */
+type Material = { proverKey: string; verifierKey: string; ir: string };
+
+const fromHex = (hex: string) => new Uint8Array(Buffer.from(hex, "hex"));
+
+/** A prover for one request, with the files the page sent: as a wallet proves for a DApp. */
+const proverWith = (location: string, m: Material) =>
+  zkir.provingProvider({
+    lookupKey: async (loc) =>
+      loc === location
+        ? {
+            proverKey: fromHex(m.proverKey),
+            verifierKey: fromHex(m.verifierKey),
+            ir: fromHex(m.ir),
+          }
+        : undefined,
+    getParams: params,
+  });
 
 export type StandinOptions = {
   /** Hex seed. Defaults to the devnet's genesis wallet, funded on the devnet only. */
@@ -171,6 +209,25 @@ export class StandinWallet {
         const balance = (await this.synced()).dust.balance(new Date());
         return { cap: balance, balance };
       }
+      // getProvingProvider's check and prove, called by the page script with the circuit's files.
+      case "provingCheck": {
+        const [preimage, location, material] = args as [string, string, Material];
+        return proverWith(location, material).check(fromHex(preimage), location);
+      }
+      case "provingProve": {
+        const [preimage, location, material, binding] = args as [
+          string,
+          string,
+          Material,
+          string | null,
+        ];
+        const proof = await proverWith(location, material).prove(
+          fromHex(preimage),
+          location,
+          binding === null ? undefined : BigInt(binding),
+        );
+        return Buffer.from(proof).toString("hex");
+      }
       case "balanceUnsealedTransaction": {
         const ctx = this.needLive();
         const tx = ledger.Transaction.deserialize<
@@ -231,6 +288,31 @@ export const standinPageScript = (bindingName: string, apiVersion = "4.0.1") => 
     "getConfiguration", "getConnectionStatus", "hintUsage",
   ];
   const api = Object.fromEntries(methods.map((m) => [m, (...args) => call(m, args)]));
+  const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  const bytes = (h) => new Uint8Array(h.match(/../g).map((x) => parseInt(x, 16)));
+  // Like a wallet extension: it reads the circuit's files from the page's provider, then proves.
+  api.getProvingProvider = async (km) => {
+    const material = async (location) => ({
+      proverKey: hex(await km.getProverKey(location)),
+      verifierKey: hex(await km.getVerifierKey(location)),
+      ir: hex(await km.getZKIR(location)),
+    });
+    return {
+      check: async (preimage, location) =>
+        (await call("provingCheck", [hex(preimage), location, await material(location)])).map(
+          (v) => (v === null ? undefined : v),
+        ),
+      prove: async (preimage, location, binding) =>
+        bytes(
+          await call("provingProve", [
+            hex(preimage),
+            location,
+            await material(location),
+            binding === undefined ? null : binding.toString(),
+          ]),
+        ),
+    };
+  };
   window.midnight = window.midnight || {};
   window.midnight.standin = Object.freeze({
     rdns: "test.telesphoros.standin",
