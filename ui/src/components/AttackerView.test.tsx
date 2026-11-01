@@ -96,7 +96,9 @@ describe("what an attacker sees", () => {
     render(<AttackerView view={view} />);
     const researcher = screen.getByRole("region", { name: /researcher/ });
     expect(within(researcher).getByText("Yes, eligible")).toBeTruthy();
-    expect(within(researcher).getByText(/No answer: no active consent/)).toBeTruthy();
+    expect(
+      within(researcher).getByText(/No answer arrived\. Shown for the demo only/),
+    ).toBeTruthy();
     expect(researcher.textContent).not.toContain("152");
   });
 

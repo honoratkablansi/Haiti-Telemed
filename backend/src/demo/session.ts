@@ -369,6 +369,24 @@ export class DemoSession {
     }));
   }
 
+  /**
+   * What the researcher reads on the ledger for one request: the answer under its key, if a
+   * patient answered. A refused proof never reaches the ledger, so "refused" and "not answered
+   * yet" look the same: both are null.
+   */
+  async readAnswer(requestKey: string): Promise<{ eligible: boolean; participant: string } | null> {
+    const ledger = await this.executor.ledger();
+    const key = hexToBytes(requestKey);
+    if (!ledger.answers.member(key)) return null;
+    const answer = ledger.answers.lookup(key);
+    return { eligible: answer.eligible, participant: hex(answer.participant) };
+  }
+
+  /** How many consents are active, for all studies together: the ledger can't tell them apart. */
+  async activeConsents(): Promise<number> {
+    return Number((await this.executor.ledger()).consents.size());
+  }
+
   /** Each study on the ledger, and whether `patient` has active consent for it. */
   async consentsOf(patient: PatientKey) {
     const ledger = await this.executor.ledger();
