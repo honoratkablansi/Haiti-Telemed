@@ -1,0 +1,146 @@
+# The production web page on Preprod
+
+The design of the web page that runs on **Midnight Preprod**, built on the `preprod-ui` branch. It replaces the demo's backend, which holds every party's secret and pays every fee, with pages that run in **each party's own browser**.
+
+**Preprod is a public test network.** "Production" here means production-grade software running on Preprod. The data must stay **synthetic** until FIU's ethics approval and a data-protection review, and everything written to Preprod stays public.
+
+## Table of contents
+
+- [Decisions](#decisions)
+- [How one action is processed](#how-one-action-is-processed)
+- [Who proves](#who-proves)
+- [Who pays the patient's fees](#who-pays-the-patients-fees)
+- [How the patient gets their visit copy](#how-the-patient-gets-their-visit-copy)
+- [Each party's setup](#each-partys-setup)
+- [What the production build removes](#what-the-production-build-removes)
+- [Build settings](#build-settings)
+- [To verify while building](#to-verify-while-building)
+- [Suggested steps](#suggested-steps)
+
+## Decisions
+
+| Question | Decision |
+| --- | --- |
+| Where do proofs run? | **On the device, by default**, in the page itself. The wallet and an HRDF service are options |
+| Who pays the patient's fees? | **The patient chooses, for each action**, from the options HRDF enables: HRDF, the researcher, or their own wallet |
+| How does the researcher read the ledger? | **Through their own wallet**, which also gives the page its network addresses and can pay for answers |
+| How does the patient get their visit copy? | **QR code by default.** A file and Iagon are options |
+
+These choices follow your dokimasia project, which already lets the user choose who proves and who pays, and was tested on a devnet with real proofs (`dokimasia/doc/testnet.md`, "Admission proofs").
+
+## How one action is processed
+
+A patient answering a researcher's request, with the default choices:
+
+```mermaid
+flowchart LR
+  subgraph Device["The patient's browser"]
+    S["Secret and visit copy<br/>encrypted in browser storage"]
+    C["The contract's code<br/>builds the call"]
+    P["Proof made on the device<br/>WASM prover in a background worker"]
+    S --> C --> P
+  end
+  subgraph Pay["Fee: the patient's choice"]
+    H["HRDF fee service"]
+    R["The researcher's wallet<br/>via a proof file"]
+    W["The patient's own wallet"]
+  end
+  P -->|"proven, unpaid transaction"| H & R & W
+  H & R & W -->|"pays the fee in DUST, submits"| N["Preprod node"]
+  N --> I["Indexer"]
+  I -->|"the researcher's wallet<br/>gives the page the address"| RP["Researcher's page<br/>reads yes or no"]
+```
+
+1. **The patient's page** holds their secret and visit copy in the browser, encrypted, and never sends them anywhere.
+2. **The contract's code runs in the page** and builds the call from the contract's state, read from the ledger.
+3. **The proof** is made on the device by default (see [Who proves](#who-proves)).
+4. **The fee** is paid by whoever the patient chose (see [Who pays](#who-pays-the-patients-fees)). The payer sees only the proven transaction, which becomes public anyway once submitted.
+5. **The transaction** reaches a Preprod node, and the researcher's page reads the answer through the indexer.
+
+## Who proves
+
+| Option | How | For | Against |
+| --- | --- | --- | --- |
+| **On the device** (default) | The page proves itself, with the WASM prover in a background worker | The private inputs never leave the device; no service to trust or run | The page downloads the proving keys (about 10 MB each for recording a visit and answering a request, under 3 MB for the others). Speed on a basic tablet or phone is unknown: to measure in Aquin |
+| **The wallet** | The wallet extension proves | The person's own software | The person needs a wallet extension that can prove |
+| **HRDF's proving service** | A service at the hub hospital proves | Works on any phone | The service **sees the private inputs**: the patient's secret and the visit's values. A fallback only, and HRDF must say so to patients |
+
+The administrator decides which options the page offers. The page shows only those, and "on the device" is selected by default.
+
+## Who pays the patient's fees
+
+The administrator and the clinics are institutions: they pay their own fees from their own wallets. The patient chooses for each action, from the options HRDF enables:
+
+| Option | For a consent | For an answer | Privacy | Practical |
+| --- | --- | --- | --- | --- |
+| **HRDF pays** | Yes | Yes | Good: one sponsor wallet pays for everyone, so no wallet links a patient's actions | HRDF runs a **fee service**, a small server with HRDF's wallet that pays and submits proven transactions. It never sees secrets, but sees the time and network address of each request. It needs a spending limit, so it can't be drained |
+| **The researcher pays** | No: a consent has no researcher | Yes | Good: the researcher's wallet pays for many patients | The patient's page gives a **proof file** (the proven, unpaid transaction, about 5 KB: too large for one QR code). The researcher's page loads it, checks it's an answer on this contract, pays and submits |
+| **The patient's own wallet** | Yes | Yes | **Weak**: the wallet's address is public and the same for every transaction, so it **links the patient's pseudonyms across studies**. The page must say so before the patient chooses it | The patient needs a funded wallet extension, which most won't have |
+
+The page should suggest **HRDF pays**: it keeps the patient's pseudonyms unlinked, and patients need no wallet. This is security review finding 3 ([SECURITY_REVIEW.md](SECURITY_REVIEW.md)).
+
+## How the patient gets their visit copy
+
+After recording a visit, the clinic hands the patient their copy: the visit and its salt. Without it, the patient can't prove anything about the visit.
+
+| Option | How | Notes |
+| --- | --- | --- |
+| **QR code** (default) | The clinic's screen shows the copy as a QR code; the patient's page scans it with the phone's camera | Checked: a real visit copy is 850 bytes, a 109 × 109 QR code (version 23 of 40, error correction M), and a QR reader (`zbarimg`) decodes it exactly. With both doctor's notes at their 500-character maximum, it stays under the limit. The code shows the visit in plain form on the clinic's screen: scan it face to face, never photograph or print it |
+| **File** | The clinic's page offers the copy as a file; the patient opens it on their page | For a patient who can't scan. The file is sensitive: the patient keeps it like a medical record |
+| **Iagon** | The clinic stores the copy encrypted on Iagon; the patient gets a reference and a key, by QR code | Needs the Iagon integration. The demo's `RecordStore` interface (`backend/src/storage/store.ts`) is where an Iagon client would plug in |
+
+## Each party's setup
+
+| Party | Device | Wallet | Secret kept in | Pays |
+| --- | --- | --- | --- | --- |
+| Administrator (HRDF) | Computer | Yes, funded with tNIGHT | The browser | Its own fees |
+| Clinic | Tablet or computer at the clinic | Yes, funded | The browser, with the encrypted records | Its own fees |
+| Patient | Phone, or a clinic tablet with the patient present | No, unless they choose to pay themselves | The browser | Their choice (see above) |
+| Researcher | Computer | **Yes**: it gives the page its network addresses, and can pay for answers | The browser, with the request secrets | Answers, if patients choose them |
+
+The contract is deployed **once**, by a script, with a funded wallet (as in `doc/PREPROD.md`), not from the page. Its address is fixed in the build.
+
+## What the production build removes
+
+| Removed | Why |
+| --- | --- |
+| The demo backend that holds every party's secret, and its session file | In production each secret stays on its owner's device |
+| The simulator mode | It makes no proofs |
+| The guided demo | It acts as every party at once |
+| "Use the card of" a demo patient, and "Fill with an example visit" | Demo helpers |
+| The clinic's and researcher's columns in the public view | They show what only those parties know |
+
+What stays: each party's page, the public view of the ledger, English and French, and the light and night modes.
+
+## Build settings
+
+Fixed when the page is built, in environment variables, as vespers does:
+
+| Setting | Meaning |
+| --- | --- |
+| `VITE_CONTRACT_ADDRESS` | The contract on Preprod |
+| `VITE_NETWORK_ID` | `preprod` |
+| `VITE_PROVERS` | Which proving options to offer: `device`, `wallet`, `service` |
+| `VITE_PAYERS` | Which fee options to offer patients: `hrdf`, `researcher`, `own` |
+| `VITE_HRDF_SERVICE` | The address of HRDF's fee and proving service |
+
+The service's address is fixed in the build, so a changed setting can hide or show an option but can't send a patient's transaction elsewhere.
+
+## To verify while building
+
+These come from how vespers and dokimasia work, but haven't been checked in this project yet:
+
+- **Paying for a transaction proven elsewhere,** through the wallet extension on Preprod. dokimasia does it on the devnet ("the verifier pays", 21 s); it needs checking with Lace on Preprod.
+- **Proving on a basic tablet or phone:** how long it takes and how much memory it uses, with these circuits' keys. To measure on the devices used in Aquin before relying on the default.
+- **Building a call without a wallet.** The patient may have no wallet, while the SDK's usual call path expects one. Our contract never uses the caller's coin key, and dokimasia builds its calls itself from the contract's state. To confirm for this contract.
+- **Scanning QR codes in the browser:** the camera access and the scanning library, on the phones used in Aquin.
+
+## Suggested steps
+
+1. **Browser foundations:** wallet connection through the DApp Connector, the Preprod build settings, secrets and records in browser storage.
+2. **Proving on the device,** with the wallet and the HRDF service as options.
+3. **The administrator's and the clinic's pages** on their own wallets, with the visit copy as a QR code, a file, or Iagon later.
+4. **The patient's page** without a wallet, with the choice of payer.
+5. **The researcher's page** on their wallet, including paying for a patient's proof file.
+6. **HRDF's fee service,** with its spending limit.
+7. **Deployment on Preprod and an end-to-end check,** with measured timings on the target devices.
