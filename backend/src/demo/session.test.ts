@@ -109,3 +109,26 @@ describe("sessions saved before visits became a list", () => {
     expect(migrate(migrated)).toBe(migrated);
   });
 });
+
+describe("the privacy probe's control values", () => {
+  it("use each answered request's own study, not only the demo study", async () => {
+    const { requestCodeOf } = await import("./session.js");
+    const session = await DemoSession.open(
+      new SimulatorExecutor(),
+      mkdtempSync(join(tmpdir(), "probe-")),
+    );
+    await session.setup();
+    await session.openStudy("Other study", 100);
+    const other = (await session.studies()).find((s) => s.name === "Other study")?.id ?? "";
+    await session.recordVisit("patient1");
+    await session.grantConsent("patient1", other);
+    await session.answerRequest("patient1", requestCodeOf(session.createRequest(other)));
+
+    const { expected } = session.privacyProbe();
+    expect(Object.values(expected)).toContain(session.pseudonym("patient1", other));
+    expect(Object.values(expected)).not.toContain(session.pseudonym("patient1"));
+    // The control values really are on the public ledger.
+    const raw = (await session.publicView()).rawStateHex;
+    for (const value of Object.values(expected)) expect(raw).toContain(value);
+  });
+});

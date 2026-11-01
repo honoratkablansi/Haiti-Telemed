@@ -948,15 +948,21 @@ export class DemoSession {
     this.data.requests.forEach((r, i) => {
       secrets[`request secret ${i + 1}`] = r.requestSecret;
     });
+    // Values that must be public, as a control that the search works: each answered request's
+    // key, and the answering patient's pseudonym for that request's own study (not always the
+    // demo study: the party pages open others).
     const expected: Record<string, string> = {};
-    for (const patient of ["patient1", "patient2"] as const) {
-      if (this.hasVisit(patient))
-        expected[`study pseudonym of ${PARTY_LABELS[patient]}`] = this.pseudonym(patient);
-    }
     this.data.requests
       .filter((r) => r.answer)
       .forEach((r, i) => {
         expected[`answered request key ${i + 1}`] = r.requestKey;
+        if (r.patient) {
+          const study = r.study === this.data.studyId ? "the demo study" : studyNameOf(r.study);
+          expected[`pseudonym of ${PARTY_LABELS[r.patient]} for ${study}`] = this.pseudonym(
+            r.patient,
+            r.study,
+          );
+        }
       });
     return { secrets, expected };
   }
