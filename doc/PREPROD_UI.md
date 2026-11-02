@@ -4,7 +4,7 @@ The design of the web page that runs on **Midnight Preprod**, built on the `prep
 
 **Preprod is a public test network.** "Production" here means production-grade software running on Preprod. The data must stay **synthetic** until FIU's ethics approval and a data-protection review, and everything written to Preprod stays public.
 
-Flowcharts of these parts and flows are in [PREPROD_UI_FLOW.md](PREPROD_UI_FLOW.md), screenshots of every page in [SCREENSHOTS.md](SCREENSHOTS.md), and the user journey, screen by screen, in [UX_FLOW.md](UX_FLOW.md).
+Flowcharts of these parts and flows are in [PREPROD_UI_FLOW.md](PREPROD_UI_FLOW.md), screenshots of every page in [SCREENSHOTS.md](SCREENSHOTS.md), the user journey, screen by screen, in [UX_FLOW.md](UX_FLOW.md), and the page's redesign as a web app in [PREPROD_WEB_APP_DESIGN.md](PREPROD_WEB_APP_DESIGN.md).
 
 ## Table of contents
 
