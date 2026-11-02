@@ -51,11 +51,16 @@ export function useVaultEntry<T>(name: string) {
   return [value, set, error] as const;
 }
 
-/** The contract's public ledger, read from `url`, with a way to read it again. */
-export function useLedger(url: string | null, contract: string) {
+/**
+ * The contract's public ledger, read from `url`, with a way to read it again. It is read again
+ * every `everyMs` and when the tab regains focus, so a page left open sees what other parties do
+ * (a study opened, a visit recorded, an answer given) without being reloaded.
+ */
+export function useLedger(url: string | null, contract: string, everyMs = 15_000) {
   const [ledger, setLedger] = useState<Ledger | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [count, setCount] = useState(0);
+  const refresh = useCallback(() => setCount((c) => c + 1), []);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `count` is how refresh() reads it again.
   useEffect(() => {
@@ -74,6 +79,15 @@ export function useLedger(url: string | null, contract: string) {
     };
   }, [url, contract, count]);
 
-  const refresh = useCallback(() => setCount((c) => c + 1), []);
+  useEffect(() => {
+    if (!url) return;
+    const timer = setInterval(refresh, everyMs);
+    window.addEventListener("focus", refresh);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [url, everyMs, refresh]);
+
   return { ledger, error, refresh, setLedger };
 }

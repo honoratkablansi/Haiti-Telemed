@@ -117,8 +117,8 @@ test.describe("the administrator's and the clinic's pages on the devnet", () => 
       await expect(admin.getByRole("alert")).toHaveText("This study already exists.");
 
       // The clinic is now registered and records a visit, in French.
-      await clinic.getByRole("button", { name: "Vérifier à nouveau" }).click();
-      await expect(clinic.getByTestId("clinic-registered")).toBeVisible();
+      // The page reads the ledger again on its own (every 15 s): wait until it shows the registration.
+      await expect(clinic.getByTestId("clinic-registered")).toBeVisible({ timeout: 60_000 });
       await clinic.getByRole("radio", { name: /Le service de preuve de HRDF/ }).check();
       const patientRef = "a5".repeat(32);
       // A first try with mistakes: each is shown on its field.
@@ -205,8 +205,9 @@ test.describe("measuring a large circuit on the device", () => {
       await admin.getByRole("button", { name: "Register", exact: true }).click();
       await expect(admin.getByTestId("action-done")).toBeVisible(PROOF);
 
-      await clinic.getByRole("button", { name: "Check again" }).click();
-      await expect(clinic.getByTestId("clinic-registered")).toBeVisible();
+      // The page reads the ledger again on its own (every 15 s): wait until it shows the registration.
+
+      await expect(clinic.getByTestId("clinic-registered")).toBeVisible({ timeout: 60_000 });
       await clinic.locator("#f-patientRef").fill("b6".repeat(32));
       await clinic.locator("#f-localId").fill("AQ-0043");
       await clinic.locator("#f-age").fill("63");

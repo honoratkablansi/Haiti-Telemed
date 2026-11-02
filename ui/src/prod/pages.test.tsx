@@ -2,8 +2,10 @@ import "fake-indexeddb/auto";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setLang } from "../lib/lang";
+import { parseRequestCode } from "../lib/requestCode";
 import AdminPage from "./pages/AdminPage";
 import ClinicPage from "./pages/ClinicPage";
+import ResearcherPage, { requestCodeOf } from "./pages/ResearcherPage";
 import { routeOf } from "./router";
 import { readSettings, type Settings } from "./settings";
 import { forgetVault, vault } from "./store";
@@ -67,5 +69,43 @@ describe("the clinic's page", () => {
     expect(id.textContent).not.toContain(
       Array.from(kept?.secret ?? [], (b) => b.toString(16).padStart(2, "0")).join(""),
     );
+  });
+});
+
+describe("the researcher's page", () => {
+  it("asks for a wallet first, in French", () => {
+    act(() => setLang("fr"));
+    render(<ResearcherPage settings={settings} />);
+    expect(
+      screen.getByText(/Connectez votre portefeuille : la page lit le registre à travers lui/),
+    ).toBeTruthy();
+  });
+
+  it("makes request codes the patient's page reads", () => {
+    const code = requestCodeOf({ study: "ab".repeat(32), requestSecret: "cd".repeat(32) });
+    expect(parseRequestCode(code)).toEqual({
+      study: "ab".repeat(32),
+      requestSecret: "cd".repeat(32),
+    });
+  });
+});
+
+describe("reading the ledger", () => {
+  it("reads it again on its own, so a page left open sees new studies", async () => {
+    const { useLedger } = await import("./store");
+    const { renderHook, waitFor } = await import("@testing-library/react");
+    let calls = 0;
+    const fetchSpy = (async () => {
+      calls++;
+      return new Response(JSON.stringify({ data: { contractAction: null } }));
+    }) as typeof fetch;
+    const original = globalThis.fetch;
+    globalThis.fetch = fetchSpy;
+    try {
+      renderHook(() => useLedger("http://indexer.test", "ab".repeat(32), 50));
+      await waitFor(() => expect(calls).toBeGreaterThanOrEqual(3));
+    } finally {
+      globalThis.fetch = original;
+    }
   });
 });

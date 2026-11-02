@@ -159,7 +159,7 @@ Each step has an issue in the "Preprod UI" milestones, with the problems met and
 | 2. Proving | #26 | Done (see below) |
 | 3. Administrator and clinic | #27 | Done (see below) |
 | 4. Patient | #28 | Done (see below) |
-| 5. Researcher | #29 | To do |
+| 5. Researcher | #29 | Done (see below) |
 | 6. HRDF's fee service | #30 | To do |
 | 7. Deployment and end-to-end check | #31 | To do |
 
@@ -239,3 +239,22 @@ Checked on the devnet in Chromium, from the built page, with the patient in Fren
 - HRDF's service refuses to pay for an administrator's `createStudy`;
 - withdrawing, paid by the patient's own wallet, after the warning;
 - after withdrawing, an answer is refused before anything is sent.
+
+### Step 5: the researcher's page
+
+The researcher connects their wallet; the page reads the ledger through it.
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Requests | `ui/src/prod/pages/ResearcherPage.tsx` | A new request for a chosen study: a random request secret, kept in the vault, and its code (`tsr1.<study>.<secret>`) as a QR code and text for the patient |
+| Answers | same | Each request with its answer from the ledger: waiting, yes or no, and the participant's pseudonym for that study. An answer stored under the request but for another study is shown as such. Totals per study: yes, no, waiting, distinct participants |
+| Paying for a proof file | same, with `backend/src/hrdf/refuse.ts` | The file is checked before anything is paid: a proof file, for this network and contract, holding exactly one `proveEligibility` call on this contract and nothing else (the same check as HRDF's service). Then the wallet pays and submits it, and the page waits for the answer on the ledger |
+
+Every page now reads the ledger again every 15 seconds and when its tab regains focus, so a page left open sees what the other parties did.
+
+Checked on the devnet in Chromium, from the built page, with the researcher in French:
+- a request's code, read from its QR code, is the code shown as text;
+- the request shows as waiting;
+- three files are refused, and the wallet is asked for nothing: text that isn't a proof file, a proof for another contract, and a proven administrator's call (`createStudy`) put in a proof file;
+- the patient's real proof file is paid by the researcher's wallet, and its answer appears: yes, with "1 yes, 0 no, 0 waiting, 1 distinct participants";
+- a second request, answered and paid by HRDF: "2 yes, …, 1 distinct participants", since the same patient has the same pseudonym in a study.

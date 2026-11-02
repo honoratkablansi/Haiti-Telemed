@@ -66,9 +66,6 @@ const en = {
   "parties.clinic": "Clinic",
   "parties.patient": "Patient",
   "parties.researcher": "Researcher (FIU)",
-  "parties.public": "Public view",
-  "parties.building": "being built.",
-  "page.building": "This page is being built.",
 
   "prover.legend": "Who makes the proof?",
   "prover.device": "This device",
@@ -303,6 +300,42 @@ const en = {
   "patient.answer.visitOn": "{date}, {clinic}",
   "patient.answer.send": "Answer",
   "patient.answer.downloadAgain": "Download the proof file again",
+  "researcher.lede":
+    "Ask whether patients qualify for a study, and read answers you can check yourself. You never learn a patient's name, values, record or clinic.",
+  "researcher.needWallet":
+    "Connect your wallet: the page reads the ledger through it, and it pays for patients' proof files.",
+  "researcher.new.title": "New request",
+  "researcher.new.hint":
+    "Each request is for one patient. Its secret stays in this browser; only a hash of it goes on the ledger with the answer.",
+  "researcher.new.study": "Study",
+  "researcher.new.create": "Create a request",
+  "researcher.new.qrLabel": "QR code of the request code",
+  "researcher.new.give": "Give this code to the patient, as the QR code or the text.",
+  "researcher.new.copy": "Copy",
+  "researcher.file.title": "Pay for a patient's proof file",
+  "researcher.file.hint":
+    "A patient who chose you to pay gives you a file. The page checks it holds exactly one answer for this contract and nothing else, then your wallet pays and submits it.",
+  "researcher.file.open": "Open a proof file",
+  "researcher.file.notAFile": "This isn't a proof file.",
+  "researcher.file.otherContract": "This proof is for another contract or network: it wasn't paid.",
+  "researcher.file.notAnAnswer":
+    "This isn't a patient's answer for this contract ({why}): it wasn't paid.",
+  "researcher.file.paid": "Paid and on the ledger.",
+  "researcher.answers.title": "Requests and answers",
+  "researcher.answers.hint":
+    "Read from the ledger. Waiting means not answered yet, or refused on the patient's device: you can't tell which.",
+  "researcher.answers.refresh": "Read the ledger again",
+  "researcher.answers.none": "No request from this browser yet.",
+  "researcher.answers.study": "Study",
+  "researcher.answers.made": "Made",
+  "researcher.answers.answer": "Answer",
+  "researcher.answers.participant": "Participant",
+  "researcher.status.waiting": "waiting",
+  "researcher.status.yes": "yes",
+  "researcher.status.no": "no",
+  "researcher.status.other study": "answered for another study",
+  "researcher.totals":
+    "{study}: {yes} yes, {no} no, {waiting} waiting, {people} distinct participants.",
   footer: "Telesphoros: Haiti telemedicine data protection on Midnight. Synthetic data only.",
 } as const;
 
@@ -370,9 +403,6 @@ const fr: Record<ProdKey, string> = {
   "parties.clinic": "Clinique",
   "parties.patient": "Patient",
   "parties.researcher": "Chercheur (FIU)",
-  "parties.public": "Vue publique",
-  "parties.building": "en construction.",
-  "page.building": "Cette page est en cours de construction.",
 
   "prover.legend": "Qui fait la preuve ?",
   "prover.device": "Cet appareil",
@@ -615,6 +645,43 @@ const fr: Record<ProdKey, string> = {
   "patient.answer.visitOn": "{date}, {clinic}",
   "patient.answer.send": "Répondre",
   "patient.answer.downloadAgain": "Télécharger à nouveau le fichier de preuve",
+  "researcher.lede":
+    "Demandez si des patients sont éligibles à une étude, et lisez des réponses que vous pouvez vérifier vous-même. Vous n'apprenez jamais le nom, les valeurs, le dossier ou la clinique d'un patient.",
+  "researcher.needWallet":
+    "Connectez votre portefeuille : la page lit le registre à travers lui, et il paie les fichiers de preuve des patients.",
+  "researcher.new.title": "Nouvelle demande",
+  "researcher.new.hint":
+    "Chaque demande est pour un patient. Son secret reste dans ce navigateur ; seul un hachage de celui-ci va dans le registre avec la réponse.",
+  "researcher.new.study": "Étude",
+  "researcher.new.create": "Créer une demande",
+  "researcher.new.qrLabel": "Code QR du code de demande",
+  "researcher.new.give": "Donnez ce code au patient, en code QR ou en texte.",
+  "researcher.new.copy": "Copier",
+  "researcher.file.title": "Payer le fichier de preuve d'un patient",
+  "researcher.file.hint":
+    "Un patient qui vous a choisi pour payer vous donne un fichier. La page vérifie qu'il contient exactement une réponse pour ce contrat et rien d'autre, puis votre portefeuille le paie et le soumet.",
+  "researcher.file.open": "Ouvrir un fichier de preuve",
+  "researcher.file.notAFile": "Ce n'est pas un fichier de preuve.",
+  "researcher.file.otherContract":
+    "Cette preuve est pour un autre contrat ou réseau : elle n'a pas été payée.",
+  "researcher.file.notAnAnswer":
+    "Ce n'est pas la réponse d'un patient pour ce contrat ({why}) : elle n'a pas été payée.",
+  "researcher.file.paid": "Payée et dans le registre.",
+  "researcher.answers.title": "Demandes et réponses",
+  "researcher.answers.hint":
+    "Lues dans le registre. En attente signifie pas encore de réponse, ou refusée sur l'appareil du patient : vous ne pouvez pas savoir lequel.",
+  "researcher.answers.refresh": "Relire le registre",
+  "researcher.answers.none": "Aucune demande depuis ce navigateur pour l'instant.",
+  "researcher.answers.study": "Étude",
+  "researcher.answers.made": "Créée",
+  "researcher.answers.answer": "Réponse",
+  "researcher.answers.participant": "Participant",
+  "researcher.status.waiting": "en attente",
+  "researcher.status.yes": "oui",
+  "researcher.status.no": "non",
+  "researcher.status.other study": "réponse pour une autre étude",
+  "researcher.totals":
+    "{study} : {yes} oui, {no} non, {waiting} en attente, {people} participants distincts.",
   footer:
     "Telesphoros : protection des données de télémédecine en Haïti sur Midnight. Données synthétiques uniquement.",
 };

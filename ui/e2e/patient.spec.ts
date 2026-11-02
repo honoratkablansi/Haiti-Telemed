@@ -182,8 +182,8 @@ test.describe("the patient's page on the devnet", () => {
       await expect(admin.getByTestId("action-done")).toBeVisible(PROOF);
 
       // 3. The clinic records the patient's visit and shows the copy as a QR code.
-      await clinic.getByRole("button", { name: "Check again" }).click();
-      await expect(clinic.getByTestId("clinic-registered")).toBeVisible();
+      // The page reads the ledger again on its own (every 15 s): wait until it shows the registration.
+      await expect(clinic.getByTestId("clinic-registered")).toBeVisible({ timeout: 60_000 });
       await clinic.getByRole("radio", { name: /HRDF's proving service/ }).check();
       await clinic.locator("#f-patientRef").fill(patientRef);
       await clinic.locator("#f-localId").fill("AQ-0100");
