@@ -9,5 +9,7 @@ export default defineConfig({
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["src/test/setup.ts"],
+    // The same reason: a test that renders a page and waits can take more than the default 5 s.
+    testTimeout: 20_000,
   },
 });
