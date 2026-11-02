@@ -9,9 +9,10 @@ import qrcode from "qrcode-generator";
 import { installStandin } from "./standin";
 
 /*
-  Screenshots of the production page for doc/SCREENSHOTS.md, taken from the built page on the
-  devnet while the parties go through the whole flow with real proofs. Run with SCREENSHOTS=1 and
-  DEVNET=1. Every value in them is synthetic.
+  Screenshots of the production page for doc/SCREENSHOTS.md and doc/UX_FLOW.md, taken from the
+  built page on the devnet while the parties go through the whole flow with real proofs. Two
+  patients: one on a phone, one on a computer (with its webcam), so both are shown. Run with
+  SCREENSHOTS=1 and DEVNET=1, on a fresh contract. Every value in them is synthetic.
 */
 
 const SETUP = new URL("./.devnet.json", import.meta.url);
@@ -21,8 +22,10 @@ const BASE = "http://localhost:4174";
 const PROOF = { timeout: 600_000 };
 const DESKTOP = { width: 1280, height: 900 };
 const PHONE = { width: 390, height: 844 };
+type Size = { width: number; height: number };
 
-const VISIT: Record<string, string> = {
+/** A visit, with the glucose that decides the answer (the study's threshold is 150 mg/dL). */
+const visitWith = (glucose: string): Record<string, string> => ({
   heartRate: "81",
   oxygen: "96",
   respiratoryRate: "17",
@@ -31,12 +34,12 @@ const VISIT: Record<string, string> = {
   temperatureC: "37.1",
   bmi: "30.2",
   hematocrit: "40.5",
-  glucose: "163",
+  glucose,
   hdl: "41",
   ldl: "139",
   hemoglobin: "12.9",
   creatinine: "1.12",
-};
+});
 
 const shot = (page: Page, name: string, fullPage = true) =>
   page.screenshot({ path: join(OUT, `${name}.png`), fullPage, animations: "disabled" });
@@ -76,17 +79,17 @@ test.skip(
   process.env.SCREENSHOTS !== "1" || process.env.DEVNET !== "1" || !existsSync(SETUP),
   "set SCREENSHOTS=1 and DEVNET=1, with the devnet running",
 );
-test.setTimeout(3_000_000);
+test.setTimeout(3_600_000);
 
 test("screenshots of every page, through the whole flow", async ({ browser, playwright }) => {
+  rmSync(OUT, { recursive: true, force: true });
   mkdirSync(OUT, { recursive: true });
   const d = JSON.parse(readFileSync(SETUP, "utf8")) as { adminSecret: string };
   const { StandinWallet } = await import("../../backend/src/standin/wallet.ts");
   const { GENESIS_SEED } = await import("../../backend/src/midnight/network.ts");
   const wallet = await StandinWallet.create({ seed: GENESIS_SEED, live: true });
-  const profile = mkdtempSync(join(tmpdir(), "telesphoros-shots-patient-"));
-  const video = `${profile}-qr.y4m`;
-  let patientContext: BrowserContext | null = null;
+  const work = mkdtempSync(join(tmpdir(), "telesphoros-shots-"));
+  const open: BrowserContext[] = [];
 
   const party = async (
     path: string,
@@ -108,32 +111,43 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     await page.goto(path);
     return page;
   };
-  const openPatient = async (
-    camera: string | null,
-    lang: "en" | "fr" = "en",
-    viewport: { width: number; height: number } = PHONE,
-  ) => {
-    const context = await playwright.chromium.launchPersistentContext(profile, {
-      baseURL: BASE,
-      viewport,
-      deviceScaleFactor: 2,
-      colorScheme: "light",
-      acceptDownloads: true,
-      permissions: camera ? ["camera"] : [],
-      args: camera
-        ? [
-            "--use-fake-ui-for-media-stream",
-            "--use-fake-device-for-media-stream",
-            `--use-file-for-fake-video-capture=${camera}`,
-          ]
-        : [],
-    });
-    const page = context.pages()[0] ?? (await context.newPage());
-    await page.addInitScript((l) => localStorage.setItem("lang", l), lang);
-    await installStandin(page, { wallet });
-    await page.goto("/#/patient");
-    return { context, page };
+
+  /**
+   * A patient's own browser, kept on disk so it keeps its vault when restarted with a camera
+   * playing the clinic's QR code.
+   */
+  const patientBrowser = (name: string, size: Size) => {
+    const profile = join(work, name);
+    let context: BrowserContext | null = null;
+    return {
+      async open(camera: string | null, lang: "en" | "fr" = "en") {
+        if (context) await context.close();
+        context = await playwright.chromium.launchPersistentContext(profile, {
+          baseURL: BASE,
+          viewport: size,
+          deviceScaleFactor: 2,
+          colorScheme: "light",
+          acceptDownloads: true,
+          permissions: camera ? ["camera"] : [],
+          args: camera
+            ? [
+                "--use-fake-ui-for-media-stream",
+                "--use-fake-device-for-media-stream",
+                `--use-file-for-fake-video-capture=${camera}`,
+              ]
+            : [],
+        });
+        open.push(context);
+        const page = context.pages()[0] ?? (await context.newPage());
+        await page.addInitScript((l) => localStorage.setItem("lang", l), lang);
+        await installStandin(page, { wallet });
+        await page.goto("/#/patient");
+        return page;
+      },
+    };
   };
+  const phone = patientBrowser("patient-phone", PHONE);
+  const computer = patientBrowser("patient-computer", DESKTOP);
 
   try {
     // Home, before and after connecting a wallet.
@@ -144,13 +158,13 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     await expect(home.getByTestId("wallet-unshielded")).toBeVisible();
     await shot(home, "02-home-wallet-connected");
 
-    // The patient's card, on a phone.
-    let p = await openPatient(null);
-    patientContext = p.context;
-    const patientRef = (await p.page.getByTestId("patient-ref").textContent()) ?? "";
-    await shot(p.page, "10-patient-card-phone", false);
-    await p.context.close();
-    patientContext = null;
+    // Each patient's card: one on a phone, one on a computer.
+    let onPhone = await phone.open(null);
+    const phoneRef = (await onPhone.getByTestId("patient-ref").textContent()) ?? "";
+    await shot(onPhone, "10-patient-card-phone", false);
+    let onComputer = await computer.open(null);
+    const computerRef = (await onComputer.getByTestId("patient-ref").textContent()) ?? "";
+    await shot(onComputer, "20-patient-computer-card");
 
     // The clinic sets up and shows its ID.
     const clinic = await party("/#/clinic", "en");
@@ -176,70 +190,99 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     await shot(admin, "04a-admin-proving");
     await expect(admin.getByTestId("action-done")).toBeVisible(PROOF);
     const study = "FIU diabetes 2026";
-    const existing = await admin
-      .getByTestId("admin-studies")
-      .textContent()
-      .catch(() => "");
-    const name = existing?.includes(`${study}:`)
-      ? `FIU diabetes ${Date.now().toString(36)}`
-      : study;
-    await admin.getByLabel("Study's name").fill(name);
+    await admin.getByLabel("Study's name").fill(study);
     await admin.getByLabel("Glucose threshold").fill("150");
     await admin.getByRole("button", { name: "Open the study" }).click();
     await expect(admin.getByTestId("action-done")).toBeVisible(PROOF);
     await shot(admin, "04b-admin-clinic-and-study");
 
-    // The clinic records a visit: the form, the review, and the copy as a QR code.
+    // The clinic records the phone patient's visit: the form, the review, the copy as a QR code.
     await expect(clinic.getByTestId("clinic-registered")).toBeVisible({ timeout: 60_000 });
     await clinic.getByRole("radio", { name: /HRDF's proving service/ }).check();
-    await clinic.locator("#f-patientRef").fill(patientRef);
-    await clinic.locator("#f-localId").fill("AQ-0412");
-    await clinic.locator("#f-age").fill("62");
-    await clinic.locator("#f-sex").selectOption("F");
-    await clinic.locator("#f-language").selectOption("ht");
-    for (const [key, value] of Object.entries(VISIT)) await clinic.locator(`#f-${key}`).fill(value);
-    await clinic.locator("#f-ecg").fill("Normal sinus rhythm.");
-    await clinic.locator("#f-otoscope").fill("Normal eardrums.");
+    const fill = async (ref: string, localId: string, glucose: string) => {
+      await clinic.locator("#f-patientRef").fill(ref);
+      await clinic.locator("#f-localId").fill(localId);
+      await clinic.locator("#f-age").fill("62");
+      await clinic.locator("#f-sex").selectOption("F");
+      await clinic.locator("#f-language").selectOption("ht");
+      for (const [key, value] of Object.entries(visitWith(glucose))) {
+        await clinic.locator(`#f-${key}`).fill(value);
+      }
+      await clinic.locator("#f-ecg").fill("Normal sinus rhythm.");
+      await clinic.locator("#f-otoscope").fill("Normal eardrums.");
+    };
+    await fill(phoneRef, "AQ-0412", "163");
     await shot(clinic, "07-clinic-visit-form");
     await clinic.getByRole("button", { name: "Check the visit" }).click();
     await shot(clinic, "08-clinic-review");
     await clinic.getByRole("button", { name: "Record the visit" }).click();
     await expect(clinic.getByTestId("action-done")).toBeVisible(PROOF);
     await shot(clinic, "09-clinic-visit-copy-qr");
-    const copy = (await readQr(clinic, '[data-testid="copy-qr"] svg')) ?? "";
-    expect(copy, "the clinic's QR code couldn't be read").toContain('"type":"telesphoros-visit"');
+    const phoneCopy = (await readQr(clinic, '[data-testid="copy-qr"] svg')) ?? "";
+    expect(phoneCopy, "the clinic's QR code couldn't be read").toContain(
+      '"type":"telesphoros-visit"',
+    );
 
-    // The patient scans the copy with the camera, consents and answers.
-    qrVideo(copy, video);
-    p = await openPatient(video);
-    patientContext = p.context;
-    const patient = p.page;
-    await patient.getByRole("button", { name: "Scan the QR code", exact: true }).click();
-    await expect(patient.locator("video")).toBeVisible();
-    await shot(patient, "11-patient-scanning-phone", false);
-    await expect(patient.getByTestId("received")).toHaveText("Visit added to this device.", {
+    // And the computer patient's visit, with a glucose under the study's threshold.
+    await clinic.getByRole("button", { name: "Enter another visit" }).click();
+    await fill(computerRef, "AQ-0413", "128");
+    await clinic.getByRole("button", { name: "Check the visit" }).click();
+    await clinic.getByRole("button", { name: "Record the visit" }).click();
+    await expect(clinic.getByTestId("action-done")).toBeVisible(PROOF);
+    const computerCopy = (await readQr(clinic, '[data-testid="copy-qr"] svg')) ?? "";
+    expect(computerCopy).toContain(computerRef);
+
+    // The phone patient scans the copy with the camera and consents.
+    const phoneVideo = join(work, "phone.y4m");
+    qrVideo(phoneCopy, phoneVideo);
+    onPhone = await phone.open(phoneVideo);
+    await onPhone.getByRole("button", { name: "Scan the QR code", exact: true }).click();
+    await expect(onPhone.locator("video")).toBeVisible();
+    await shot(onPhone, "11-patient-scanning-phone", false);
+    await expect(onPhone.getByTestId("received")).toHaveText("Visit added to this device.", {
       timeout: 30_000,
     });
-    await patient.getByRole("region", { name: "My visits" }).scrollIntoViewIfNeeded();
-    await shot(patient, "12-patient-visit-added-phone");
-    await patient.getByRole("radio", { name: /HRDF's proving service/ }).check();
-    const consents = patient.getByRole("region", { name: "My consents" });
-    await consents
+    await shot(onPhone, "12-patient-visit-added-phone");
+    await onPhone.getByRole("radio", { name: /HRDF's proving service/ }).check();
+    const phoneConsents = onPhone.getByRole("region", { name: "My consents" });
+    await phoneConsents
       .getByRole("listitem")
-      .filter({ hasText: name })
+      .filter({ hasText: study })
       .getByRole("button", { name: "I agree" })
       .click();
-    await expect(consents.getByTestId("action-done")).toBeVisible(PROOF);
-    await shot(patient, "13-patient-consent-phone");
+    await expect(phoneConsents.getByTestId("action-done")).toBeVisible(PROOF);
+    await shot(onPhone, "13-patient-consent-phone");
 
-    // The researcher makes requests.
+    // The computer patient does the same, with the computer's webcam.
+    const computerVideo = join(work, "computer.y4m");
+    qrVideo(computerCopy, computerVideo);
+    onComputer = await computer.open(computerVideo);
+    await onComputer.getByRole("button", { name: "Scan the QR code", exact: true }).click();
+    await expect(onComputer.locator("video")).toBeVisible();
+    await onComputer.getByRole("region", { name: "Receive a visit" }).scrollIntoViewIfNeeded();
+    await shot(onComputer, "21-patient-computer-scanning", false);
+    await expect(onComputer.getByTestId("received")).toHaveText("Visit added to this device.", {
+      timeout: 30_000,
+    });
+    await shot(onComputer, "22-patient-computer-visit-added");
+    await onComputer.getByRole("radio", { name: /HRDF's proving service/ }).check();
+    const computerConsents = onComputer.getByRole("region", { name: "My consents" });
+    await computerConsents
+      .getByRole("listitem")
+      .filter({ hasText: study })
+      .getByRole("button", { name: "I agree" })
+      .click();
+    await expect(computerConsents.getByTestId("action-done")).toBeVisible(PROOF);
+    await shot(onComputer, "23-patient-computer-consent");
+
+    // The researcher makes four requests: two for each patient.
     const researcher = await party("/#/researcher", "en");
     await researcher.getByRole("button", { name: "Connect" }).click();
     await researcher
       .getByLabel("Study", { exact: true })
-      .selectOption({ label: `${name} (glucose at or above 150 mg/dL)` });
+      .selectOption({ label: `${study} (glucose at or above 150 mg/dL)` });
     const codes: string[] = [];
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 4; i++) {
       await researcher.getByRole("button", { name: "Create a request" }).click();
       await expect(researcher.getByTestId("researcher-answers").getByRole("row")).toHaveCount(
         i + 2,
@@ -248,67 +291,71 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     }
     await shot(researcher, "16-researcher-request");
 
-    // The patient answers: the payer choice, HRDF paying, then the researcher (a proof file).
-    const answer = patient.getByRole("region", { name: "Answer a researcher" });
-    await patient.getByLabel("Request code").fill(codes[0] ?? "");
-    await answer.getByRole("radio", { name: /^My own wallet/ }).check();
-    await shot(patient, "14-patient-answer-payers-phone");
-    await answer.getByRole("radio", { name: /^HRDF/ }).check();
-    await answer.getByRole("button", { name: "Answer", exact: true }).click();
-    await expect(answer.getByTestId("action-done")).toBeVisible(PROOF);
-    await patient.getByLabel("Request code").fill(codes[1] ?? "");
-    await answer.getByRole("radio", { name: /^The researcher/ }).check();
-    const [proofFile] = await Promise.all([
-      patient.waitForEvent("download", PROOF),
-      answer.getByRole("button", { name: "Answer", exact: true }).click(),
+    // Each patient answers twice: HRDF pays once, the researcher once (a proof file).
+    const answerTwice = async (
+      page: Page,
+      first: string,
+      second: string,
+      names: [string, string, string],
+    ) => {
+      const answer = page.getByRole("region", { name: "Answer a researcher" });
+      await page.getByLabel("Request code").fill(first);
+      await answer.getByRole("radio", { name: /^My own wallet/ }).check();
+      await expect(answer.getByTestId("own-wallet-warning")).toBeVisible();
+      await shot(page, names[0]);
+      await answer.getByRole("radio", { name: /^HRDF/ }).check();
+      await answer.getByRole("button", { name: "Answer", exact: true }).click();
+      await expect(answer.getByTestId("action-done")).toBeVisible(PROOF);
+      await shot(page, names[1]);
+      await page.getByLabel("Request code").fill(second);
+      await answer.getByRole("radio", { name: /^The researcher/ }).check();
+      const [file] = await Promise.all([
+        page.waitForEvent("download", PROOF),
+        answer.getByRole("button", { name: "Answer", exact: true }).click(),
+      ]);
+      await expect(answer.getByTestId("action-file")).toBeVisible();
+      await shot(page, names[2]);
+      return file.path();
+    };
+    const phoneFile = await answerTwice(onPhone, codes[0] ?? "", codes[1] ?? "", [
+      "14-patient-answer-payers-phone",
+      "14b-patient-answered-phone",
+      "15-patient-proof-file-phone",
     ]);
-    await expect(answer.getByTestId("action-file")).toBeVisible();
-    await shot(patient, "15-patient-proof-file-phone");
+    const computerFile = await answerTwice(onComputer, codes[2] ?? "", codes[3] ?? "", [
+      "24-patient-computer-answer-payers",
+      "25-patient-computer-answered",
+      "26-patient-computer-proof-file",
+    ]);
 
-    // The researcher pays for the file and reads the answers.
-    await researcher.getByLabel("Open a proof file").setInputFiles(await proofFile.path());
-    await expect(researcher.getByTestId("file-paid")).toBeVisible(PROOF);
+    // The researcher pays for both files and reads the answers: yes for one patient, no for the other.
+    // The "paid" line stays from the first file until the second is paid: wait for a new ID.
+    let lastPaid = "";
+    for (const file of [phoneFile, computerFile]) {
+      await researcher.getByLabel("Open a proof file").setInputFiles(file);
+      const paid = researcher.getByTestId("file-paid").locator("code");
+      await expect(paid).not.toHaveText(lastPaid, PROOF);
+      await expect(paid).toHaveText(/^[0-9a-f]+$/, PROOF);
+      lastPaid = (await paid.textContent()) ?? "";
+    }
     await researcher.getByRole("button", { name: "Read the ledger again" }).click();
-    await expect(researcher.getByTestId("researcher-totals")).toContainText("2 yes");
+    await expect(researcher.getByTestId("researcher-totals")).toHaveText(
+      `${study}: 2 yes, 2 no, 0 waiting, 2 distinct participants.`,
+      { timeout: 60_000 },
+    );
     await shot(researcher, "17-researcher-answers");
 
-    // The patient's page in French, and the home page in night mode.
-    await patientContext.close();
-    patientContext = null;
-    const p2 = await openPatient(null, "fr");
-    patientContext = p2.context;
-    await expect(p2.page.getByTestId("patient-visits")).toBeVisible();
-    await shot(p2.page, "18-patient-french-phone");
+    // The phone patient's page in French, and the home page in night mode.
+    onPhone = await phone.open(null, "fr");
+    await expect(onPhone.getByTestId("patient-visits")).toBeVisible();
+    await shot(onPhone, "18-patient-french-phone");
     const night = await party("/", "en", "dark");
     await night.getByRole("button", { name: "Connect" }).click();
     await expect(night.getByTestId("wallet-unshielded")).toBeVisible();
     await shot(night, "19-home-night-mode");
-
-    // The patient's page on a computer: the same browser profile, at desktop size.
-    await patientContext.close();
-    patientContext = null;
-    const desk = await openPatient(null, "en", DESKTOP);
-    patientContext = desk.context;
-    const deskPage = desk.page;
-    await expect(deskPage.getByTestId("patient-visits")).toContainText("Recorded on the ledger.", {
-      timeout: 60_000,
-    });
-    await expect(
-      deskPage.getByRole("region", { name: "My consents" }).getByText("Consent given."),
-    ).toBeVisible();
-    await shot(deskPage, "20-patient-computer");
-    // Answering a request on a computer: the study asking, what the researcher learns, who pays.
-    await deskPage.getByLabel("Request code").fill(codes[0] ?? "");
-    await expect(deskPage.getByTestId("asked")).toContainText(name);
-    const deskAnswer = deskPage.getByRole("region", { name: "Answer a researcher" });
-    await deskAnswer.getByRole("radio", { name: /^My own wallet/ }).check();
-    await expect(deskAnswer.getByTestId("own-wallet-warning")).toBeVisible();
-    await deskAnswer.scrollIntoViewIfNeeded();
-    await shot(deskPage, "21-patient-computer-answer", false);
   } finally {
-    await patientContext?.close();
+    for (const context of open) await context.close().catch(() => {});
     await wallet.stop();
-    rmSync(profile, { recursive: true, force: true });
-    rmSync(video, { force: true });
+    rmSync(work, { recursive: true, force: true });
   }
 });
