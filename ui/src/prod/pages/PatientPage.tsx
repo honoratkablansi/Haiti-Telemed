@@ -37,8 +37,8 @@ export default function PatientPage({ settings }: { settings: Settings }) {
   const answerPayers = payersFor(settings.payers, true);
   const [consentPayer, setConsentPayer] = useState<Payer>(defaultPayer(consentPayers));
   const [answerPayer, setAnswerPayer] = useState<Payer>(defaultPayer(answerPayers));
-  const consent = useAction();
-  const answer = useAction();
+  const consent = useAction("patient");
+  const answer = useAction("patient");
 
   const [scanning, setScanning] = useState<"visit" | "request" | null>(null);
   const [received, setReceived] = useState<Received | null>(null);
@@ -78,7 +78,8 @@ export default function PatientPage({ settings }: { settings: Settings }) {
       circuit: active ? "revokeConsent" : "grantConsent",
       args: [study],
       privateState: { secretKey: secret, visit: null },
-      landed: (l) => l.consents.member(tag) !== active,
+      landing: { kind: "consent", tag: toHex(tag), present: !active },
+      subject: studyNameOf(study),
     };
     if (await consent.run(request, c)) refresh();
   };
@@ -106,7 +107,8 @@ export default function PatientPage({ settings }: { settings: Settings }) {
         circuit: "proveEligibility",
         args: [requestSecret, askedStudy],
         privateState: { secretKey: secret, visit: openingOf(chosen) },
-        landed: (l) => l.answers.member(key),
+        landing: { kind: "answer", key: toHex(key) },
+        subject: studyNameOf(askedStudy),
       },
       c,
     );

@@ -42,7 +42,7 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
   const [identity, setIdentity] = useVaultEntry<Identity>("clinic/identity");
   const [visits, setVisits] = useVaultEntry<VisitBundle[]>("clinic/visits");
   const [prover, setProver] = useState(defaultProver(settings.provers));
-  const action = useAction();
+  const action = useAction("clinic");
 
   const [site, setSite] = useState<string>("");
   const [stage, setStage] = useState<Stage>("form");
@@ -90,7 +90,8 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
         circuit: "recordVisit",
         args: [patient, toRecord(visit), fromHex(bundle.salt)],
         privateState: { secretKey: identity.secret, visit: null },
-        landed: (l) => l.visits.findPathForLeaf(leaf) !== undefined,
+        landing: { kind: "visit", leaf: toHex(leaf) },
+        subject: visit.patient.syntheticId,
       },
       { settings, connection, prover, readUrl },
     );
