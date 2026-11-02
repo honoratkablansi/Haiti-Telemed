@@ -86,7 +86,8 @@ describe("the clinic's page", () => {
   it("shows the clinic's ID and whether it's registered", async () => {
     backend();
     render(<ClinicPage />);
-    expect(await screen.findByText(/registered on the ledger/)).toBeTruthy();
+    // The first render loads the page's modules: under a full test run it can take over a second.
+    expect(await screen.findByText(/registered on the ledger/, {}, { timeout: 5000 })).toBeTruthy();
   });
 
   it("refuses an empty visit and links each error to its field", async () => {
