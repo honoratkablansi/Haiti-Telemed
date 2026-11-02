@@ -121,6 +121,7 @@
 }
 
 .segmented__option {
+  position: relative;
   display: inline-flex;
   align-items: center;
   min-height: 2.25rem;
@@ -132,6 +133,17 @@
   transition:
     background var(--motion),
     color var(--motion);
+}
+
+/* The radio itself covers its option, transparent: a click or a tap lands on the real input. */
+.segmented__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
 }
 
 .segmented__option:has(input:checked) {
@@ -576,4 +588,52 @@ kbd {
   word-break: break-all;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
+}
+
+/* ---------- The two columns: compose on the left, what happened on the right ---------- */
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.workspace__compose,
+.workspace__result {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.workspace__result {
+  position: sticky;
+  top: var(--space-4);
+}
+
+.workspace .section {
+  margin: 0;
+}
+
+.compose .field input,
+.compose .field select {
+  max-width: 100%;
+}
+
+.totals {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+@media (max-width: 60rem) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workspace__result {
+    position: static;
+  }
 }

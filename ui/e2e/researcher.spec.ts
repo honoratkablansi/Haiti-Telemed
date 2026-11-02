@@ -101,6 +101,7 @@ test.describe("the researcher's page on the devnet", () => {
       await admin.getByRole("button", { name: "Register", exact: true }).click();
       await expect(admin.getByTestId("action-done")).toBeVisible(PROOF);
       const study = `Research ${Date.now().toString(36)}`;
+      await admin.getByRole("radio", { name: "Open a study" }).check();
       await admin.getByLabel("Study's name").fill(study);
       await admin.getByLabel("Glucose threshold").fill("140");
       await admin.getByRole("button", { name: "Open the study" }).click();
@@ -149,9 +150,9 @@ test.describe("the researcher's page on the devnet", () => {
       await researcher.getByRole("button", { name: "Créer une demande" }).click();
       const code1 = (await researcher.getByTestId("request-code").textContent()) ?? "";
       expect(code1).toMatch(/^tsr1\.[0-9a-f]{64}\.[0-9a-f]{64}$/);
-      expect(await readQr(researcher, ".card-box svg")).toBe(code1);
+      expect(await readQr(researcher, '[data-testid="request-qr"] svg')).toBe(code1);
       const answers = researcher.getByTestId("researcher-answers");
-      await expect(answers.getByRole("row")).toHaveCount(2);
+      await expect(answers.getByRole("listitem")).toHaveCount(1);
       await expect(answers).toContainText("en attente");
 
       // The patient answers, with the researcher paying: a proof file.
@@ -207,7 +208,8 @@ test.describe("the researcher's page on the devnet", () => {
       // The real file: paid by the researcher's wallet, and its answer appears.
       await pay.setInputFiles(proofPath);
       await expect(researcher.getByTestId("file-paid")).toBeVisible(PROOF);
-      await expect(answers.getByRole("row").nth(1)).toContainText("oui");
+      // The answers are newest first.
+      await expect(answers.getByRole("listitem").last()).toContainText("oui");
       await expect(researcher.getByTestId("researcher-totals")).toHaveText(
         `${study} : 1 oui, 0 non, 0 en attente, 1 participants distincts.`,
       );

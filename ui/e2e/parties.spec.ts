@@ -90,7 +90,7 @@ test.describe("the administrator's and the clinic's pages on the devnet", () => 
       await admin.getByLabel("Clinic's name").fill("Satellite clinic 2");
       await admin.getByLabel("Clinic ID").fill(clinicId);
       await admin.getByRole("button", { name: "Register", exact: true }).click();
-      await expect(admin.getByRole("status")).toContainText("Making the proof");
+      await expect(admin.getByText(/Making the proof/)).toBeVisible();
       await expect(admin.getByTestId("action-done")).toBeVisible(PROOF);
       console.log(
         `registerClinic on the device: ${await admin.getByTestId("action-done").textContent()}`,
@@ -103,6 +103,7 @@ test.describe("the administrator's and the clinic's pages on the devnet", () => 
       // Opening a study, proved by the proving service.
       await admin.getByRole("radio", { name: /HRDF's proving service/ }).check();
       const study = `E2E ${Date.now().toString(36)}`;
+      await admin.getByRole("radio", { name: "Open a study" }).check();
       await admin.getByLabel("Study's name").fill(study);
       await admin.getByLabel("Glucose threshold").fill("140");
       await admin.getByRole("button", { name: "Open the study" }).click();
