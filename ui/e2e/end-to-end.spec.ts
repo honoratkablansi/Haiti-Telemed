@@ -220,13 +220,13 @@ test.describe("end to end on the devnet", () => {
 
       // The clinic sets up; the administrator registers it, proved on the device (the default).
       const clinic = await party("/#/clinic", "en");
-      await clinic.getByRole("button", { name: "Connect" }).click();
+      await clinic.getByRole("button", { name: "Connect", exact: true }).click();
       await clinic.getByLabel("Which site is this?").selectOption("Satellite clinic 1");
       await clinic.getByRole("button", { name: "Create the clinic's secret" }).click();
       const clinicId = (await clinic.getByTestId("clinic-id").textContent()) ?? "";
 
       const admin = await party("/#/admin", "en");
-      await admin.getByRole("button", { name: "Connect" }).click();
+      await admin.getByRole("button", { name: "Connect", exact: true }).click();
       await admin.getByLabel("Secret (64 hexadecimal characters)").fill(d.adminSecret);
       await admin.getByRole("button", { name: "Keep it in this browser" }).click();
       await expect(admin.getByRole("radio", { name: /^This device/ })).toBeChecked();
@@ -288,7 +288,7 @@ test.describe("end to end on the devnet", () => {
 
       // The researcher makes three requests.
       const researcher = await party("/#/researcher", "fr");
-      await researcher.getByRole("button", { name: "Connecter" }).click();
+      await researcher.getByRole("button", { name: "Connecter", exact: true }).click();
       await researcher
         .getByLabel("Étude")
         .selectOption({ label: `${study} (glycémie supérieure ou égale à 150 mg/dL)` });
@@ -319,7 +319,7 @@ test.describe("end to end on the devnet", () => {
 
       await answerRegion.getByRole("radio", { name: /^Mon propre portefeuille/ }).check();
       await expect(answerRegion.getByTestId("own-wallet-warning")).toBeVisible();
-      await answerRegion.getByRole("button", { name: "Connecter" }).click();
+      await answerRegion.getByRole("button", { name: "Connecter", exact: true }).click();
       await answer(codes[2] ?? "", /^Mon propre portefeuille/);
       await expect(answerRegion.getByTestId("action-done")).toBeVisible(PROOF);
       await record("proveEligibility (own wallet)", answerRegion.getByTestId("action-done"));

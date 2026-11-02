@@ -161,13 +161,13 @@ test.describe("the patient's page on the devnet", () => {
 
       // 2. The administrator registers a clinic and opens a study.
       const clinic = await partyPage(browser, wallet, "/#/clinic");
-      await clinic.getByRole("button", { name: "Connect" }).click();
+      await clinic.getByRole("button", { name: "Connect", exact: true }).click();
       await clinic.getByLabel("Which site is this?").selectOption("Satellite clinic 4");
       await clinic.getByRole("button", { name: "Create the clinic's secret" }).click();
       const clinicId = (await clinic.getByTestId("clinic-id").textContent()) ?? "";
 
       const admin = await partyPage(browser, wallet, "/#/admin");
-      await admin.getByRole("button", { name: "Connect" }).click();
+      await admin.getByRole("button", { name: "Connect", exact: true }).click();
       await admin.getByLabel("Secret (64 hexadecimal characters)").fill(d.adminSecret);
       await admin.getByRole("button", { name: "Keep it in this browser" }).click();
       await admin.getByRole("radio", { name: /HRDF's proving service/ }).check();
@@ -316,7 +316,7 @@ test.describe("the patient's page on the devnet", () => {
       await expect(page.getByTestId("own-wallet-warning").first()).toContainText(
         "relie vos pseudonymes",
       );
-      await page.getByRole("button", { name: "Connecter" }).click();
+      await page.getByRole("button", { name: "Connecter", exact: true }).click();
       await row.getByRole("button", { name: "Je retire" }).click();
       await expect(row).toContainText("Pas de consentement.", PROOF);
 

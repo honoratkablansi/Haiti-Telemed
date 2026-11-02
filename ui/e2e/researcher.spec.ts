@@ -86,13 +86,13 @@ test.describe("the researcher's page on the devnet", () => {
       const patientRef = (await patient.getByTestId("patient-ref").textContent()) ?? "";
 
       const clinic = await partyPage(browser, wallet, "/#/clinic");
-      await clinic.getByRole("button", { name: "Connect" }).click();
+      await clinic.getByRole("button", { name: "Connect", exact: true }).click();
       await clinic.getByLabel("Which site is this?").selectOption("Aquin Community Hospital");
       await clinic.getByRole("button", { name: "Create the clinic's secret" }).click();
       const clinicId = (await clinic.getByTestId("clinic-id").textContent()) ?? "";
 
       const admin = await partyPage(browser, wallet, "/#/admin");
-      await admin.getByRole("button", { name: "Connect" }).click();
+      await admin.getByRole("button", { name: "Connect", exact: true }).click();
       await admin.getByLabel("Secret (64 hexadecimal characters)").fill(d.adminSecret);
       await admin.getByRole("button", { name: "Keep it in this browser" }).click();
       await admin.getByRole("radio", { name: /HRDF's proving service/ }).check();
@@ -142,7 +142,7 @@ test.describe("the researcher's page on the devnet", () => {
       // The researcher, in French: a request, its code as a QR code and text.
       const researcher = await partyPage(browser, wallet, "/#/researcher", "fr");
       await expect(researcher.getByText(/Connectez votre portefeuille/)).toBeVisible();
-      await researcher.getByRole("button", { name: "Connecter" }).click();
+      await researcher.getByRole("button", { name: "Connecter", exact: true }).click();
       await researcher
         .getByLabel("Étude")
         .selectOption({ label: `${study} (glycémie supérieure ou égale à 140 mg/dL)` });

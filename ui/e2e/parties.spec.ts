@@ -67,7 +67,7 @@ test.describe("the administrator's and the clinic's pages on the devnet", () => 
     try {
       // The clinic, in French: its secret and ID.
       const clinic = await partyPage(browser, "fr", wallet, "/#/clinic");
-      await clinic.getByRole("button", { name: "Connecter" }).click();
+      await clinic.getByRole("button", { name: "Connecter", exact: true }).click();
       await clinic.getByLabel("Quel site est-ce ?").selectOption("Satellite clinic 2");
       await clinic.getByRole("button", { name: "Créer le secret de la clinique" }).click();
       const clinicId = (await clinic.getByTestId("clinic-id").textContent()) ?? "";
@@ -76,7 +76,7 @@ test.describe("the administrator's and the clinic's pages on the devnet", () => 
 
       // The administrator, in English: a wrong secret is refused, then the right one is kept.
       const admin = await partyPage(browser, "en", wallet, "/#/admin");
-      await admin.getByRole("button", { name: "Connect" }).click();
+      await admin.getByRole("button", { name: "Connect", exact: true }).click();
       await admin.getByLabel("Secret (64 hexadecimal characters)").fill("11".repeat(32));
       await admin.getByRole("button", { name: "Keep it in this browser" }).click();
       await expect(admin.getByRole("alert")).toHaveText(
@@ -190,13 +190,13 @@ test.describe("measuring a large circuit on the device", () => {
     const wallet = await StandinWallet.create({ seed: GENESIS_SEED, live: true });
     try {
       const clinic = await partyPage(browser, "en", wallet, "/#/clinic");
-      await clinic.getByRole("button", { name: "Connect" }).click();
+      await clinic.getByRole("button", { name: "Connect", exact: true }).click();
       await clinic.getByLabel("Which site is this?").selectOption("Satellite clinic 3");
       await clinic.getByRole("button", { name: "Create the clinic's secret" }).click();
       const clinicId = (await clinic.getByTestId("clinic-id").textContent()) ?? "";
 
       const admin = await partyPage(browser, "en", wallet, "/#/admin");
-      await admin.getByRole("button", { name: "Connect" }).click();
+      await admin.getByRole("button", { name: "Connect", exact: true }).click();
       await admin.getByLabel("Secret (64 hexadecimal characters)").fill(d.adminSecret);
       await admin.getByRole("button", { name: "Keep it in this browser" }).click();
       await admin.getByRole("radio", { name: /HRDF's proving service/ }).check();

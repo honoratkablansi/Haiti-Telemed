@@ -73,7 +73,9 @@ describe("production page", () => {
     installWallet();
     render(<ProdApp settings={settings} />);
     fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
-    expect(await screen.findByText("mn_addr_undeployed1xyz")).toBeTruthy();
+    expect((await screen.findByTestId("wallet-unshielded")).textContent).toBe(
+      "mn_addr_undeployed1xyz",
+    );
     expect(screen.getByText("http://127.0.0.1:8088/api/v4/graphql")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Forget the connection" }));
     expect(await screen.findByRole("button", { name: "Connect" })).toBeTruthy();
