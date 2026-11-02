@@ -239,6 +239,7 @@ test.describe("end to end on the devnet", () => {
       // The administrator opens a study, through the proving service from here on.
       await admin.getByRole("radio", { name: /HRDF's proving service/ }).check();
       const study = `E2E ${Date.now().toString(36)}`;
+      await admin.getByRole("radio", { name: "Open a study" }).check();
       await admin.getByLabel("Study's name").fill(study);
       await admin.getByLabel("Glucose threshold").fill("150");
       await admin.getByRole("button", { name: "Open the study" }).click();
@@ -295,9 +296,9 @@ test.describe("end to end on the devnet", () => {
       const codes: string[] = [];
       for (let i = 0; i < 3; i++) {
         await researcher.getByRole("button", { name: "Créer une demande" }).click();
-        await expect(researcher.getByTestId("researcher-answers").getByRole("row")).toHaveCount(
-          i + 2,
-        );
+        await expect(
+          researcher.getByTestId("researcher-answers").getByRole("listitem"),
+        ).toHaveCount(i + 1);
         codes.push((await researcher.getByTestId("request-code").textContent()) ?? "");
       }
 

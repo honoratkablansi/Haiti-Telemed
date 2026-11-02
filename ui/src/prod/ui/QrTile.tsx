@@ -8,12 +8,15 @@ export default function QrTile({
   caption,
   showText = true,
   testId,
+  textTestId,
 }: {
   value: string;
   label: string;
   caption?: string;
   showText?: boolean;
   testId?: string;
+  /** A test ID on the text itself. */
+  textTestId?: string;
 }) {
   return (
     <div className="qr-tile" data-testid={testId}>
@@ -22,7 +25,9 @@ export default function QrTile({
         {caption && <p className="hint">{caption}</p>}
         {showText && (
           <div className="qr-tile__text">
-            <code className="mono">{value}</code>
+            <code className="mono" data-testid={textTestId}>
+              {value}
+            </code>
             <CopyButton text={value} />
           </div>
         )}

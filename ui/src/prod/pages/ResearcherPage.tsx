@@ -1,16 +1,26 @@
 import { parseProven, refuseToPay } from "@telesphoros/backend/hrdf/refuse";
 import { pureCircuits } from "@telesphoros/contract/managed/telesphoros/contract/index.js";
 import { useState, useSyncExternalStore } from "react";
-import QrCode from "../../components/QrCode";
-import { type ActionFailure, failureOf, type Stage } from "../action";
+import { type ActionFailure, failureOf, storedFailure } from "../action";
+import { activityOf, timeOf } from "../activity";
 import { payWithWallet } from "../chain/pay";
 import { readUrlOf, waitForLedger } from "../chain/read";
 import { useFailureText } from "../components/ActionStatus";
+import { addHistory, newHistoryId, useHistory } from "../history";
 import { useProdT } from "../i18n";
 import { readProofFile } from "../proofFile";
 import type { Settings } from "../settings";
+import { shortAddress } from "../shell/WalletChip";
 import { useLedger, useVaultEntry } from "../store";
 import { studyNameOf } from "../studies";
+import ActivityList from "../ui/ActivityList";
+import DropZone from "../ui/DropZone";
+import FieldRows from "../ui/FieldRows";
+import PrimaryButton from "../ui/PrimaryButton";
+import QrTile from "../ui/QrTile";
+import StatusPill, { type StatusKind } from "../ui/StatusPill";
+import Stepper, { type Step } from "../ui/Stepper";
+import ValidationFooter from "../ui/ValidationFooter";
 import { fromHex, toHex } from "../vault";
 import WalletPanel from "../WalletPanel";
 import { currentConnection, subscribeConnection } from "../wallet";
@@ -20,8 +30,17 @@ type Request = { readonly study: string; readonly requestSecret: string; readonl
 
 type Status = "waiting" | "yes" | "no" | "other study";
 
+const PILL: Record<Status, StatusKind> = {
+  yes: "success",
+  no: "neutral",
+  waiting: "progress",
+  "other study": "danger",
+};
+
 export const requestCodeOf = (r: Pick<Request, "study" | "requestSecret">) =>
   `tsr1.${r.study}.${r.requestSecret}`;
+
+type PayStage = "paying" | "confirming";
 
 /**
  * FIU's researcher: makes requests, reads the answers from the ledger through their wallet, and
@@ -39,13 +58,16 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
     setLedger,
   } = useLedger(readUrl, settings.contractAddress);
   const [requests, setRequests] = useVaultEntry<Request[]>("researcher/requests");
+  const history = useHistory("researcher");
   const [study, setStudy] = useState("");
   const [latest, setLatest] = useState<Request | null>(null);
 
+  const [fileCheck, setFileCheck] = useState<{ ok: boolean; text: string } | null>(null);
   const [fileProblem, setFileProblem] = useState<string | null>(null);
-  const [stage, setStage] = useState<Stage | null>(null);
+  const [stage, setStage] = useState<PayStage | null>(null);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
   const [failure, setFailure] = useState<ActionFailure | null>(null);
-  const [paid, setPaid] = useState<string | null>(null);
+  const [paid, setPaid] = useState<{ txId: string; ms: number } | null>(null);
 
   const studies = ledger ? [...ledger.studies] : [];
 
@@ -68,12 +90,15 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
     return { status: a.eligible ? "yes" : "no", participant: toHex(a.participant) };
   };
 
-  const payFile = async (file: File | undefined) => {
+  const payFile = async (file: File) => {
     setFileProblem(null);
+    setFileCheck(null);
     setFailure(null);
     setPaid(null);
-    if (!file || !connection || !readUrl) return;
-    const proof = readProofFile(await file.text());
+    setStage(null);
+    if (!connection || !readUrl) return;
+    const text = await file.text();
+    const proof = readProofFile(text);
     if (!proof) return setFileProblem(t("researcher.file.notAFile"));
     if (proof.network !== settings.networkId || proof.contract !== settings.contractAddress) {
       return setFileProblem(t("researcher.file.otherContract"));
@@ -83,21 +108,88 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
       ? refuseToPay(tx, settings.contractAddress, ["proveEligibility"])
       : "not a transaction";
     if (why) return setFileProblem(t("researcher.file.notAnAnswer", { why }));
+    setFileCheck({
+      ok: true,
+      text: t("researcher.file.valid", { kb: Math.max(1, Math.round(proof.tx.length / 2 / 1024)) }),
+    });
     const before = ledger?.answers.size() ?? 0n;
+    const at = new Date().toISOString();
+    const t0 = performance.now();
     try {
       setStage("paying");
+      setStartedAt(Date.now());
       const txId = await payWithWallet(connection, proof.tx);
       setStage("confirming");
+      setStartedAt(Date.now());
       setLedger(
         await waitForLedger(readUrl, settings.contractAddress, (l) => l.answers.size() > before),
       );
-      setPaid(txId);
+      const ms = performance.now() - t0;
+      setPaid({ txId, ms });
+      await addHistory("researcher", {
+        id: newHistoryId(),
+        circuit: "payProofFile",
+        subject: "",
+        at,
+        status: "landed",
+        txId,
+        prover: null,
+        payer: "own",
+        ms: { paying: ms },
+        bytes: proof.tx.length / 2,
+      });
     } catch (err) {
-      setFailure(failureOf(err));
+      const f = failureOf(err);
+      setFailure(f);
+      await addHistory("researcher", {
+        id: newHistoryId(),
+        circuit: "payProofFile",
+        subject: "",
+        at,
+        status: "failed",
+        txId: null,
+        prover: null,
+        payer: "own",
+        ms: {},
+        bytes: proof.tx.length / 2,
+        failure: storedFailure(f),
+      });
     } finally {
       setStage(null);
     }
   };
+
+  const paySteps: Step[] | null =
+    fileCheck || stage || paid || failure
+      ? [
+          {
+            key: "checked",
+            label: t("researcher.steps.checked"),
+            state: fileCheck ? "done" : "todo",
+          },
+          {
+            key: "paying",
+            label: t("steps.paying"),
+            detail: t("steps.by.own"),
+            state:
+              stage === "paying"
+                ? "active"
+                : failure && !paid
+                  ? "failed"
+                  : paid || stage === "confirming"
+                    ? "done"
+                    : "todo",
+            ...(stage === "paying" && startedAt ? { startedAt } : {}),
+          },
+          {
+            key: "confirming",
+            label: t("steps.confirming"),
+            detail: t("steps.by.block"),
+            state: stage === "confirming" ? "active" : paid ? "done" : "todo",
+            ...(stage === "confirming" && startedAt ? { startedAt } : {}),
+          },
+        ]
+      : null;
 
   const mine = requests ?? [];
   const rows = mine.map((r) => ({ r, ...statusOf(r) }));
@@ -123,83 +215,87 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
     <>
       <h1 className="title">{t("parties.researcher")}</h1>
       <p className="lede">{t("researcher.lede")}</p>
-      <WalletPanel networkId={settings.networkId} />
-      {!connection && <p className="notice">{t("researcher.needWallet")}</p>}
       {readError && (
         <p className="status status--error" role="alert">
           {t("action.indexer", { detail: readError })}
         </p>
       )}
 
-      {connection && (
+      {!connection ? (
         <>
-          <section className="section" aria-labelledby="new-request-heading">
-            <h2 id="new-request-heading" className="heading">
-              {t("researcher.new.title")}
-            </h2>
-            <p className="hint">{t("researcher.new.hint")}</p>
-            <div className="field">
-              <label htmlFor="request-study">{t("researcher.new.study")}</label>
-              <select id="request-study" value={study} onChange={(e) => setStudy(e.target.value)}>
-                <option value="">—</option>
-                {studies.map(([id, s]) => (
-                  <option key={toHex(id)} value={toHex(id)}>
-                    {studyNameOf(id)} (
-                    {t("admin.studies.rule", { threshold: String(s.glucoseThreshold) })})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <button
-              type="button"
-              className="bracketed"
-              disabled={study === ""}
-              onClick={() => void newRequest()}
-            >
-              {t("researcher.new.create")}
-            </button>
-            {latest && (
-              <div className="card-box">
-                <QrCode value={requestCodeOf(latest)} label={t("researcher.new.qrLabel")} />
-                <div>
-                  <p className="hint">{t("researcher.new.give")}</p>
-                  <code className="block break" data-testid="request-code">
-                    {requestCodeOf(latest)}
-                  </code>
-                  <button
-                    type="button"
-                    className="bracketed"
-                    onClick={() => void navigator.clipboard?.writeText(requestCodeOf(latest))}
-                  >
-                    {t("researcher.new.copy")}
-                  </button>
-                </div>
-              </div>
-            )}
-          </section>
+          <WalletPanel networkId={settings.networkId} />
+          <p className="notice">{t("researcher.needWallet")}</p>
+        </>
+      ) : (
+        <div className="workspace">
+          <div className="workspace__compose">
+            <FieldRows
+              label={t("wallet.title")}
+              rows={[
+                {
+                  label: t("wallet.title"),
+                  value: shortAddress(connection.addresses.unshielded),
+                  mono: true,
+                },
+                { label: t("researcher.studies"), value: String(studies.length) },
+              ]}
+            />
 
-          <section className="section" aria-labelledby="pay-heading">
-            <h2 id="pay-heading" className="heading">
-              {t("researcher.file.title")}
-            </h2>
-            <p className="hint">{t("researcher.file.hint")}</p>
-            <label className="bracketed">
-              {t("researcher.file.open")}
-              <input
-                type="file"
+            <section className="section compose" aria-labelledby="new-request-heading">
+              <h2 id="new-request-heading" className="heading">
+                {t("researcher.new.title")}
+              </h2>
+              <p className="hint">{t("researcher.new.hint")}</p>
+              <div className="field">
+                <label htmlFor="request-study">{t("researcher.new.study")}</label>
+                <select id="request-study" value={study} onChange={(e) => setStudy(e.target.value)}>
+                  <option value="">—</option>
+                  {studies.map(([id, s]) => (
+                    <option key={toHex(id)} value={toHex(id)}>
+                      {studyNameOf(id)} (
+                      {t("admin.studies.rule", { threshold: String(s.glucoseThreshold) })})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {latest && (
+                <QrTile
+                  value={requestCodeOf(latest)}
+                  label={t("researcher.new.qrLabel")}
+                  caption={t("researcher.new.give")}
+                  testId="request-qr"
+                  textTestId="request-code"
+                />
+              )}
+              <PrimaryButton disabled={study === ""} onPress={() => void newRequest()}>
+                {t("researcher.new.create")}
+              </PrimaryButton>
+            </section>
+
+            <section className="section compose" aria-labelledby="pay-heading">
+              <h2 id="pay-heading" className="heading">
+                {t("researcher.file.title")}
+              </h2>
+              <p className="hint">{t("researcher.file.hint")}</p>
+              <DropZone
+                label={t("researcher.file.open")}
+                hint={t("researcher.file.drop")}
                 accept="application/json,.json"
-                className="visually-hidden"
                 disabled={stage !== null}
-                onChange={(e) => {
-                  void payFile(e.target.files?.[0]);
-                  e.target.value = "";
-                }}
+                onFile={(f) => void payFile(f)}
               />
-            </label>
-            {fileProblem && (
-              <p className="status status--error" role="alert">
-                {fileProblem}
-              </p>
+              {fileProblem && (
+                <p className="status status--error" role="alert">
+                  {fileProblem}
+                </p>
+              )}
+              {fileCheck && <ValidationFooter ok={fileCheck.ok} text={fileCheck.text} />}
+            </section>
+          </div>
+
+          <div className="workspace__result">
+            {paySteps && (
+              <Stepper steps={paySteps} label={t("researcher.file.title")} announce={false} />
             )}
             {stage && (
               <p className="status" role="status">
@@ -213,62 +309,62 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
             )}
             {paid && (
               <p className="status" role="status" data-testid="file-paid">
-                {t("researcher.file.paid")} <code className="break">{paid}</code>
+                {t("researcher.file.paid")} <code className="break">{paid.txId}</code>
               </p>
             )}
-          </section>
 
-          <section className="section" aria-labelledby="answers-heading">
-            <h2 id="answers-heading" className="heading">
-              {t("researcher.answers.title")}
-            </h2>
-            <p className="hint">{t("researcher.answers.hint")}</p>
-            <button type="button" className="bracketed" onClick={refresh}>
-              {t("researcher.answers.refresh")}
-            </button>
-            {rows.length === 0 ? (
-              <p className="muted">{t("researcher.answers.none")}</p>
-            ) : (
-              <div className="table-wrap">
-                <table className="table" data-testid="researcher-answers">
-                  <thead>
-                    <tr>
-                      <th scope="col">{t("researcher.answers.study")}</th>
-                      <th scope="col">{t("researcher.answers.made")}</th>
-                      <th scope="col">{t("researcher.answers.answer")}</th>
-                      <th scope="col">{t("researcher.answers.participant")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map(({ r, status, participant }) => (
-                      <tr key={r.requestSecret}>
-                        <td>{studyNameOf(fromHex(r.study))}</td>
-                        <td>{r.at.slice(0, 16).replace("T", " ")}</td>
-                        <td>{t(`researcher.status.${status}`)}</td>
-                        <td>{participant ? <code>{participant.slice(0, 12)}…</code> : "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            {totals.size > 0 && (
-              <ul data-testid="researcher-totals">
-                {[...totals].map(([s, tally]) => (
-                  <li key={s}>
-                    {t("researcher.totals", {
-                      study: studyNameOf(fromHex(s)),
-                      yes: tally.yes,
-                      no: tally.no,
-                      waiting: tally.waiting,
-                      people: tally.people.size,
-                    })}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </>
+            <section className="activity" aria-labelledby="answers-heading">
+              <header className="activity__header">
+                <h2 id="answers-heading" className="activity__title">
+                  {t("researcher.answers.title")}
+                </h2>
+                <button type="button" className="link-button" onClick={refresh}>
+                  {t("researcher.answers.refresh")}
+                </button>
+              </header>
+              <p className="hint">{t("researcher.answers.hint")}</p>
+              {totals.size > 0 && (
+                <ul className="totals" data-testid="researcher-totals">
+                  {[...totals].map(([s, tally]) => (
+                    <li key={s}>
+                      {t("researcher.totals", {
+                        study: studyNameOf(fromHex(s)),
+                        yes: tally.yes,
+                        no: tally.no,
+                        waiting: tally.waiting,
+                        people: tally.people.size,
+                      })}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {rows.length === 0 ? (
+                <p className="muted">{t("researcher.answers.none")}</p>
+              ) : (
+                <ul className="activity__list" data-testid="researcher-answers">
+                  {[...rows].reverse().map(({ r, status, participant }) => (
+                    <li key={r.requestSecret} className="activity__row" data-testid="answer-row">
+                      <StatusPill kind={PILL[status]}>
+                        {t(`researcher.status.${status}`)}
+                      </StatusPill>
+                      <span className="activity__label">{studyNameOf(fromHex(r.study))}</span>
+                      <span className="activity__time mono">{timeOf(r.at)}</span>
+                      <span className="activity__ms mono" title={participant ?? undefined}>
+                        {participant ? `${participant.slice(0, 10)}…` : "—"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <ActivityList
+              title={t("activity.title")}
+              empty={t("activity.none")}
+              items={history.map((e) => activityOf(e, t))}
+            />
+          </div>
+        </div>
       )}
     </>
   );

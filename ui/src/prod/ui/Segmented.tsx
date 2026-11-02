@@ -39,7 +39,7 @@ export default function Segmented<T extends string>({
               value={o.value}
               checked={o.value === value}
               disabled={o.disabled}
-              className="visually-hidden"
+              className="segmented__input"
               onChange={() => onChange(o.value)}
             />
             {o.label}

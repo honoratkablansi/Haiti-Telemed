@@ -186,10 +186,11 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     await admin.getByLabel("Clinic's name").fill("Satellite clinic 2");
     await admin.getByLabel("Clinic ID").fill(clinicId);
     await admin.getByRole("button", { name: "Register", exact: true }).click();
-    await expect(admin.getByRole("status")).toBeVisible();
+    await expect(admin.getByText(/Making the proof/)).toBeVisible();
     await shot(admin, "04a-admin-proving");
     await expect(admin.getByTestId("action-done")).toBeVisible(PROOF);
     const study = "FIU diabetes 2026";
+    await admin.getByRole("radio", { name: "Open a study" }).check();
     await admin.getByLabel("Study's name").fill(study);
     await admin.getByLabel("Glucose threshold").fill("150");
     await admin.getByRole("button", { name: "Open the study" }).click();
@@ -284,8 +285,8 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     const codes: string[] = [];
     for (let i = 0; i < 4; i++) {
       await researcher.getByRole("button", { name: "Create a request" }).click();
-      await expect(researcher.getByTestId("researcher-answers").getByRole("row")).toHaveCount(
-        i + 2,
+      await expect(researcher.getByTestId("researcher-answers").getByRole("listitem")).toHaveCount(
+        i + 1,
       );
       codes.push((await researcher.getByTestId("request-code").textContent()) ?? "");
     }

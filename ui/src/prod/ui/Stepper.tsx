@@ -32,7 +32,16 @@ function Elapsed({ startedAt }: { startedAt: number }) {
  * An action's stages in a line (the reference's Signed → Sent → 200 OK): each with its state, who
  * did it and how long it took. The step in progress is announced to screen readers.
  */
-export default function Stepper({ steps, label }: { steps: readonly Step[]; label: string }) {
+export default function Stepper({
+  steps,
+  label,
+  announce = true,
+}: {
+  steps: readonly Step[];
+  label: string;
+  /** Announce the step in progress; off when the page already says what is happening. */
+  announce?: boolean;
+}) {
   const { t } = useProdT();
   const active = steps.find((s) => s.state === "active" || s.state === "failed");
   return (
@@ -68,11 +77,13 @@ export default function Stepper({ steps, label }: { steps: readonly Step[]; labe
           </li>
         ))}
       </ol>
-      <p className="visually-hidden" role="status">
-        {active
-          ? t("ui.step.announce", { label: active.label, state: t(`ui.step.${active.state}`) })
-          : ""}
-      </p>
+      {announce && (
+        <p className="visually-hidden" role="status">
+          {active
+            ? t("ui.step.announce", { label: active.label, state: t(`ui.step.${active.state}`) })
+            : ""}
+        </p>
+      )}
     </div>
   );
 }
