@@ -31,7 +31,7 @@ export default function AdminPage({ settings }: { settings: Settings }) {
   const [secret, setSecret] = useVaultEntry<Uint8Array>("admin/secret");
   const [clinics, setClinics] = useVaultEntry<RegisteredClinic[]>("admin/clinics");
   const [prover, setProver] = useState(defaultProver(settings.provers));
-  const action = useAction();
+  const action = useAction("admin");
 
   const [secretText, setSecretText] = useState("");
   const [secretProblem, setSecretProblem] = useState<string | null>(null);
@@ -71,7 +71,8 @@ export default function AdminPage({ settings }: { settings: Settings }) {
         circuit: "registerClinic",
         args: [bytes],
         privateState: { secretKey: secret, visit: null },
-        landed: (l) => l.clinics.findPathForLeaf(bytes) !== undefined,
+        landing: { kind: "clinic", id },
+        subject: name,
       },
       c,
     );
@@ -99,7 +100,8 @@ export default function AdminPage({ settings }: { settings: Settings }) {
         circuit: "createStudy",
         args: [id, BigInt(value)],
         privateState: { secretKey: secret, visit: null },
-        landed: (l) => l.studies.member(id),
+        landing: { kind: "study", id: toHex(id) },
+        subject: studyName.trim(),
       },
       c,
     );

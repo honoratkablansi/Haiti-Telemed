@@ -91,6 +91,8 @@ export type StandinOptions = {
 export class StandinWallet {
   /** Set by a test: the next `connect` is declined, as if the person said no. */
   declineNext = false;
+  /** Set by a test: the next payment fails, as if the wallet couldn't balance it. */
+  failNextPayment = false;
   /** Every call the page made, in order, for tests to check. */
   readonly calls: string[] = [];
   private connected = false;
@@ -229,6 +231,13 @@ export class StandinWallet {
         return Buffer.from(proof).toString("hex");
       }
       case "balanceUnsealedTransaction": {
+        if (this.failNextPayment) {
+          this.failNextPayment = false;
+          throw {
+            code: "InternalError",
+            reason: "the wallet couldn't balance the transaction",
+          } satisfies ApiError;
+        }
         const ctx = this.needLive();
         const tx = ledger.Transaction.deserialize<
           ledger.SignatureEnabled,
