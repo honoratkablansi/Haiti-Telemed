@@ -108,10 +108,14 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     await page.goto(path);
     return page;
   };
-  const openPatient = async (camera: string | null, lang: "en" | "fr" = "en") => {
+  const openPatient = async (
+    camera: string | null,
+    lang: "en" | "fr" = "en",
+    viewport: { width: number; height: number } = PHONE,
+  ) => {
     const context = await playwright.chromium.launchPersistentContext(profile, {
       baseURL: BASE,
-      viewport: PHONE,
+      viewport,
       deviceScaleFactor: 2,
       colorScheme: "light",
       acceptDownloads: true,
@@ -279,6 +283,28 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     await night.getByRole("button", { name: "Connect" }).click();
     await expect(night.getByTestId("wallet-unshielded")).toBeVisible();
     await shot(night, "19-home-night-mode");
+
+    // The patient's page on a computer: the same browser profile, at desktop size.
+    await patientContext.close();
+    patientContext = null;
+    const desk = await openPatient(null, "en", DESKTOP);
+    patientContext = desk.context;
+    const deskPage = desk.page;
+    await expect(deskPage.getByTestId("patient-visits")).toContainText("Recorded on the ledger.", {
+      timeout: 60_000,
+    });
+    await expect(
+      deskPage.getByRole("region", { name: "My consents" }).getByText("Consent given."),
+    ).toBeVisible();
+    await shot(deskPage, "20-patient-computer");
+    // Answering a request on a computer: the study asking, what the researcher learns, who pays.
+    await deskPage.getByLabel("Request code").fill(codes[0] ?? "");
+    await expect(deskPage.getByTestId("asked")).toContainText(name);
+    const deskAnswer = deskPage.getByRole("region", { name: "Answer a researcher" });
+    await deskAnswer.getByRole("radio", { name: /^My own wallet/ }).check();
+    await expect(deskAnswer.getByTestId("own-wallet-warning")).toBeVisible();
+    await deskAnswer.scrollIntoViewIfNeeded();
+    await shot(deskPage, "21-patient-computer-answer", false);
   } finally {
     await patientContext?.close();
     await wallet.stop();

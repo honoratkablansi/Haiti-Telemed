@@ -1,6 +1,6 @@
 # Screenshots of the production page
 
-The production page ([PREPROD_UI.md](PREPROD_UI.md)), captured from the built page on the local devnet while every party goes through the whole flow with real proofs. The administrator's, the clinic's and the researcher's pages are shown at desktop size; the patient's at phone size, since patients use their phones. **Every value is synthetic.**
+The production page ([PREPROD_UI.md](PREPROD_UI.md)), captured from the built page on the local devnet while every party goes through the whole flow with real proofs. The administrator's, the clinic's and the researcher's pages are shown at desktop size. The patient's are shown at phone size, since most patients will use their phones, and on a computer. **Every value is synthetic.**
 
 The wallet shown is the tests' stand-in, which answers the DApp Connector as Lace would. On Preprod it would be Lace.
 
@@ -19,6 +19,7 @@ The images go to `doc/screenshots/`; the test is `ui/e2e/screenshots.spec.ts`.
 - [Administrator (HRDF)](#administrator-hrdf)
 - [Clinic](#clinic)
 - [Patient, on a phone](#patient-on-a-phone)
+- [Patient, on a computer](#patient-on-a-computer)
 - [Researcher (FIU)](#researcher-fiu)
 - [French, and night mode](#french-and-night-mode)
 
@@ -93,6 +94,18 @@ The images go to `doc/screenshots/`; the test is `ui/e2e/screenshots.spec.ts`.
 **"The researcher pays":** the answer becomes a proof file, downloaded to give the researcher.
 
 ![The patient's proof file for the researcher](screenshots/15-patient-proof-file-phone.png)
+
+## Patient, on a computer
+
+The same patient, in the same browser profile, at desktop size: a patient can also use a computer, or a clinic's computer with the patient present. Nothing else changes: no wallet, and the secret and visits stay in that browser.
+
+**The whole page after the flow:** the card, receiving a visit, the visit on the ledger, the consent given (with the choice of prover and of payer), and answering a researcher.
+
+![The patient's page on a computer](screenshots/20-patient-computer.png)
+
+**Answering a request on a computer:** the study asking and its rule, what the researcher learns, and who pays. With "my own wallet" chosen, the warning that it links the patient's pseudonyms across studies, and the wallet to connect.
+
+![Answering a request on a computer](screenshots/21-patient-computer-answer.png)
 
 ## Researcher (FIU)
 
