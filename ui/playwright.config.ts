@@ -48,7 +48,9 @@ export default defineConfig({
   workers: 1,
   timeout: 120_000,
   reporter: "list",
-  use: { browserName: "chromium", baseURL: "http://localhost:4174" },
+  // A click or a fill that can't find its element fails after a minute, rather than waiting until
+  // the whole test times out. Waiting for a proof sets its own longer timeout.
+  use: { browserName: "chromium", baseURL: "http://localhost:4174", actionTimeout: 60_000 },
   webServer: [
     ...hrdfService,
     {

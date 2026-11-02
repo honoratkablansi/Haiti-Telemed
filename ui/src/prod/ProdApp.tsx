@@ -5,17 +5,6 @@ import type { Settings, SettingsResult } from "./settings";
 
 const MENU = ROUTES.filter((r) => r !== "home");
 
-/** A party's page that isn't built yet. */
-function Building({ route }: { route: Route }) {
-  const { t } = useProdT();
-  return (
-    <>
-      <h1 className="title">{t(`parties.${route as "patient"}`)}</h1>
-      <p className="lede">{t("page.building")}</p>
-    </>
-  );
-}
-
 function NotFound() {
   const { t } = useProdT();
   return (
@@ -33,14 +22,15 @@ function Page({ route, settings }: { route: Route; settings: Settings }) {
   if (route === "admin") return <AdminPage settings={settings} />;
   if (route === "clinic") return <ClinicPage settings={settings} />;
   if (route === "patient") return <PatientPage settings={settings} />;
-  if (route === "notfound") return <NotFound />;
-  return <Building route={route} />;
+  if (route === "researcher") return <ResearcherPage settings={settings} />;
+  return <NotFound />;
 }
 
 import AdminPage from "./pages/AdminPage";
 import ClinicPage from "./pages/ClinicPage";
 import HomePage from "./pages/HomePage";
 import PatientPage from "./pages/PatientPage";
+import ResearcherPage from "./pages/ResearcherPage";
 import { hrefOf, ROUTES, type Route, useRoute } from "./router";
 
 /** The settings are wrong: say which, and go no further. */
