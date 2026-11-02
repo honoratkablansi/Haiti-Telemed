@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DailyLimit } from "./limit.js";
 import { parseProven } from "./refuse.js";
 import { createFeeService, type FeeServiceOptions, INDEXER_QUERY } from "./service.js";
 
@@ -17,6 +20,7 @@ async function start(overrides: Partial<FeeServiceOptions> = {}) {
     indexer: "http://indexer.test/graphql",
     proofServer: "http://prover.test",
     pay: null,
+    limit: null,
     origins: ["http://localhost:4174"],
     fetchFn: upstream as unknown as typeof fetch,
     ...overrides,
@@ -43,7 +47,12 @@ describe("HRDF's service", () => {
   it("says what it serves", async () => {
     const { base } = await start();
     const res = await fetch(`${base}/v1/status`);
-    expect(await res.json()).toEqual({ network: "undeployed", contract: CONTRACT, pays: false });
+    expect(await res.json()).toEqual({
+      network: "undeployed",
+      contract: CONTRACT,
+      pays: false,
+      remainingToday: null,
+    });
   });
 
   it("passes on the page's one query for this contract, and nothing else", async () => {
@@ -105,5 +114,68 @@ describe("HRDF's service", () => {
     expect(parseProven("")).toBeNull();
     expect(parseProven("0")).toBeNull();
     expect(parseProven("deadbeef")).toBeNull();
+  });
+
+  it("pays for a patient's transaction up to the daily limit, then refuses politely", async () => {
+    const fixture = (name: string) =>
+      readFileSync(join(import.meta.dirname, "fixtures", name), "utf8").trim();
+    const contract = fixture("contract.txt");
+    const consent = fixture("grantConsent.hex");
+    const lines: string[] = [];
+    const pay = vi.fn(async () => "tx-id");
+    const { base } = await start({
+      contract,
+      pay,
+      limit: new DailyLimit(1),
+      log: (line) => lines.push(line),
+    });
+    const first = await post(`${base}/v1/pay`, { tx: consent });
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ txId: "tx-id" });
+
+    const second = await post(`${base}/v1/pay`, { tx: consent });
+    expect(second.status).toBe(429);
+    expect(Number(second.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(((await second.json()) as { error: string }).error).toContain(
+      "try again tomorrow, or choose another payer",
+    );
+    expect(pay).toHaveBeenCalledTimes(1);
+    expect(await (await fetch(`${base}/v1/status`)).json()).toMatchObject({ remainingToday: 0 });
+
+    // The log says what was paid or refused, never who asked.
+    expect(lines).toEqual(["paid tx-id", "refused to pay: the daily limit is reached"]);
+    for (const line of lines) expect(line).not.toMatch(/127\.0\.0\.1|localhost|origin/);
+  });
+
+  it("refuses an administrator's call before it counts against the limit", async () => {
+    const fixture = (name: string) =>
+      readFileSync(join(import.meta.dirname, "fixtures", name), "utf8").trim();
+    const limit = new DailyLimit(5);
+    const pay = vi.fn(async () => "tx-id");
+    const { base } = await start({ contract: fixture("contract.txt"), pay, limit });
+    const res = await post(`${base}/v1/pay`, { tx: fixture("createStudy.hex") });
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as { error: string }).error).toBe(
+      "HRDF pays only for a patient's action on this contract, not the circuit createStudy",
+    );
+    expect(limit.remaining()).toBe(5);
+    expect(pay).not.toHaveBeenCalled();
+  });
+
+  it("gives the place back when paying fails", async () => {
+    const fixture = (name: string) =>
+      readFileSync(join(import.meta.dirname, "fixtures", name), "utf8").trim();
+    const limit = new DailyLimit(1);
+    const { base } = await start({
+      contract: fixture("contract.txt"),
+      pay: async () => {
+        throw new Error("node unreachable");
+      },
+      limit,
+    });
+    const res = await post(`${base}/v1/pay`, { tx: fixture("grantConsent.hex") });
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: "the service couldn't complete the request" });
+    expect(limit.remaining()).toBe(1);
   });
 });

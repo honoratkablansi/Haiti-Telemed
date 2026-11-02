@@ -52,13 +52,17 @@ export type ActionFailure =
   | { readonly kind: "wallet"; readonly error: WalletError }
   | { readonly kind: "indexer"; readonly detail: string }
   | { readonly kind: "service"; readonly detail: string }
+  /** HRDF has paid for all it can today: the patient can try tomorrow or choose another payer. */
+  | { readonly kind: "limit" }
   | { readonly kind: "failed"; readonly detail: string };
 
 export function failureOf(err: unknown): ActionFailure {
   if (err instanceof RefusedError) return { kind: "refused", reason: err.reason };
   if (err instanceof WalletError) return { kind: "wallet", error: err };
   if (err instanceof IndexerError) return { kind: "indexer", detail: err.message };
-  if (err instanceof ServiceError) return { kind: "service", detail: err.message };
+  if (err instanceof ServiceError) {
+    return err.status === 429 ? { kind: "limit" } : { kind: "service", detail: err.message };
+  }
   const e = err as { type?: unknown } | null;
   if (e?.type === "DAppConnectorAPIError") return { kind: "wallet", error: toWalletError(err) };
   return { kind: "failed", detail: err instanceof Error ? err.message : String(err) };

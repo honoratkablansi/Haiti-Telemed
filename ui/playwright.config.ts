@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { defineConfig } from "@playwright/test";
 
 /*
@@ -36,6 +37,8 @@ const hrdfService = devnet
         env: {
           CONTRACT_ADDRESS: devnet.contractAddress,
           HRDF_ORIGINS: "http://localhost:4174,http://localhost:5174",
+          // A fresh count for each run, so test runs don't add up against the daily limit.
+          HRDF_LIMIT_FILE: `${tmpdir()}/telesphoros-hrdf-limit-${Date.now()}.json`,
         },
         timeout: 300_000,
         stdout: "pipe" as const,
