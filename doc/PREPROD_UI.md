@@ -131,12 +131,14 @@ The service's address is fixed in the build, so a changed setting can hide or sh
 
 ## To verify while building
 
-These come from how vespers and dokimasia work, but haven't been checked in this project yet:
+These came from how vespers and dokimasia work. What has been checked in this project so far, on the local devnet:
 
-- **Paying for a transaction proven elsewhere,** through the wallet extension on Preprod. dokimasia does it on the devnet ("the verifier pays", 21 s); it needs checking with Lace on Preprod.
-- **Proving on a basic tablet or phone:** how long it takes and how much memory it uses, with these circuits' keys. To measure on the devices used in Aquin before relying on the default.
-- **Building a call without a wallet.** The patient may have no wallet, while the SDK's usual call path expects one. Our contract never uses the caller's coin key, and dokimasia builds its calls itself from the contract's state. To confirm for this contract.
-- **Scanning QR codes in the browser:** the camera access and the scanning library, on the phones used in Aquin.
+| To verify | State |
+| --- | --- |
+| **Building a call without a wallet** | **Confirmed** (step 2). The contract never uses the caller's coin keys, so the page builds every call from the contract's state with empty keys, and the patient's page works with no wallet at all |
+| **Paying for a transaction proven elsewhere** | **Confirmed on the devnet** with the stand-in wallet (steps 2, 4 and 5): a transaction proven in the page, then paid by a wallet, by HRDF's service, or by the researcher from a proof file, about 20 s to pay and submit. **Still to check with Lace on Preprod** |
+| **Proving on a basic tablet or phone** | **Measured on a laptop only** (steps 2 and 3): 146 s for a small circuit, 529 s for recording a visit. **Still to measure on the devices used in Aquin**, with memory use |
+| **Scanning QR codes in the browser** | **Works in Chromium** with a simulated camera (step 4), and a visit copy at its largest fits one QR code. **Still to check on the phones used in Aquin**, with a real camera |
 
 ## Suggested steps
 
@@ -160,8 +162,36 @@ Each step has an issue in the "Preprod UI" milestones, with the problems met and
 | 3. Administrator and clinic | #27 | Done (see below) |
 | 4. Patient | #28 | Done (see below) |
 | 5. Researcher | #29 | Done (see below) |
-| 6. HRDF's fee service | #30 | To do |
+| 6. HRDF's fee service | #30 | Started in step 4; the spending limit and its deployment are to do |
 | 7. Deployment and end-to-end check | #31 | To do |
+
+### Where it stands
+
+**Milestones 1 and 2 are done** ("Preprod UI 1: browser foundations", #24 to #26; "Preprod UI 2: party pages", #27 to #29), merged into the `preprod-ui` branch. Milestone 3 ("Preprod UI 3: services and launch", #30 and #31) is next.
+
+**Tests**, on 2 November 2026:
+- `npm run check`: 44 contract, 71 backend and 106 UI tests pass;
+- `npm run test:browser:devnet`: 17 of 17 browser tests pass on a freshly deployed devnet contract. They run the built page in Chromium with real proofs, in English and French. The device-timing test runs only with `MEASURE=1`, and passed when run.
+
+**What each page does:**
+
+| Page | Does |
+| --- | --- |
+| Administrator | Imports the deployment secret after checking it against the ledger, registers clinics and opens studies, paid by its own wallet |
+| Clinic | Makes its secret in the browser and shows its ID. Records visits with the demo's checks, paid by its own wallet. Hands the patient their copy as a QR code by default or a file; Iagon is shown as not available yet |
+| Patient, with no wallet | Receives visits by camera or by file, consents and withdraws, and answers requests, choosing who pays: HRDF (suggested), the researcher through a proof file, or their own wallet, after a warning that it links their pseudonyms |
+| Researcher | Makes requests, reads the answers and totals through their wallet, and pays for a patient's proof file only after checking that it holds exactly one answer for this contract. A file that isn't an answer is refused before the wallet is asked anything |
+| HRDF's service | Built in step 4, because a patient with no wallet can neither pay through HRDF nor read the ledger without it. It pays only for a patient's action on this contract (it refused an administrator's call in the tests), and passes the patient's ledger reads and proving requests on. The spending limit is still to do (#30) |
+
+**Problems worth knowing about.** The details are on each step's issue.
+- **Proving on the device is slow.** Recording a visit took 529 s on the device, almost 9 minutes, against 36 s with the proving service. The device is still the default, as decided. On phones, most people will probably need HRDF's proving service to record visits and answer requests.
+- **A page left open didn't see the other parties' actions.** Found by step 5's test, in the patient's page from step 4: a study opened after the page loaded never appeared. Every page now reads the ledger again every 15 seconds and when its tab regains focus.
+- **A broken test was merged.** At the end of step 5, a commit was merged and pushed with one failing unit test. The test was the demo's, comparing a form dated today against a fixed date, and it had started failing at midnight. The command that merged hid the check's failure. The test was fixed within about 10 minutes, and changes are now merged only once the check itself has passed.
+
+**Still to do:**
+- **#30:** the fee service's spending limit, and deploying the service for Preprod.
+- **#31:** deploying the page and an end-to-end check.
+- **Preprod itself** needs a Blockfrost project ID and a funded wallet (#12).
 
 ### Step 1: browser foundations
 
