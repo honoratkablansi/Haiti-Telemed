@@ -10,9 +10,12 @@
  *                     inputs; the page says so before anyone chooses it.
  *   GET  /v1/status   the network and contract it serves, and whether it can pay.
  *
- * It keeps nothing about who sent a request. The spending limit comes with step 6 (#30).
+ * It pays for at most a daily number of transactions (limit.ts), then refuses politely until the
+ * next day. It logs only what it paid or refused and why: never who sent a request, their
+ * address or their origin.
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { DailyLimit } from "./limit.js";
 import { parseProven, refuseToPay, type UnboundTx } from "./refuse.js";
 
 /** The page's one indexer query (ui/src/prod/chain/indexer.ts): nothing else is passed on. */
@@ -27,6 +30,8 @@ export type FeeServiceOptions = {
   readonly proofServer: string;
   /** Balances, pays and submits; returns the transaction ID. Null when the service can't pay. */
   readonly pay: ((tx: UnboundTx) => Promise<string>) | null;
+  /** How many transactions it pays for per day. Null: no limit (tests only). */
+  readonly limit: DailyLimit | null;
   /** The page's origins allowed to call the service, or "*". */
   readonly origins: readonly string[] | "*";
   readonly fetchFn?: typeof fetch;
@@ -39,6 +44,7 @@ class Refused extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly headers: Record<string, string> = {},
   ) {
     super(message);
   }
@@ -82,6 +88,7 @@ export function createFeeService(o: FeeServiceOptions): Server {
       res.setHeader("vary", "origin");
       res.setHeader("access-control-allow-methods", "GET, POST, OPTIONS");
       res.setHeader("access-control-allow-headers", "content-type");
+      res.setHeader("access-control-expose-headers", "retry-after");
       res.setHeader("access-control-max-age", "600");
     }
   };
@@ -101,7 +108,12 @@ export function createFeeService(o: FeeServiceOptions): Server {
         return;
       }
       if (req.method === "GET" && path === "/v1/status") {
-        send(res, 200, { network: o.networkId, contract: o.contract, pays: o.pay !== null });
+        send(res, 200, {
+          network: o.networkId,
+          contract: o.contract,
+          pays: o.pay !== null,
+          remainingToday: o.limit ? o.limit.remaining() : null,
+        });
         return;
       }
       if (req.method !== "POST") throw new Refused(404, "not found");
@@ -147,16 +159,32 @@ export function createFeeService(o: FeeServiceOptions): Server {
             `HRDF pays only for a patient's action on this contract, not ${why}`,
           );
         }
+        if (o.limit && !o.limit.take()) {
+          log("refused to pay: the daily limit is reached");
+          throw new Refused(
+            429,
+            "HRDF has paid for all the patients' transactions it can today: try again tomorrow, or choose another payer",
+            { "retry-after": String(o.limit.secondsUntilTomorrow()) },
+          );
+        }
         const pay = o.pay;
-        const txId = await oneAtATime(() => pay(tx));
+        let txId: string;
+        try {
+          txId = await oneAtATime(() => pay(tx));
+        } catch (err) {
+          o.limit?.giveBack();
+          throw err;
+        }
         log(`paid ${txId}`);
         send(res, 200, { txId });
         return;
       }
       throw new Refused(404, "not found");
     } catch (err) {
-      if (err instanceof Refused) send(res, err.status, { error: err.message });
-      else {
+      if (err instanceof Refused) {
+        for (const [k, v] of Object.entries(err.headers)) res.setHeader(k, v);
+        send(res, err.status, { error: err.message });
+      } else {
         log(`failed: ${err instanceof Error ? err.message : String(err)}`);
         send(res, 502, { error: "the service couldn't complete the request" });
       }

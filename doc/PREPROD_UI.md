@@ -162,7 +162,7 @@ Each step has an issue in the "Preprod UI" milestones, with the problems met and
 | 3. Administrator and clinic | #27 | Done (see below) |
 | 4. Patient | #28 | Done (see below) |
 | 5. Researcher | #29 | Done (see below) |
-| 6. HRDF's fee service | #30 | Started in step 4; the spending limit and its deployment are to do |
+| 6. HRDF's fee service | #30 | Done: [HRDF_SERVICE.md](HRDF_SERVICE.md). Running it on Preprod needs the credentials (#12) |
 | 7. Deployment and end-to-end check | #31 | To do |
 
 ### Where it stands
@@ -181,7 +181,7 @@ Each step has an issue in the "Preprod UI" milestones, with the problems met and
 | Clinic | Makes its secret in the browser and shows its ID. Records visits with the demo's checks, paid by its own wallet. Hands the patient their copy as a QR code by default or a file; Iagon is shown as not available yet |
 | Patient, with no wallet | Receives visits by camera or by file, consents and withdraws, and answers requests, choosing who pays: HRDF (suggested), the researcher through a proof file, or their own wallet, after a warning that it links their pseudonyms |
 | Researcher | Makes requests, reads the answers and totals through their wallet, and pays for a patient's proof file only after checking that it holds exactly one answer for this contract. A file that isn't an answer is refused before the wallet is asked anything |
-| HRDF's service | Built in step 4, because a patient with no wallet can neither pay through HRDF nor read the ledger without it. It pays only for a patient's action on this contract (it refused an administrator's call in the tests), and passes the patient's ledger reads and proving requests on. The spending limit is still to do (#30) |
+| HRDF's service | Built in steps 4 and 6 ([HRDF_SERVICE.md](HRDF_SERVICE.md)). It pays only for a patient's action on this contract, up to a daily limit, and passes the patient's ledger reads and proving requests on. Every refusal is tested on real transactions |
 
 **Problems worth knowing about.** The details are on each step's issue.
 - **Proving on the device is slow.** Recording a visit took 529 s on the device, almost 9 minutes, against 36 s with the proving service. The device is still the default, as decided. On phones, most people will probably need HRDF's proving service to record visits and answer requests.
@@ -189,7 +189,6 @@ Each step has an issue in the "Preprod UI" milestones, with the problems met and
 - **A broken test was merged.** At the end of step 5, a commit was merged and pushed with one failing unit test. The test was the demo's, comparing a form dated today against a fixed date, and it had started failing at midnight. The command that merged hid the check's failure. The test was fixed within about 10 minutes, and changes are now merged only once the check itself has passed.
 
 **Still to do:**
-- **#30:** the fee service's spending limit, and deploying the service for Preprod.
 - **#31:** deploying the page and an end-to-end check.
 - **Preprod itself** needs a Blockfrost project ID and a funded wallet (#12).
 
@@ -235,7 +234,7 @@ The page now has an address per party (`#/admin`, `#/clinic`, …), and every ac
 
 | Page | What it does |
 | --- | --- |
-| Administrator (`pages/AdminPage.tsx`) | Imports the secret the contract was deployed with, and checks it against the ledger before keeping it in the vault. Registers a clinic by its ID and opens a study with its threshold. Names stay in the browser: the ledger keeps only the clinic IDs, in a tree that doesn't list them |
+| Administrator (`pages/AdminPage.tsx`) | Imports the secret the contract was deployed with, and checks it against the ledger before keeping it in the vault. Registers a clinic by its ID and opens a study with its threshold. Names stay in the browser: the ledger keeps only a hash of each clinic ID, in a tree that doesn't list them (step 7 checked that the ID itself is in no transaction and not in the public state) |
 | Clinic (`pages/ClinicPage.tsx`) | Makes the clinic's secret in the browser and shows its ID as a QR code and text for the administrator. Once registered, the visit form (the demo's checks and warnings, `components/VisitForm.tsx`), a review, then recording. Each visit is kept in the vault, encrypted |
 | Visit copy (`components/VisitCopyPanel.tsx`, `visitCopy.ts`) | The clinic's bundle as one JSON text: a QR code by default, a file, or Iagon, shown as "not available yet". With both doctor's notes at their 500-character maximum it still fits one QR code |
 
@@ -288,3 +287,11 @@ Checked on the devnet in Chromium, from the built page, with the researcher in F
 - three files are refused, and the wallet is asked for nothing: text that isn't a proof file, a proof for another contract, and a proven administrator's call (`createStudy`) put in a proof file;
 - the patient's real proof file is paid by the researcher's wallet, and its answer appears: yes, with "1 yes, 0 no, 0 waiting, 1 distinct participants";
 - a second request, answered and paid by HRDF: "2 yes, …, 1 distinct participants", since the same patient has the same pseudonym in a study.
+
+### Step 6: HRDF's service
+
+Its first part came with step 4. Step 6 adds the rest; [HRDF_SERVICE.md](HRDF_SERVICE.md) describes it all, with how to run it on the devnet and on Preprod.
+
+- **A daily limit** (`backend/src/hrdf/limit.ts`): at most `HRDF_DAILY_LIMIT` paid transactions per day (UTC, default 200), kept in a file across restarts. Past it, the service answers 429 with `Retry-After`, and the patient's page says: "HRDF has paid for all the patients' actions it can today. Try again tomorrow, or choose another payer."
+- **Every refusal tested on real transactions** (`refuse.test.ts`): a real patient's consent is paid for, and a real administrator's call refused. Both were proven on the devnet and saved as fixtures by `ui/e2e/capture.spec.ts`. The ledger's API builds the other cases: another contract, shielded and unshielded coins, a rewards claim, a deployment, an empty intent, no intent, two transactions merged.
+- **Its log never says who asked,** which a test checks; the limit's file holds only the day and a number.

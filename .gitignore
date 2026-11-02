@@ -223,3 +223,6 @@ ui/test-results/
 ui/playwright-report/
 ui/prod/public/zk/
 ui/e2e/.devnet.json
+hrdf-limit.json
+ui/e2e/.timings.json
+ui/.env*.local

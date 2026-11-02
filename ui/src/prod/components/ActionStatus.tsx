@@ -27,6 +27,7 @@ export function useFailureText() {
     }
     if (f.kind === "indexer") return t("action.indexer", { detail: f.detail });
     if (f.kind === "service") return t("action.service", { detail: f.detail });
+    if (f.kind === "limit") return t("action.limit");
     return t("action.failed", { detail: f.detail });
   };
 }

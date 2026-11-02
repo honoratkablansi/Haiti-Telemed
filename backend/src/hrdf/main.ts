@@ -7,6 +7,9 @@
  * HRDF_ORIGINS       the page's origins allowed to call it, comma separated (required off the devnet)
  * CONTRACT_ADDRESS   the contract it serves
  * MIDNIGHT_NETWORK   as for the demo (default: the local devnet)
+ * HRDF_DAILY_LIMIT   how many patients' transactions it pays for per day, UTC (default 200)
+ * HRDF_LIMIT_FILE    where to keep today's count, so a restart doesn't start the day over
+ *                    (default: hrdf-limit.json in the working directory)
  * WALLET_PHRASE or WALLET_SEED
  *                    HRDF's funded wallet, which pays patients' fees. On the local devnet it
  *                    defaults to the devnet's second pre-funded wallet, so it never spends the same
@@ -15,6 +18,7 @@
 import { WebSocket } from "ws";
 import { network, walletSeed } from "../midnight/network.js";
 import { createWallet, ensureDust } from "../midnight/wallet.js";
+import { DailyLimit, fileStore } from "./limit.js";
 import { createFeeService } from "./service.js";
 
 // The wallet SDK syncs over WebSockets and expects the browser global.
@@ -35,6 +39,13 @@ if (network.isPublic && originList.length === 0) {
   throw new Error(`On ${network.networkId}, set HRDF_ORIGINS to the page's origin`);
 }
 const origins = originList.length > 0 ? originList : "*";
+
+const perDay = Number(process.env.HRDF_DAILY_LIMIT ?? 200);
+const limit = new DailyLimit(
+  perDay,
+  () => new Date(),
+  fileStore(process.env.HRDF_LIMIT_FILE ?? "hrdf-limit.json"),
+);
 
 const seed =
   network.isPublic || process.env.WALLET_PHRASE || process.env.WALLET_SEED
@@ -68,6 +79,7 @@ const server = createFeeService({
   indexer: network.indexer,
   proofServer: network.proofServer,
   origins,
+  limit,
   log: (line) => console.log(`${new Date().toISOString()} ${line}`),
   pay: (tx) =>
     retryOnDust(async () => {
@@ -81,7 +93,11 @@ const server = createFeeService({
       return finalized.identifiers()[0] ?? "";
     }),
 });
-server.listen(port, host, () => console.log(`HRDF service ready on http://${host}:${port}`));
+server.listen(port, host, () =>
+  console.log(
+    `HRDF service ready on http://${host}:${port}: pays up to ${perDay} transactions a day, ${limit.remaining()} left today`,
+  ),
+);
 
 const stop = () => {
   server.close();

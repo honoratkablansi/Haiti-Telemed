@@ -125,7 +125,7 @@ const en = {
   "admin.secret.forget": "Remove it from this browser",
   "admin.clinic.title": "Register a clinic",
   "admin.clinic.hint":
-    "The clinic shows its ID on its page. Only the ID goes on the ledger; the name stays in this browser.",
+    "The clinic shows its ID on its page. Only a hash of the ID goes on the ledger; the name stays in this browser.",
   "admin.clinic.name": "Clinic's name",
   "admin.clinic.id": "Clinic ID",
   "admin.clinic.register": "Register",
@@ -144,7 +144,7 @@ const en = {
   "admin.clinics.title": "Clinics registered from this browser",
   "admin.clinics.none": "None yet.",
   "admin.clinics.private":
-    "The ledger keeps only the IDs, in a tree that doesn't list them: this list is kept in this browser.",
+    "The ledger keeps only a hash of each ID, in a tree that doesn't list them: anyone who knows an ID can check it is registered, but this list is kept in this browser.",
   "admin.onLedger": "On the ledger",
   "admin.studies.title": "Studies on the ledger",
   "admin.studies.none": "No study yet.",
@@ -237,6 +237,8 @@ const en = {
     "The file is as sensitive as the medical record: give it only to the patient.",
   "copy.download": "Download the file",
   "action.service": "HRDF's service couldn't pay: {detail}",
+  "action.limit":
+    "HRDF has paid for all the patients' actions it can today. Try again tomorrow, or choose another payer.",
   "action.file":
     "The proof is ready, and its file was downloaded: give it to the researcher, who pays and submits it.",
   "payer.legend": "Who pays the fee?",
@@ -466,7 +468,7 @@ const fr: Record<ProdKey, string> = {
   "admin.secret.forget": "Le retirer de ce navigateur",
   "admin.clinic.title": "Enregistrer une clinique",
   "admin.clinic.hint":
-    "La clinique affiche son identifiant sur sa page. Seul l'identifiant va dans le registre ; le nom reste dans ce navigateur.",
+    "La clinique affiche son identifiant sur sa page. Seul un hachage de l'identifiant va dans le registre ; le nom reste dans ce navigateur.",
   "admin.clinic.name": "Nom de la clinique",
   "admin.clinic.id": "Identifiant de la clinique",
   "admin.clinic.register": "Enregistrer",
@@ -485,7 +487,7 @@ const fr: Record<ProdKey, string> = {
   "admin.clinics.title": "Cliniques enregistrées depuis ce navigateur",
   "admin.clinics.none": "Aucune pour l'instant.",
   "admin.clinics.private":
-    "Le registre ne garde que les identifiants, dans un arbre qui ne les liste pas : cette liste est gardée dans ce navigateur.",
+    "Le registre ne garde qu'un hachage de chaque identifiant, dans un arbre qui ne les liste pas : qui connaît un identifiant peut vérifier qu'il est enregistré, mais cette liste est gardée dans ce navigateur.",
   "admin.onLedger": "Dans le registre",
   "admin.studies.title": "Études dans le registre",
   "admin.studies.none": "Aucune étude pour l'instant.",
@@ -579,6 +581,8 @@ const fr: Record<ProdKey, string> = {
     "Le fichier est aussi sensible que le dossier médical : ne le donnez qu'au patient.",
   "copy.download": "Télécharger le fichier",
   "action.service": "Le service de HRDF n'a pas pu payer : {detail}",
+  "action.limit":
+    "HRDF a payé aujourd'hui toutes les actions de patients qu'il peut. Réessayez demain, ou choisissez un autre payeur.",
   "action.file":
     "La preuve est prête, et son fichier a été téléchargé : donnez-le au chercheur, qui le paie et le soumet.",
   "payer.legend": "Qui paie les frais ?",
