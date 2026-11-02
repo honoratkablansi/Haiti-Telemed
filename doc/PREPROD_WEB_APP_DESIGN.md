@@ -162,10 +162,10 @@ The page's logic stays, but the new screens need a little more from it:
 
 Each step has an issue in the "Web app redesign" milestone, with the problems met and how they were fixed.
 
-1. **Design tokens and the shell:** the theme in both modes, the fonts, the header with the network pill and the wallet chip, the party tabs.
-2. **The components,** each with unit tests.
-3. **What the logic reports:** who proved and paid, the transaction's size, public and private values per circuit, the history, Retry.
-4. **The researcher's and the administrator's pages** in the new design.
-5. **The patient's page,** phone first, with the bottom sheet.
-6. **The clinic's page,** with the sectioned form and the review kept in view.
-7. **Accessibility, phones, tests and docs:** contrast and keyboard checks, the browser tests updated, the screenshots and the user journey taken again.
+1. **Design tokens and the shell:** the theme in both modes, the fonts, the header with the network pill and the wallet chip, the party tabs. (#32)
+2. **The components,** each with unit tests. (#33)
+3. **What the logic reports:** who proved and paid, the transaction's size, public and private values per circuit, the history, Retry. (#34)
+4. **The researcher's and the administrator's pages** in the new design. (#35)
+5. **The patient's page,** phone first, with the bottom sheet. (#36)
+6. **The clinic's page,** with the sectioned form and the review kept in view. (#37)
+7. **Accessibility, phones, tests and docs:** contrast and keyboard checks, the browser tests updated, the screenshots and the user journey taken again. (#38)
