@@ -1,6 +1,6 @@
 # Screenshots of the production page
 
-The production page ([PREPROD_UI.md](PREPROD_UI.md)), captured from the built page on the local devnet while every party goes through the whole flow with real proofs. The administrator's, the clinic's and the researcher's pages are shown at desktop size. The patient's are shown at phone size, since most patients will use their phones, and on a computer. **Every value is synthetic.**
+The production page ([PREPROD_UI.md](PREPROD_UI.md)), captured from the built page on the local devnet while every party goes through the whole flow with real proofs. The administrator's, the clinic's and the researcher's pages are shown at desktop size. The patient's are shown both on a phone and on a computer: a patient can go through the whole process on either. Two patients take part, one on each, and the researcher reads a yes from one and a no from the other. The same journey, step by step and from a computer only, is in [UX_FLOW.md](UX_FLOW.md). **Every value is synthetic.**
 
 The wallet shown is the tests' stand-in, which answers the DApp Connector as Lace would. On Preprod it would be Lace.
 
@@ -91,21 +91,45 @@ The images go to `doc/screenshots/`; the test is `ui/e2e/screenshots.spec.ts`.
 
 ![The patient answers, choosing who pays](screenshots/14-patient-answer-payers-phone.png)
 
+**Answered, with HRDF paying:** the answer is on the ledger.
+
+![The patient's answer, paid by HRDF](screenshots/14b-patient-answered-phone.png)
+
 **"The researcher pays":** the answer becomes a proof file, downloaded to give the researcher.
 
 ![The patient's proof file for the researcher](screenshots/15-patient-proof-file-phone.png)
 
 ## Patient, on a computer
 
-The same patient, in the same browser profile, at desktop size: a patient can also use a computer, or a clinic's computer with the patient present. Nothing else changes: no wallet, and the secret and visits stay in that browser.
+A second patient goes through the same process on a computer, with its webcam. Nothing changes: no wallet, and the secret and visits stay in that browser. Their visit's glucose is under the study's threshold, so their answers are "no".
 
-**The whole page after the flow:** the card, receiving a visit, the visit on the ledger, the consent given (with the choice of prover and of payer), and answering a researcher.
+**The card,** to show at the clinic.
 
-![The patient's page on a computer](screenshots/20-patient-computer.png)
+![The patient's card on a computer](screenshots/20-patient-computer-card.png)
 
-**Answering a request on a computer:** the study asking and its rule, what the researcher learns, and who pays. With "my own wallet" chosen, the warning that it links the patient's pseudonyms across studies, and the wallet to connect.
+**Receiving the visit:** the webcam read the clinic's QR code at once, and the visit is added.
 
-![Answering a request on a computer](screenshots/21-patient-computer-answer.png)
+![The visit read by the webcam](screenshots/21-patient-computer-scanning.png)
+
+**The visit on this computer,** found on the ledger.
+
+![The visit received on a computer](screenshots/22-patient-computer-visit-added.png)
+
+**Consenting,** with the choice of who proves and who pays.
+
+![The patient consents on a computer](screenshots/23-patient-computer-consent.png)
+
+**Answering a request:** what the researcher learns, and who pays. "My own wallet" shows its warning.
+
+![Answering on a computer, choosing who pays](screenshots/24-patient-computer-answer-payers.png)
+
+**Answered, with HRDF paying.**
+
+![The answer on a computer, paid by HRDF](screenshots/25-patient-computer-answered.png)
+
+**"The researcher pays":** the proof file, downloaded to give the researcher.
+
+![The proof file on a computer](screenshots/26-patient-computer-proof-file.png)
 
 ## Researcher (FIU)
 
@@ -113,7 +137,7 @@ The same patient, in the same browser profile, at desktop size: a patient can al
 
 ![The researcher's request](screenshots/16-researcher-request.png)
 
-**The patient's proof file paid, and the answers:** each request's answer read from the ledger, with the participant's pseudonym for the study, and the totals.
+**Both patients' proof files paid, and the answers:** each request's answer read from the ledger, with the participant's pseudonym for the study: yes twice for the patient on the phone, no twice for the patient on the computer. Then the totals.
 
 ![The researcher's answers](screenshots/17-researcher-answers.png)
 
