@@ -7,6 +7,12 @@ import { currentLang, type Lang, subscribeLang } from "../lib/lang";
 
 const en = {
   "brand.second": "data protection on Midnight",
+  "shell.network.undeployed": "Devnet",
+  "shell.network.preview": "Preview",
+  "shell.network.preprod": "Preprod",
+  "shell.wallet.connect": "Connect wallet",
+  "shell.wallet.none": "No wallet",
+  "shell.wallet.connected": "Wallet connected: {name}",
   "nav.label": "Pages",
   "network.label": "Network:",
   "network.preprod": "Preprod, a public test network",
@@ -345,6 +351,12 @@ export type ProdKey = keyof typeof en;
 
 const fr: Record<ProdKey, string> = {
   "brand.second": "protection des données sur Midnight",
+  "shell.network.undeployed": "Devnet",
+  "shell.network.preview": "Preview",
+  "shell.network.preprod": "Preprod",
+  "shell.wallet.connect": "Connecter le portefeuille",
+  "shell.wallet.none": "Pas de portefeuille",
+  "shell.wallet.connected": "Portefeuille connecté : {name}",
   "nav.label": "Pages",
   "network.label": "Réseau :",
   "network.preprod": "Preprod, un réseau de test public",

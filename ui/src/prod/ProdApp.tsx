@@ -1,19 +1,36 @@
 import LangToggle from "../components/LangToggle";
 import ThemeToggle from "../components/ThemeToggle";
-import { useProdT } from "./i18n";
+import { type ProdKey, useProdT } from "./i18n";
+import AdminPage from "./pages/AdminPage";
+import ClinicPage from "./pages/ClinicPage";
+import HomePage from "./pages/HomePage";
+import PatientPage from "./pages/PatientPage";
+import ResearcherPage from "./pages/ResearcherPage";
+import { hrefOf, type Route, useRoute } from "./router";
 import type { Settings, SettingsResult } from "./settings";
+import NetworkPill from "./shell/NetworkPill";
+import PartyTabs from "./shell/PartyTabs";
+import WalletChip from "./shell/WalletChip";
 
-const MENU = ROUTES.filter((r) => r !== "home");
+/** The page's subtitle in the header. */
+const SUBTITLE: Record<Route, ProdKey> = {
+  home: "brand.second",
+  admin: "parties.admin",
+  clinic: "parties.clinic",
+  patient: "parties.patient",
+  researcher: "parties.researcher",
+  notfound: "notfound.title",
+};
 
 function NotFound() {
   const { t } = useProdT();
   return (
-    <>
+    <section className="section">
       <h1 className="title">{t("notfound.title")}</h1>
       <a href={hrefOf("home")} className="bracketed">
         {t("notfound.home")}
       </a>
-    </>
+    </section>
   );
 }
 
@@ -25,13 +42,6 @@ function Page({ route, settings }: { route: Route; settings: Settings }) {
   if (route === "researcher") return <ResearcherPage settings={settings} />;
   return <NotFound />;
 }
-
-import AdminPage from "./pages/AdminPage";
-import ClinicPage from "./pages/ClinicPage";
-import HomePage from "./pages/HomePage";
-import PatientPage from "./pages/PatientPage";
-import ResearcherPage from "./pages/ResearcherPage";
-import { hrefOf, ROUTES, type Route, useRoute } from "./router";
 
 /** The settings are wrong: say which, and go no further. */
 function SettingsErrors({ result }: { result: Extract<SettingsResult, { ok: false }> }) {
@@ -53,40 +63,42 @@ function SettingsErrors({ result }: { result: Extract<SettingsResult, { ok: fals
   );
 }
 
-/** The production page: each party's page, run in their own browser (doc/PREPROD_UI.md). */
+/**
+ * The production web app (doc/PREPROD_WEB_APP_DESIGN.md): the shell around each party's page, run
+ * in their own browser. The header keeps the network, the wallet and the switches in view.
+ */
 export default function ProdApp({ settings }: { settings: SettingsResult }) {
   const { t } = useProdT();
   const route = useRoute();
   return (
-    <div className="page page--wide">
-      <header className="page__top">
-        <a href={hrefOf("home")} className="wordmark page__home">
-          Telesphoros <span className="wordmark__second">{t("brand.second")}</span>
+    <div className="app">
+      <header className="app__header">
+        <a href={hrefOf("home")} className="brand">
+          <span className="brand__mark" aria-hidden="true">
+            T
+          </span>
+          <span className="brand__text">
+            <span className="brand__name">Telesphoros</span>
+            <span className="brand__subtitle" data-testid="page-subtitle">
+              {t(SUBTITLE[route])}
+            </span>
+          </span>
         </a>
-        {settings.ok && (
-          <nav className="page__nav" aria-label={t("nav.label")}>
-            <ul>
-              {MENU.map((item) => (
-                <li key={item}>
-                  <a
-                    href={hrefOf(item)}
-                    className="bracketed"
-                    aria-current={route === item ? "page" : undefined}
-                  >
-                    {t(`parties.${item}`)}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        )}
-        <span className="page__switches">
+        <div className="app__tools">
+          {settings.ok && <NetworkPill networkId={settings.settings.networkId} />}
+          {settings.ok && <WalletChip networkId={settings.settings.networkId} />}
           <LangToggle />
           <ThemeToggle />
-        </span>
+        </div>
       </header>
 
-      <main className="page__main">
+      {settings.ok && (
+        <div className="app__tabs">
+          <PartyTabs route={route} />
+        </div>
+      )}
+
+      <main className="app__main">
         {settings.ok ? (
           <Page route={route} settings={settings.settings} />
         ) : (
@@ -94,9 +106,7 @@ export default function ProdApp({ settings }: { settings: SettingsResult }) {
         )}
       </main>
 
-      <footer className="page__footer">
-        <span className="muted">{t("footer")}</span>
-      </footer>
+      <footer className="app__footer">{t("footer")}</footer>
     </div>
   );
 }

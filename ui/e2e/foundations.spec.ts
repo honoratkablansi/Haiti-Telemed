@@ -86,7 +86,7 @@ test("connects the stand-in wallet and shows its addresses", async ({ page }) =>
   const wallet = await installStandin(page);
   await page.goto("/");
   await expect(page.getByText("Stand-in wallet")).toBeVisible();
-  await page.getByRole("button", { name: "Connect" }).click();
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(page.getByTestId("wallet-unshielded")).toBeVisible();
   // The page checks the wallet's network before reading anything else from it.
   expect(wallet.calls.slice(0, 2)).toEqual(["connect", "getConfiguration"]);
@@ -97,16 +97,16 @@ test("connects the stand-in wallet and shows its addresses", async ({ page }) =>
   await expect(page.getByText("http://127.0.0.1:8088/api/v4/graphql")).toBeVisible();
 
   await page.getByRole("button", { name: "Forget the connection" }).click();
-  await expect(page.getByRole("button", { name: "Connect" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect", exact: true })).toBeVisible();
 });
 
 test("says when the person declines the connection", async ({ page }) => {
   const wallet = await installStandin(page);
   wallet.declineNext = true;
   await page.goto("/");
-  await page.getByRole("button", { name: "Connect" }).click();
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText("The connection was declined in the wallet.");
-  await page.getByRole("button", { name: "Connect" }).click();
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(page.getByTestId("wallet-unshielded")).toBeVisible();
 });
 
@@ -114,7 +114,7 @@ test("refuses a wallet on another network, in French", async ({ page }) => {
   await installStandin(page, { networkId: "preview" });
   await page.addInitScript(() => localStorage.setItem("lang", "fr"));
   await page.goto("/");
-  await page.getByRole("button", { name: "Connecter" }).click();
+  await page.getByRole("button", { name: "Connecter", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText(
     "Le portefeuille est sur un autre réseau (preview). Passez-le sur undeployed, puis connectez-le à nouveau.",
   );
@@ -124,7 +124,7 @@ test("refuses a wallet on another network, in French", async ({ page }) => {
 test("refuses a wallet with another DApp Connector version", async ({ page }) => {
   await installStandin(page, { apiVersion: "3.0.0" });
   await page.goto("/");
-  await page.getByRole("button", { name: "Connect" }).click();
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText(
     "another version of the DApp Connector (3.0.0)",
   );
@@ -149,7 +149,7 @@ test.describe("on the local devnet", () => {
     const wallet = await installStandin(page, { live: true });
     try {
       await page.goto("/");
-      await page.getByRole("button", { name: "Connect" }).click();
+      await page.getByRole("button", { name: "Connect", exact: true }).click();
       await expect(page.getByTestId("wallet-unshielded")).toBeVisible();
       const seen = await page.evaluate(async () => {
         const w = window.midnight?.standin;
@@ -188,4 +188,18 @@ test("the production build carries none of the demo", () => {
   for (const demo of ["/api/", "Guided demo", "SYN-0001", "Fill with an example", "simulator"]) {
     expect(js, demo).not.toContain(demo);
   }
+});
+
+test("on a phone, no page is wider than the screen", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  await page.addInitScript(() => localStorage.setItem("lang", "fr"));
+  await installStandin(page);
+  for (const path of ["/", "/#/admin", "/#/clinic", "/#/patient", "/#/researcher"]) {
+    await page.goto(path);
+    await page.waitForTimeout(1500);
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(width, path).toBeLessThanOrEqual(390);
+  }
+  await context.close();
 });

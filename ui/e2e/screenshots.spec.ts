@@ -154,7 +154,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     const home = await party("/", "en");
     await expect(home.getByTestId("vault-ready")).toBeVisible();
     await shot(home, "01-home");
-    await home.getByRole("button", { name: "Connect" }).click();
+    await home.getByRole("button", { name: "Connect", exact: true }).click();
     await expect(home.getByTestId("wallet-unshielded")).toBeVisible();
     await shot(home, "02-home-wallet-connected");
 
@@ -168,7 +168,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
 
     // The clinic sets up and shows its ID.
     const clinic = await party("/#/clinic", "en");
-    await clinic.getByRole("button", { name: "Connect" }).click();
+    await clinic.getByRole("button", { name: "Connect", exact: true }).click();
     await shot(clinic, "05-clinic-setup");
     await clinic.getByLabel("Which site is this?").selectOption("Satellite clinic 2");
     await clinic.getByRole("button", { name: "Create the clinic's secret" }).click();
@@ -178,7 +178,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
 
     // The administrator imports the secret, registers the clinic and opens a study.
     const admin = await party("/#/admin", "en");
-    await admin.getByRole("button", { name: "Connect" }).click();
+    await admin.getByRole("button", { name: "Connect", exact: true }).click();
     await shot(admin, "03-admin-import-secret");
     await admin.getByLabel("Secret (64 hexadecimal characters)").fill(d.adminSecret);
     await admin.getByRole("button", { name: "Keep it in this browser" }).click();
@@ -277,7 +277,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
 
     // The researcher makes four requests: two for each patient.
     const researcher = await party("/#/researcher", "en");
-    await researcher.getByRole("button", { name: "Connect" }).click();
+    await researcher.getByRole("button", { name: "Connect", exact: true }).click();
     await researcher
       .getByLabel("Study", { exact: true })
       .selectOption({ label: `${study} (glucose at or above 150 mg/dL)` });
@@ -350,7 +350,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     await expect(onPhone.getByTestId("patient-visits")).toBeVisible();
     await shot(onPhone, "18-patient-french-phone");
     const night = await party("/", "en", "dark");
-    await night.getByRole("button", { name: "Connect" }).click();
+    await night.getByRole("button", { name: "Connect", exact: true }).click();
     await expect(night.getByTestId("wallet-unshielded")).toBeVisible();
     await shot(night, "19-home-night-mode");
   } finally {
