@@ -152,7 +152,7 @@ These came from how vespers and dokimasia work. What has been checked in this pr
 
 ## Progress
 
-Each step has an issue in the "Preprod UI" milestones, with the problems met and how they were fixed. How to build and test the page is in the README, under "The production page (being built)".
+Each step has an issue in the "Preprod UI" milestones, with the problems met and how they were fixed. How to build and test the page is in the README, under "The production page on Preprod".
 
 | Step | Issue | State |
 | --- | --- | --- |
@@ -163,15 +163,15 @@ Each step has an issue in the "Preprod UI" milestones, with the problems met and
 | 4. Patient | #28 | Done (see below) |
 | 5. Researcher | #29 | Done (see below) |
 | 6. HRDF's fee service | #30 | Done: [HRDF_SERVICE.md](HRDF_SERVICE.md). Running it on Preprod needs the credentials (#12) |
-| 7. Deployment and end-to-end check | #31 | To do |
+| 7. Deployment and end-to-end check | #31 | Done on the devnet: [PREPROD_DEPLOY.md](PREPROD_DEPLOY.md). Running on Preprod needs the credentials (#12) |
 
 ### Where it stands
 
-**Milestones 1 and 2 are done** ("Preprod UI 1: browser foundations", #24 to #26; "Preprod UI 2: party pages", #27 to #29), merged into the `preprod-ui` branch. Milestone 3 ("Preprod UI 3: services and launch", #30 and #31) is next.
+**All three milestones are done** ("Preprod UI 1: browser foundations", #24 to #26; "Preprod UI 2: party pages", #27 to #29; "Preprod UI 3: services and launch", #30 and #31), merged into the `preprod-ui` branch. The whole flow passes end to end on the local devnet, and the Preprod steps are written down ([PREPROD_DEPLOY.md](PREPROD_DEPLOY.md)). Running it on Preprod itself needs the credentials (#12).
 
 **Tests**, on 2 November 2026:
-- `npm run check`: 44 contract, 71 backend and 106 UI tests pass;
-- `npm run test:browser:devnet`: 17 of 17 browser tests pass on a freshly deployed devnet contract. They run the built page in Chromium with real proofs, in English and French. The device-timing test runs only with `MEASURE=1`, and passed when run.
+- `npm run check`: 44 contract, 89 backend and 109 UI tests pass;
+- `npm run test:browser:devnet`: 18 of 18 browser tests pass on a freshly deployed devnet contract, including the end-to-end run (step 7). They run the built page in Chromium with real proofs, in English and French. The device-timing test runs only with `MEASURE=1`, and the fixture capture only with `CAPTURE=1`; both passed when run.
 
 **What each page does:**
 
@@ -189,8 +189,8 @@ Each step has an issue in the "Preprod UI" milestones, with the problems met and
 - **A broken test was merged.** At the end of step 5, a commit was merged and pushed with one failing unit test. The test was the demo's, comparing a form dated today against a fixed date, and it had started failing at midnight. The command that merged hid the check's failure. The test was fixed within about 10 minutes, and changes are now merged only once the check itself has passed.
 
 **Still to do:**
-- **#31:** deploying the page and an end-to-end check.
-- **Preprod itself** needs a Blockfrost project ID and a funded wallet (#12).
+- **Preprod itself:** a Blockfrost project ID, funded wallets for the deployment, HRDF and each party, and Lace (#12). Then the steps in [PREPROD_DEPLOY.md](PREPROD_DEPLOY.md).
+- **On the devices used in Aquin:** how long proving takes and how much memory it uses, and scanning with a real camera (see "To verify while building").
 
 ### Step 1: browser foundations
 
@@ -214,7 +214,7 @@ Checked in a real browser: the vault keeps no plaintext and its key can't be exp
 | Provers | `ui/src/prod/chain/provers.ts`, `prove-worker.ts` | The device (zkir-v2 WASM in a worker), the wallet (the DApp Connector's proving provider) and a proof server, all as one ProvingProvider. `ProverChoice.tsx` offers only the build's options, the device by default, and says that the service sees the private inputs |
 | The wallet pays | `ui/src/prod/chain/pay.ts` | Balances, binds and submits the proven transaction through the DApp Connector |
 | Circuits' files | `ui/scripts/zk-assets.mjs` | Copies each circuit's keys and compiled circuit into `ui/prod/public/zk/`, and the public parameters for the circuits' sizes (2^13 and 2^15), 38 MB in all |
-| Test contract | `backend/src/standin/devnet-contract.ts` | Deploys a fresh contract on the devnet for the browser tests |
+| Test contract | `npm run devnet:contract -w backend` | Deploys a fresh contract on the devnet for the browser tests, with the production deployment script (`backend/src/deploy.ts`, step 7) |
 
 Checked on the devnet in Chromium, for each prover: the page built `createStudy` as the administrator, proved it, the stand-in wallet paid and submitted it, and the new study appeared on the ledger. A call with the wrong secret was refused before the wallet was asked for anything.
 
@@ -295,3 +295,38 @@ Its first part came with step 4. Step 6 adds the rest; [HRDF_SERVICE.md](HRDF_SE
 - **A daily limit** (`backend/src/hrdf/limit.ts`): at most `HRDF_DAILY_LIMIT` paid transactions per day (UTC, default 200), kept in a file across restarts. Past it, the service answers 429 with `Retry-After`, and the patient's page says: "HRDF has paid for all the patients' actions it can today. Try again tomorrow, or choose another payer."
 - **Every refusal tested on real transactions** (`refuse.test.ts`): a real patient's consent is paid for, and a real administrator's call refused. Both were proven on the devnet and saved as fixtures by `ui/e2e/capture.spec.ts`. The ledger's API builds the other cases: another contract, shielded and unshielded coins, a rewards claim, a deployment, an empty intent, no intent, two transactions merged.
 - **Its log never says who asked,** which a test checks; the limit's file holds only the day and a number.
+
+### Step 7: deployment and the end-to-end check
+
+- **Deploying the contract:** `npm run deploy -w backend` (`backend/src/deploy.ts`) deploys it on `MIDNIGHT_NETWORK` with a new administrator's secret. The secret goes to a file only its owner can read, outside the repository, and the page's settings for the contract to `ui/.env.production.local`. The browser tests deploy with the same script (`npm run devnet:contract`).
+- **How to deploy and run on Preprod:** [PREPROD_DEPLOY.md](PREPROD_DEPLOY.md). It covers what's needed, the contract, HRDF's service, building and publishing the page, and setting up each party.
+- **The end-to-end check** (`ui/e2e/end-to-end.spec.ts`), from the built page on the devnet, each party in its own browser profile:
+  1. the administrator registers the clinic (proved on the device, the default) and opens a study;
+  2. the clinic records a visit and shows its copy as a QR code;
+  3. the patient scans it with the camera and consents, paid by HRDF;
+  4. the researcher makes three requests;
+  5. the patient answers them, paid once by HRDF, once by the researcher (a proof file) and once by their own wallet;
+  6. the researcher pays the file and reads "3 yes, 0 no, 0 waiting, 1 distinct participants".
+
+**The privacy check.** The run's 7 transactions were read back from the indexer, as anyone can, together with the contract's public state: 78,463 bytes in all.
+- They were searched for 9 secrets, each party's taken from its own browser's vault. **None was found:**
+  - the administrator's, the clinic's and the patient's secrets;
+  - the patient's visit pseudonym;
+  - the visit's salt and record hash;
+  - the three request secrets.
+- As a control, the values that must be public were all found: the patient's pseudonym for the study, and the three request keys.
+- **The clinic's ID is nowhere on-chain**, not even in its registration: the ledger keeps only a hash of it. So a visit or an answer can't be tied to a clinic.
+
+**Timings** from that run (local devnet, this laptop, 2 November 2026), in seconds:
+
+| Action | Prove | Pay and submit | On the ledger |
+| --- | --- | --- | --- |
+| Register a clinic, proved on the device | 151 | 21 | 2.3 |
+| Open a study | 8 | 24 | 2.2 |
+| Record a visit | 29 | 24 | 2.3 |
+| Consent, HRDF pays | 8 | 24 | 2.3 |
+| Answer, HRDF pays | 26 | 21 | 2.4 |
+| Answer, the patient's own wallet pays | 24 | 24 | 2.4 |
+| Answer, the researcher pays the proof file | (by the patient) | 23 | (included) |
+
+Except the first, these were proved by the proving service. On the device, recording a visit took 529 s (step 3).

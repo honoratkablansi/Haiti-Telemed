@@ -26,7 +26,7 @@ A clinic records a synthetic visit; only a salted commitment goes on Midnight. T
 - **Run it on a local devnet:** [the steps below](#run-the-demo-on-a-local-devnet). More options are in [doc/RUNNING.md](doc/RUNNING.md)
 - **Preprod:** [doc/PREPROD.md](doc/PREPROD.md)
 - **Security review:** [doc/SECURITY_REVIEW.md](doc/SECURITY_REVIEW.md)
-- **The production page on Preprod, being built:** [doc/PREPROD_UI.md](doc/PREPROD_UI.md), and [how to build and test it](#the-production-page-being-built)
+- **The production page on Preprod:** [doc/PREPROD_UI.md](doc/PREPROD_UI.md), [how to build and test it](#the-production-page-on-preprod), [how to deploy it on Preprod](doc/PREPROD_DEPLOY.md), and [HRDF's service](doc/HRDF_SERVICE.md)
 - **Flowcharts of the web page:** [doc/UI_FLOW.md](doc/UI_FLOW.md) (the demo) and [doc/PREPROD_UI_FLOW.md](doc/PREPROD_UI_FLOW.md) (the production page on Preprod)
 - **English and French:** [doc/LANGUAGES.md](doc/LANGUAGES.md). The page has an **[ FR ]** / **[ EN ]** switch, and the command line takes `--lang fr`
 - **Contract:** [contract/src/telesphoros.compact](contract/src/telesphoros.compact)
@@ -167,9 +167,9 @@ This stops the containers and deletes the devnet's data, so the next `npm run de
 
 ---
 
-## The production page (being built)
+## The production page on Preprod
 
-The page that will run on Preprod, in each party's own browser, without the demo's backend. Its design and the progress of its 7 steps are in [doc/PREPROD_UI.md](doc/PREPROD_UI.md). So far it checks its settings, connects a wallet through the DApp Connector, keeps secrets encrypted in the browser, and builds and proves the contract's calls on the device, with the wallet, or with a proving service. The administrator's page (`#/admin`) registers clinics and opens studies; the clinic's page (`#/clinic`) records visits and hands the patient their copy as a QR code or a file. The patient's page (`#/patient`) needs no wallet: it receives visits by camera or file, consents, and answers requests, paid by HRDF, by the researcher through a proof file, or by the patient's own wallet. HRDF's service (`CONTRACT_ADDRESS=… npm run hrdf -w backend`, see [doc/HRDF_SERVICE.md](doc/HRDF_SERVICE.md)) pays patients' fees up to a daily limit and lets a patient without a wallet read the ledger. The researcher's page (`#/researcher`) makes requests, reads the answers through the researcher's wallet, and pays for patients' proof files after checking them.
+The page that will run on Preprod, in each party's own browser, without the demo's backend. Its design and its 7 steps are in [doc/PREPROD_UI.md](doc/PREPROD_UI.md), and how to deploy it in [doc/PREPROD_DEPLOY.md](doc/PREPROD_DEPLOY.md). It checks its settings, connects a wallet through the DApp Connector, keeps secrets encrypted in the browser, and builds and proves the contract's calls on the device, with the wallet, or with a proving service. The administrator's page (`#/admin`) registers clinics and opens studies; the clinic's page (`#/clinic`) records visits and hands the patient their copy as a QR code or a file. The patient's page (`#/patient`) needs no wallet: it receives visits by camera or file, consents, and answers requests, paid by HRDF, by the researcher through a proof file, or by the patient's own wallet. HRDF's service (`CONTRACT_ADDRESS=… npm run hrdf -w backend`, see [doc/HRDF_SERVICE.md](doc/HRDF_SERVICE.md)) pays patients' fees up to a daily limit and lets a patient without a wallet read the ledger. The researcher's page (`#/researcher`) makes requests, reads the answers through the researcher's wallet, and pays for patients' proof files after checking them.
 
 Its settings are fixed when it is built. Copy `ui/.env.example` to `ui/.env` and fill it in, or set the variables in the environment:
 
@@ -187,7 +187,8 @@ A page built with a wrong setting stops and names the setting.
 npx playwright install chromium   # once, outside NixOS (nix-shell provides the browsers on NixOS)
 npm run test:browser              # without the devnet
 npm run test:browser:devnet       # with the devnet running (step 4 above) and the proving keys (step 5):
-                                  # deploys a test contract, then runs every test, proofs included
+                                  # deploys a test contract, then runs every test, proofs included,
+                                  # and the whole flow end to end with its privacy check and timings
 MEASURE=1 DEVNET=1 npm run test:browser -w ui   # also times recording a visit proved on the device (about 10 minutes)
 ```
 
