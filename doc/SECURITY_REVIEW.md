@@ -17,7 +17,7 @@ Review of `contract/src/telesphoros.compact` and `contract/src/witnesses.ts`, do
 
 | Context | What runs there | Trusted? |
 | --- | --- | --- |
-| Public ledger | Clinic IDs, visit commitments, studies, consent pseudonyms, answers | Verified by the network, visible to everyone |
+| Public ledger | Clinic IDs as hashes (anyone who knows an ID can check it is registered; the ID itself isn't stored), visit commitments, studies, consent pseudonyms, answers | Verified by the network, visible to everyone |
 | ZK circuit | Every rule: who may act, whether a record matches a commitment, the threshold check | Trusted, because each input is checked inside the proof |
 | Local witness | Secrets, the patient's copy of a visit, Merkle paths | **Not trusted**: a device can return anything |
 

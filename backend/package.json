@@ -14,8 +14,9 @@
     "test": "vitest run",
     "wallet": "tsx src/wallet-check.ts",
     "e2e:parties": "tsx src/e2e-parties.ts",
-    "devnet:contract": "tsx src/standin/devnet-contract.ts",
-    "hrdf": "tsx src/hrdf/main.ts"
+    "devnet:contract": "TEST_SETUP_FILE=../ui/e2e/.devnet.json ADMIN_SECRET_FILE=../ui/e2e/.admin-secret.txt tsx src/deploy.ts",
+    "hrdf": "tsx src/hrdf/main.ts",
+    "deploy": "tsx src/deploy.ts"
   },
   "exports": {
     ".": "./src/index.ts",
