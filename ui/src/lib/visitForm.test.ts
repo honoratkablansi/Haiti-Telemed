@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EXAMPLE_VISIT, PSEUDONYM, VISIT_FIELDS } from "../test/fixtures";
-import { checkVisit, emptyVisit, readValue, warningsOf } from "./visitForm";
+import { checkVisit, emptyVisit, readValue, today, warningsOf } from "./visitForm";
 
 const { fields, limits } = VISIT_FIELDS;
 const spec = (key: string) => {
@@ -19,7 +19,9 @@ describe("the visit form", () => {
   });
 
   it("lists every field to correct in an empty form", () => {
-    const problems = checkVisit(emptyVisit(), "", fields, limits, "2026-11-01");
+    // The empty form's date is today, so check it against today: a fixed date here made the test
+    // fail from the next day on, when the default date became "in the future".
+    const problems = checkVisit(emptyVisit(), "", fields, limits, today());
     expect(problems.patientRef).toBe("required");
     expect(problems.localId).toBe("required");
     expect(problems.sex).toBe("required");
