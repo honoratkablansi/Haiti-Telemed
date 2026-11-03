@@ -1,8 +1,10 @@
 # Screenshots of the production page
 
-The production page ([PREPROD_UI.md](PREPROD_UI.md)), captured from the built page on the local devnet while every party goes through the whole flow with real proofs. The administrator's, the clinic's and the researcher's pages are shown at desktop size. The patient's are shown both on a phone and on a computer: a patient can go through the whole process on either. Two patients take part, one on each, and the researcher reads a yes from one and a no from the other. The same journey, step by step and from a computer only, is in [UX_FLOW.md](UX_FLOW.md). **Every value is synthetic.**
+The production page ([PREPROD_UI.md](PREPROD_UI.md)) in its web-app design ([PREPROD_WEB_APP_DESIGN.md](PREPROD_WEB_APP_DESIGN.md)), captured from the built page on the local devnet while every party goes through the whole flow with real proofs. The administrator's, the clinic's and the researcher's pages are shown at desktop size. The patient's are shown both on a phone and on a computer: a patient can go through the whole process on either. Two patients take part, one on each, and the researcher reads a yes from one and a no from the other. The same journey, step by step and from a computer only, is in [UX_FLOW.md](UX_FLOW.md). **Every value is synthetic.**
 
 The wallet shown is the tests' stand-in, which answers the DApp Connector as Lace would. On Preprod it would be Lace.
+
+Every page has the same layout: the header with the network and the wallet, the parties' tabs, then two columns. On the left, what the person fills in, ending with one main button (Ctrl+Enter, ⌘+Enter on a Mac). On the right, what happened: each stage with who did it and how long it took, an inspector with what went public, what stayed private and the transaction, and the party's recent activity. On a phone the columns stack.
 
 To take them again, with the devnet running (README, steps 4 and 5):
 
@@ -39,11 +41,11 @@ The images go to `doc/screenshots/`; the test is `ui/e2e/screenshots.spec.ts`.
 
 ![The administrator imports the secret](screenshots/03-admin-import-secret.png)
 
-**Registering a clinic,** while the proof is being made. The choice of prover is above: the device by default, the wallet, or HRDF's proving service, with what each means for the private inputs.
+**Registering a clinic,** while the proof is being made. The stages are on the right, the one in progress with its elapsed time. The choice of prover is on the left: the device by default, the wallet, or HRDF's proving service, with what the chosen one means for the private inputs.
 
 ![The administrator registers a clinic, proving](screenshots/04a-admin-proving.png)
 
-**After registering the clinic and opening a study.** The time each stage took is shown. The clinic's name stays in this browser; the ledger keeps only a hash of its ID. The study and its rule are public.
+**After registering the clinic and opening a study.** Each stage shows how long it took; the inspector shows what the action made public. The clinic's name stays in this browser; the ledger keeps only a hash of its ID. The study and its rule are public.
 
 ![The administrator's clinics and studies](screenshots/04b-admin-clinic-and-study.png)
 
@@ -53,15 +55,15 @@ The images go to `doc/screenshots/`; the test is `ui/e2e/screenshots.spec.ts`.
 
 ![The clinic sets up](screenshots/05-clinic-setup.png)
 
-**Its ID, to give the administrator,** as a QR code and text. It isn't registered yet.
+**Its ID, to give the administrator,** as a QR code and text, with a copy button. The rows above show the wallet and that it isn't registered yet.
 
 ![The clinic's ID, not registered yet](screenshots/06-clinic-id-not-registered.png)
 
-**The visit form,** in the order of the consultation: the patient's pseudonym from their card, the patient (nurse), triage, labs and the doctor's notes.
+**The visit form,** in the order of the consultation, in sections that fold: the patient (nurse) with the pseudonym from their card, triage, labs and the doctor's notes. Each section says whether it is filled in, done, or has fields to correct.
 
 ![The visit form](screenshots/07-clinic-visit-form.png)
 
-**The review before recording:** every value with its unit, warnings for unusual values, and what becomes public: one salted commitment.
+**The review before recording,** beside the form: every value with its unit, warnings for unusual values, and what becomes public: one salted commitment.
 
 ![The review of the visit](screenshots/08-clinic-review.png)
 
@@ -83,7 +85,11 @@ The images go to `doc/screenshots/`; the test is `ui/e2e/screenshots.spec.ts`.
 
 ![The visit received](screenshots/12-patient-visit-added-phone.png)
 
-**Consenting to the study,** with the choice of who pays: HRDF is suggested.
+**While the consent is proved,** what happened slides up from the bottom of the screen, so the stages stay in view during a long proof. When it is done, it folds down to a "Show what happened" handle.
+
+![The stages in a bottom sheet on a phone](screenshots/13a-patient-proving-sheet-phone.png)
+
+**Consented,** with the choice of who proves and who pays: HRDF is suggested.
 
 ![The patient consents](screenshots/13-patient-consent-phone.png)
 
@@ -133,11 +139,11 @@ A second patient goes through the same process on a computer, with its webcam. N
 
 ## Researcher (FIU)
 
-**A new request,** with its code as a QR code and text for the patient.
+**A new request,** with its code as a QR code and text for the patient. Below, the drop zone for a patient's proof file.
 
 ![The researcher's request](screenshots/16-researcher-request.png)
 
-**Both patients' proof files paid, and the answers:** each request's answer read from the ledger, with the participant's pseudonym for the study: yes twice for the patient on the phone, no twice for the patient on the computer. Then the totals.
+**Both patients' proof files paid, and the answers:** each request's answer read from the ledger, with the participant's pseudonym for the study: yes twice for the patient on the phone, no twice for the patient on the computer, with the totals above them. The drop zone said what the last file held before paying it: one answer, for this contract.
 
 ![The researcher's answers](screenshots/17-researcher-answers.png)
 

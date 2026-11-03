@@ -11,6 +11,7 @@ export default function HomePage({ settings }: { settings: Settings }) {
   const { t } = useProdT();
   return (
     <>
+      <h1 className="title">{t("home.title")}</h1>
       <section className="section" aria-labelledby="network-heading">
         <p id="network-heading" className="lede">
           {t("network.label")} <strong>{t(`network.${settings.networkId}`)}</strong>

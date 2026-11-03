@@ -18,6 +18,7 @@ A redesign of the production page ([PREPROD_UI.md](PREPROD_UI.md)) as a web app,
 - [What the logic needs to report](#what-the-logic-needs-to-report)
 - [Testing](#testing)
 - [Steps](#steps)
+- [Progress](#progress)
 
 ## The inspiration
 
@@ -169,3 +170,34 @@ Each step has an issue in the "Web app redesign" milestone, with the problems me
 5. **The patient's page,** phone first, with the bottom sheet. (#36)
 6. **The clinic's page,** with the sectioned form and the review kept in view. (#37)
 7. **Accessibility, phones, tests and docs:** contrast and keyboard checks, the browser tests updated, the screenshots and the user journey taken again. (#38)
+
+## Progress
+
+**All seven steps are done**, merged into the `prepod-ui-web-app` branch. Each issue says what was done, how it was tested, and the problems met with how they were fixed.
+
+| Step | Issue | State |
+| --- | --- | --- |
+| 1. Design tokens and the shell | #32 | Done |
+| 2. The components | #33 | Done |
+| 3. What the logic reports | #34 | Done |
+| 4. The researcher's and the administrator's pages | #35 | Done |
+| 5. The patient's page | #36 | Done |
+| 6. The clinic's page | #37 | Done |
+| 7. Accessibility, phones, tests and docs | #38 | Done |
+
+**Tests**, on 3 November 2026:
+- `npm run check`: 44 contract, 89 backend and 152 UI tests pass.
+- Browser tests on a freshly deployed devnet contract (`SCREENSHOTS=1 npm run test:browser:devnet`): 31 passed and 2 opt-in tests were skipped. The researcher's test stalled once (below) and passed when run again on its own.
+- **New browser checks:**
+  - `e2e/accessibility.spec.ts`: every page on a phone and on a computer, in both themes; the keyboard alone, with a visible focus on each control; the parties' tabs; reduced motion.
+  - The administrator's test opens a study with Ctrl/⌘+Enter, has its payment fail once, and pays it with Retry, without proving again.
+  - The patient's test runs on a phone and checks the bottom sheet. The end-to-end test takes a patient through on a computer.
+- [SCREENSHOTS.md](SCREENSHOTS.md) and [UX_FLOW.md](UX_FLOW.md) were taken again on a contract of their own.
+
+**Where it differs from the plan above:**
+- On a phone, the header wraps onto two lines instead of folding into a menu. The main button stays at the end of its form rather than at the bottom of the screen: the bottom of the screen is where the sheet slides up.
+- The bottom sheet opens when an action starts and folds when it ends. The person can't drag it; they open and close it with its handle.
+- The patient's copy at the clinic is still a list of radio buttons, not a segmented control: its options are too long for one line on a phone.
+
+**Still open:** an action has no time limit. In one full run, a patient's answer stalled before being paid, and the page kept waiting without saying so. It didn't happen again (#39).
+

@@ -369,6 +369,12 @@ button.pill:hover {
   border-radius: var(--radius-sm);
 }
 
+/* A control hidden in its label, such as a file input in a button: the label shows the focus. */
+label:has(> .visually-hidden:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
