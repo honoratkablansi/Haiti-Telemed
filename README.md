@@ -171,6 +171,8 @@ This stops the containers and deletes the devnet's data, so the next `npm run de
 
 The page that will run on Preprod, in each party's own browser, without the demo's backend. Its design and its 7 steps are in [doc/PREPROD_UI.md](doc/PREPROD_UI.md), and how to deploy it in [doc/PREPROD_DEPLOY.md](doc/PREPROD_DEPLOY.md). It checks its settings, connects a wallet through the DApp Connector, keeps secrets encrypted in the browser, and builds and proves the contract's calls on the device, with the wallet, or with a proving service. The administrator's page (`#/admin`) registers clinics and opens studies; the clinic's page (`#/clinic`) records visits and hands the patient their copy as a QR code or a file. The patient's page (`#/patient`) needs no wallet: it receives visits by camera or file, consents, and answers requests, paid by HRDF, by the researcher through a proof file, or by the patient's own wallet. HRDF's service (`CONTRACT_ADDRESS=… npm run hrdf -w backend`, see [doc/HRDF_SERVICE.md](doc/HRDF_SERVICE.md)) pays patients' fees up to a daily limit and lets a patient without a wallet read the ledger. The researcher's page (`#/researcher`) makes requests, reads the answers through the researcher's wallet, and pays for patients' proof files after checking them.
 
+Every page has the web-app layout ([doc/PREPROD_WEB_APP_DESIGN.md](doc/PREPROD_WEB_APP_DESIGN.md)): what the person fills in on the left, with one main button (Ctrl+Enter, ⌘+Enter on a Mac); on the right, each stage of the action with its time, what went public and what stayed private, and recent activity with Retry for a failed payment. It follows the system's light or night mode, and works with the keyboard alone and on a phone, where the stages slide up from the bottom during a proof. [Screenshots](doc/SCREENSHOTS.md).
+
 Its settings are fixed when it is built. Copy `ui/.env.example` to `ui/.env` and fill it in, or set the variables in the environment:
 
 ```sh
@@ -190,6 +192,8 @@ npm run test:browser:devnet       # with the devnet running (step 4 above) and t
                                   # deploys a test contract, then runs every test, proofs included,
                                   # and the whole flow end to end with its privacy check and timings
 MEASURE=1 DEVNET=1 npm run test:browser -w ui   # also times recording a visit proved on the device (about 10 minutes)
+npm run devnet:contract -w backend && SCREENSHOTS=1 DEVNET=1 npm run test:browser -w ui -- e2e/screenshots.spec.ts
+                                  # takes doc/screenshots/ again, on a contract of their own
 ```
 
 The production page serves the circuits' files and public parameters from `ui/prod/public/zk/` (38 MB), copied there by `npm run zk -w ui` before each build: it needs the proving keys from step 5.

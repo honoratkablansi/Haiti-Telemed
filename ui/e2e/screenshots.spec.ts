@@ -41,8 +41,14 @@ const visitWith = (glucose: string): Record<string, string> => ({
   creatinine: "1.12",
 });
 
-const shot = (page: Page, name: string, fullPage = true) =>
-  page.screenshot({ path: join(OUT, `${name}.png`), fullPage, animations: "disabled" });
+/**
+ * A whole page from its top: the result column stays in view as the page scrolls, so a page left
+ * scrolled down would show it lower than it is when the page opens.
+ */
+const shot = async (page: Page, name: string, fullPage = true) => {
+  if (fullPage) await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: join(OUT, `${name}.png`), fullPage, animations: "disabled" });
+};
 
 /** One 1920 × 1080 frame of YUV 4:2:0 video showing `text` as a QR code, for Chromium's fake camera. */
 function qrVideo(text: string, file: string) {
@@ -251,6 +257,11 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
       .filter({ hasText: study })
       .getByRole("button", { name: "I agree" })
       .click();
+    // While the proof is made, its stages slide up from the bottom of the phone's screen.
+    await expect(
+      onPhone.getByTestId("result-panel").locator('[data-state="active"]'),
+    ).toBeInViewport();
+    await shot(onPhone, "13a-patient-proving-sheet-phone", false);
     await expect(phoneConsents.getByTestId("action-done")).toBeVisible(PROOF);
     await shot(onPhone, "13-patient-consent-phone");
 

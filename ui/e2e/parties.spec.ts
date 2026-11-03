@@ -106,11 +106,21 @@ test.describe("the administrator's and the clinic's pages on the devnet", () => 
       await admin.getByRole("radio", { name: "Open a study" }).check();
       await admin.getByLabel("Study's name").fill(study);
       await admin.getByLabel("Glucose threshold").fill("140");
-      await admin.getByRole("button", { name: "Open the study" }).click();
-      await expect(admin.getByTestId("action-done")).toBeVisible(PROOF);
+      // With the keyboard: Ctrl+Enter (⌘+Enter on a Mac) from the last field. The wallet fails to
+      // pay this once: the proof is kept, and Retry in the activity pays it without proving again.
+      wallet.failNextPayment = true;
+      await admin.getByLabel("Glucose threshold").press("ControlOrMeta+Enter");
+      const activity = admin.getByRole("region", { name: "Recent activity" });
+      const failedRow = activity.getByTestId("activity-row").filter({ hasText: "failed" });
+      await expect(failedRow).toBeVisible(PROOF);
+      await expect(activity).toContainText("1 failed");
+      await failedRow.getByRole("button", { name: /Retry/ }).click();
       await expect(admin.getByTestId("admin-studies")).toContainText(
         `${study}: glucose at or above 140 mg/dL`,
+        PROOF,
       );
+      await expect(activity.getByTestId("activity-row").first()).toContainText("on the ledger");
+      await expect(activity.getByRole("button", { name: /Retry/ })).toHaveCount(0);
       // The same study again is stopped before anything is built.
       await admin.getByLabel("Study's name").fill(study);
       await admin.getByLabel("Glucose threshold").fill("150");

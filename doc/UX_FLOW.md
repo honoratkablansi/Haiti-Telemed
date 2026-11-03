@@ -4,6 +4,8 @@ How each person goes through the production page ([PREPROD_UI.md](PREPROD_UI.md)
 
 **All the screenshots here are from a computer**, including the patient's: a patient can use a laptop or a computer as well as a phone, and goes through exactly the same steps. The patient's screens on a phone are in [SCREENSHOTS.md](SCREENSHOTS.md). The screens were taken from the built page on the local devnet, with real proofs; the wallet shown is the tests' stand-in for Lace. **Every value is synthetic.**
 
+Every screen has the same layout ([PREPROD_WEB_APP_DESIGN.md](PREPROD_WEB_APP_DESIGN.md)): what the person fills in on the left, ending with one main button (Ctrl+Enter, ⌘+Enter on a Mac); what happened on the right: each stage with who did it and how long it took, what went public and what stayed private, and the party's recent activity.
+
 For the page's logic behind these screens (who proves, who pays, what the fee service checks), see the flowcharts in [PREPROD_UI_FLOW.md](PREPROD_UI_FLOW.md).
 
 ## Table of contents
@@ -112,11 +114,11 @@ The first time the patient opens their page, their browser makes their secret. T
 
 ## 5. The clinic records a visit
 
-**5a.** The visit form, in the order of the consultation: the pseudonym from the patient's card, then the patient (nurse), triage, labs and the doctor's notes. Each problem is shown on its field.
+**5a.** The visit form, in the order of the consultation, in sections that fold: the patient (nurse) with the pseudonym from their card, triage, labs and the doctor's notes. Each section says whether it is done or has fields to correct, and each problem is shown on its field.
 
 ![The visit form](screenshots/07-clinic-visit-form.png)
 
-**5b.** The review: every value with its unit, warnings for unusual values (the clinic can still record them), and what becomes public: one salted commitment.
+**5b.** The review, kept in view beside the form: every value with its unit, warnings for unusual values (the clinic can still record them), and what becomes public: one salted commitment.
 
 ![The review of the visit](screenshots/08-clinic-review.png)
 
@@ -134,7 +136,7 @@ The first time the patient opens their page, their browser makes their secret. T
 
 ![The visit received](screenshots/22-patient-computer-visit-added.png)
 
-**6c.** The patient consents to the study. They choose who makes the proof (their device by default) and who pays: HRDF is suggested, so nothing links their actions.
+**6c.** The patient consents to the study. They choose who makes the proof (their device by default) and who pays: HRDF is suggested, so nothing links their actions. On a phone, the stages slide up from the bottom while the proof is made ([SCREENSHOTS.md](SCREENSHOTS.md)).
 
 ![The patient consents](screenshots/23-patient-computer-consent.png)
 
@@ -175,4 +177,4 @@ Measured on the local devnet with this laptop ([PREPROD_UI.md](PREPROD_UI.md), s
 | 8c | A large proof only: the researcher pays later | About 25 s | About 9 minutes |
 | 9 | The payment, for each proof file | About 25 s | |
 
-While it waits, the page says which stage it is at: building the call, making the proof, paying, waiting for the ledger.
+While it waits, the page shows which stage it is at, and how long it has taken so far: building the call, making the proof, paying, waiting for the ledger. If the payment fails, the proof is kept: "Retry" in the recent activity pays it again without proving again.

@@ -173,6 +173,8 @@ Each step has an issue in the "Preprod UI" milestones, with the problems met and
 - `npm run check`: 44 contract, 89 backend and 109 UI tests pass;
 - `npm run test:browser:devnet`: 18 of 18 browser tests pass on a freshly deployed devnet contract, including the end-to-end run (step 7). They run the built page in Chromium with real proofs, in English and French. The device-timing test runs only with `MEASURE=1`, and the fixture capture only with `CAPTURE=1`; both passed when run.
 
+**The web-app redesign** ("Web app redesign" milestone, #32 to #38, on the `prepod-ui-web-app` branch) changed how every page looks and is laid out, not what it does. Each page puts what the person fills in on the left and what happened on the right: each stage with who did it and how long it took, what went public and what stayed private, and the party's recent activity, with Retry for a failed payment. On a phone the patient's stages slide up from the bottom during a proof. The design, its progress and its tests are in [PREPROD_WEB_APP_DESIGN.md](PREPROD_WEB_APP_DESIGN.md). After it, on 3 November 2026: `npm run check` passes 44 contract, 89 backend and 152 UI tests. The browser tests on a fresh devnet contract, now including accessibility checks on every page, passed 31, with 2 opt-in tests skipped. The researcher's test stalled once and passed when run again (#39).
+
 **What each page does:**
 
 | Page | Does |
