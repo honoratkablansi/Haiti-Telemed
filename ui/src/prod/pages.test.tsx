@@ -3,6 +3,8 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setLang } from "../lib/lang";
 import { parseRequestCode } from "../lib/requestCode";
+import { emptyVisit } from "../lib/visitForm";
+import { GROUP_FIELDS, sectionState, VisitFormFields } from "./components/VisitForm";
 import AdminPage from "./pages/AdminPage";
 import ClinicPage from "./pages/ClinicPage";
 import ResearcherPage, { requestCodeOf } from "./pages/ResearcherPage";
@@ -107,5 +109,49 @@ describe("reading the ledger", () => {
     } finally {
       globalThis.fetch = original;
     }
+  });
+});
+
+describe("the clinic's form, in sections", () => {
+  const noop = () => {};
+
+  it("shows one section on its own, its legend kept for screen readers, in French", () => {
+    act(() => setLang("fr"));
+    render(
+      <VisitFormFields
+        only="labs"
+        input={emptyVisit()}
+        setInput={noop}
+        patientRef=""
+        setPatientRef={noop}
+        problems={{ glucose: "notANumber" }}
+      />,
+    );
+    expect(screen.getByRole("group", { name: "3. Analyses" })).toBeTruthy();
+    expect(screen.getByText("3. Analyses").className).toBe("visually-hidden");
+    expect(screen.getByLabelText(/Glycémie/).getAttribute("aria-invalid")).toBe("true");
+    // Nothing from the other sections.
+    expect(screen.queryByLabelText(/Fréquence cardiaque/)).toBeNull();
+    expect(document.getElementById("f-patientRef")).toBeNull();
+  });
+
+  it("tells each section to fill in, done, or with fields to correct", () => {
+    const input = emptyVisit();
+    expect(sectionState("patient", input, "", {})).toBe("toFill");
+    expect(sectionState("doctor", input, "", {})).toBe("done");
+    const patient = {
+      ...input,
+      patient: { localId: "AQ-1", age: "40", sex: "F", language: "ht" },
+    };
+    expect(sectionState("patient", patient, "ab".repeat(32), {})).toBe("done");
+    const labs = Object.fromEntries(GROUP_FIELDS.labs.map((k) => [k, "1"]));
+    expect(sectionState("labs", { ...input, values: labs }, "", {})).toBe("done");
+    expect(
+      sectionState("labs", { ...input, values: labs }, "", {
+        glucose: "notANumber",
+        hdl: "tooManyDecimals",
+        age: "required",
+      }),
+    ).toBe(2);
   });
 });

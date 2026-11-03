@@ -721,3 +721,55 @@ kbd {
     padding-bottom: 5rem;
   }
 }
+
+/* ---------- The clinic's form, in sections that fold ---------- */
+
+.form-section {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.form-section + .form-section {
+  margin-top: var(--space-3);
+}
+
+.form-section__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--hit);
+  padding: var(--space-2) var(--space-4);
+  cursor: pointer;
+  list-style: none;
+}
+
+.form-section__summary::-webkit-details-marker {
+  display: none;
+}
+
+.form-section__summary::before {
+  content: "▸";
+  color: var(--muted);
+  transition: transform var(--motion);
+}
+
+.form-section[open] > .form-section__summary::before {
+  transform: rotate(90deg);
+}
+
+.form-section__title {
+  flex: 1;
+  font-weight: 600;
+}
+
+.form-section__body {
+  padding: 0 var(--space-4) var(--space-4);
+}
+
+.form-section__body .form-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

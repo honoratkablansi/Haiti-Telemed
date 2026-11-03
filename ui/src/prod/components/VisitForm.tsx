@@ -11,6 +11,38 @@ export const FORM_LIMITS = {
   languages: [...LIMITS.languages],
 };
 
+/** The form's sections, in the order of the consultation. */
+export type FormGroup = "patient" | "triage" | "labs" | "doctor";
+
+/** The fields of each section, in the order of the consultation. */
+export const GROUP_FIELDS: Record<FormGroup, readonly string[]> = {
+  patient: ["patientRef", "localId", "age", "sex", "language", "visitDate"],
+  triage: FORM_FIELDS.filter((f) => f.group === "triage").map((f) => f.key),
+  labs: FORM_FIELDS.filter((f) => f.group === "labs").map((f) => f.key),
+  doctor: ["ecg", "otoscope"],
+};
+
+/**
+ * Where a section stands: the number of its fields to correct, once checked, otherwise whether it
+ * is filled in. The doctor's notes are optional, so that section is always done.
+ */
+export function sectionState(
+  group: FormGroup,
+  input: VisitInput,
+  patientRef: string,
+  problems: Record<string, Problem>,
+): "done" | "toFill" | number {
+  const wrong = GROUP_FIELDS[group].filter((k) => problems[k]).length;
+  if (wrong > 0) return wrong;
+  if (group === "doctor") return "done";
+  const p = input.patient;
+  const values =
+    group === "patient"
+      ? [patientRef, p.localId, p.age, p.sex, p.language, input.visitDate]
+      : GROUP_FIELDS[group].map((k) => input.values[k] ?? "");
+  return values.every((v) => v.trim() !== "") ? "done" : "toFill";
+}
+
 type InputProps = {
   id: string;
   "aria-invalid": true | undefined;
@@ -19,7 +51,8 @@ type InputProps = {
 
 /**
  * The clinic's visit form: the patient (nurse), triage, labs and the doctor's notes. Each problem
- * is shown on its field, for screen readers too.
+ * is shown on its field, for screen readers too. With `only`, just that section, for a page that
+ * shows each section on its own (its title then comes from the page).
  */
 export function VisitFormFields({
   input,
@@ -27,12 +60,14 @@ export function VisitFormFields({
   patientRef,
   setPatientRef,
   problems,
+  only,
 }: {
   input: VisitInput;
   setInput: (f: (v: VisitInput) => VisitInput) => void;
   patientRef: string;
   setPatientRef: (v: string) => void;
   problems: Record<string, Problem>;
+  only?: FormGroup;
 }) {
   const { t } = useProdT();
   const { lang } = useProdT();
@@ -74,6 +109,9 @@ export function VisitFormFields({
   };
   const setPatient = (key: keyof VisitInput["patient"], value: string) =>
     setInput((v) => ({ ...v, patient: { ...v.patient, [key]: value } }));
+  const shown = (group: FormGroup) => !only || only === group;
+  // Each section keeps its legend for screen readers; the page shows the title when it gives one.
+  const legend = only ? "visually-hidden" : "heading-sm";
   const measured = (f: (typeof FORM_FIELDS)[number]) =>
     field(
       f.key,
@@ -95,103 +133,111 @@ export function VisitFormFields({
 
   return (
     <>
-      <fieldset className="form-group">
-        <legend className="heading-sm">{t("visit.group.patient")}</legend>
-        <p className="hint">{t("visit.pseudonymHint")}</p>
-        {field("patientRef", t("visit.pseudonym"), (props) => (
-          <input
-            {...props}
-            className="input--wide"
-            autoComplete="off"
-            spellCheck={false}
-            value={patientRef}
-            onChange={(e) => setPatientRef(e.target.value)}
-          />
-        ))}
-        <div className="field-grid">
-          {field("localId", t("visit.localId"), (props) => (
+      {shown("patient") && (
+        <fieldset className="form-group">
+          <legend className={legend}>{t("visit.group.patient")}</legend>
+          <p className="hint">{t("visit.pseudonymHint")}</p>
+          {field("patientRef", t("visit.pseudonym"), (props) => (
             <input
               {...props}
+              className="input--wide"
               autoComplete="off"
-              value={input.patient.localId}
-              onChange={(e) => setPatient("localId", e.target.value)}
+              spellCheck={false}
+              value={patientRef}
+              onChange={(e) => setPatientRef(e.target.value)}
             />
           ))}
-          {field("age", t("visit.age"), (props) => (
-            <input
-              {...props}
-              inputMode="numeric"
-              autoComplete="off"
-              value={input.patient.age}
-              onChange={(e) => setPatient("age", e.target.value)}
-            />
-          ))}
-          {field("sex", t("visit.sex"), (props) => (
-            <select
-              {...props}
-              value={input.patient.sex}
-              onChange={(e) => setPatient("sex", e.target.value)}
-            >
-              <option value="">—</option>
-              <option value="F">{t("visit.sex.F")}</option>
-              <option value="M">{t("visit.sex.M")}</option>
-            </select>
-          ))}
-          {field("language", t("visit.language"), (props) => (
-            <select
-              {...props}
-              value={input.patient.language}
-              onChange={(e) => setPatient("language", e.target.value)}
-            >
-              <option value="">—</option>
-              <option value="ht">{t("visit.language.ht")}</option>
-              <option value="fr">{t("visit.language.fr")}</option>
-            </select>
-          ))}
-          {field("visitDate", t("visit.date"), (props) => (
-            <input
-              {...props}
-              type="date"
-              value={input.visitDate}
-              onChange={(e) => {
-                const value = e.target.value;
-                setInput((v) => ({ ...v, visitDate: value }));
-              }}
-            />
-          ))}
-        </div>
-      </fieldset>
+          <div className="field-grid">
+            {field("localId", t("visit.localId"), (props) => (
+              <input
+                {...props}
+                autoComplete="off"
+                value={input.patient.localId}
+                onChange={(e) => setPatient("localId", e.target.value)}
+              />
+            ))}
+            {field("age", t("visit.age"), (props) => (
+              <input
+                {...props}
+                inputMode="numeric"
+                autoComplete="off"
+                value={input.patient.age}
+                onChange={(e) => setPatient("age", e.target.value)}
+              />
+            ))}
+            {field("sex", t("visit.sex"), (props) => (
+              <select
+                {...props}
+                value={input.patient.sex}
+                onChange={(e) => setPatient("sex", e.target.value)}
+              >
+                <option value="">—</option>
+                <option value="F">{t("visit.sex.F")}</option>
+                <option value="M">{t("visit.sex.M")}</option>
+              </select>
+            ))}
+            {field("language", t("visit.language"), (props) => (
+              <select
+                {...props}
+                value={input.patient.language}
+                onChange={(e) => setPatient("language", e.target.value)}
+              >
+                <option value="">—</option>
+                <option value="ht">{t("visit.language.ht")}</option>
+                <option value="fr">{t("visit.language.fr")}</option>
+              </select>
+            ))}
+            {field("visitDate", t("visit.date"), (props) => (
+              <input
+                {...props}
+                type="date"
+                value={input.visitDate}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setInput((v) => ({ ...v, visitDate: value }));
+                }}
+              />
+            ))}
+          </div>
+        </fieldset>
+      )}
 
-      <fieldset className="form-group">
-        <legend className="heading-sm">{t("visit.group.triage")}</legend>
-        <div className="field-grid">
-          {FORM_FIELDS.filter((f) => f.group === "triage").map(measured)}
-        </div>
-      </fieldset>
+      {shown("triage") && (
+        <fieldset className="form-group">
+          <legend className={legend}>{t("visit.group.triage")}</legend>
+          <div className="field-grid">
+            {FORM_FIELDS.filter((f) => f.group === "triage").map(measured)}
+          </div>
+        </fieldset>
+      )}
 
-      <fieldset className="form-group">
-        <legend className="heading-sm">{t("visit.group.labs")}</legend>
-        <div className="field-grid">
-          {FORM_FIELDS.filter((f) => f.group === "labs").map(measured)}
-        </div>
-      </fieldset>
+      {shown("labs") && (
+        <fieldset className="form-group">
+          <legend className={legend}>{t("visit.group.labs")}</legend>
+          <div className="field-grid">
+            {FORM_FIELDS.filter((f) => f.group === "labs").map(measured)}
+          </div>
+        </fieldset>
+      )}
 
-      <fieldset className="form-group">
-        <legend className="heading-sm">{t("visit.group.doctor")}</legend>
-        {(["ecg", "otoscope"] as const).map((note) =>
-          field(note, t(`visit.${note}`), (props) => (
-            <textarea
-              {...props}
-              rows={2}
-              value={input.notes[note]}
-              onChange={(e) => {
-                const value = e.target.value;
-                setInput((v) => ({ ...v, notes: { ...v.notes, [note]: value } }));
-              }}
-            />
-          )),
-        )}
-      </fieldset>
+      {shown("doctor") && (
+        <fieldset className="form-group">
+          <legend className={legend}>{t("visit.group.doctor")}</legend>
+          {(["ecg", "otoscope"] as const).map((note) =>
+            field(note, t(`visit.${note}`), (props) => (
+              <textarea
+                {...props}
+                rows={2}
+                value={input.notes[note]}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setInput((v) => ({ ...v, notes: { ...v.notes, [note]: value } }));
+                }}
+              />
+            )),
+          )}
+        </fieldset>
+      )}
     </>
   );
 }
