@@ -126,10 +126,14 @@ test.describe("the patient's page on the devnet", () => {
     const video = join(profile, "..", `${profile.split("/").pop()}-qr.y4m`);
     let patient: BrowserContext | null = null;
 
-    // The patient's browser, kept on disk so it keeps its vault when restarted with a camera.
+    // The patient's browser, on a phone (the end-to-end test goes through on a computer), kept on
+    // disk so it keeps its vault when restarted with a camera.
     const openPatient = async (camera: string | null) => {
       const context = await playwright.chromium.launchPersistentContext(profile, {
         baseURL: BASE,
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
         acceptDownloads: true,
         permissions: camera ? ["camera"] : [],
         args: camera
@@ -226,7 +230,20 @@ test.describe("the patient's page on the devnet", () => {
       const row = consents.getByRole("listitem").filter({ hasText: study });
       await expect(page.getByRole("radio", { name: /^HRDF/ }).first()).toBeChecked();
       await row.getByRole("button", { name: "J'accepte" }).click();
+      // On a phone, the stages slide up from the bottom and stay in view during the proof.
+      const sheet = page.getByTestId("result-panel");
+      const stages = sheet.getByRole("list", { name: "Ce qui s'est passé" });
+      await expect(sheet).toHaveCSS("position", "fixed");
+      await expect(stages).toBeInViewport();
+      await expect(stages.locator('[data-state="active"]')).toBeInViewport();
       await expect(consentRegion.getByTestId("action-done")).toBeVisible(PROOF);
+      // Done, the sheet folds down to its handle; opened, it shows what went public.
+      await expect(stages).toBeHidden();
+      await page.getByRole("button", { name: "Voir ce qui s'est passé" }).click();
+      await expect(stages).toBeInViewport();
+      await expect(sheet.getByRole("tab", { name: /Public/ })).toBeVisible();
+      await page.getByRole("button", { name: "Masquer" }).click();
+      await expect(stages).toBeHidden();
       await expect(row).toContainText("Consentement donné.");
 
       // 6. Answer a request, paid by HRDF: the researcher reads yes.

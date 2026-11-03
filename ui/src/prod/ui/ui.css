@@ -637,3 +637,87 @@ kbd {
     position: static;
   }
 }
+
+/* ---------- A row of buttons, and the patient's result as a bottom sheet ---------- */
+
+.actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.activity__row--wide {
+  grid-template-columns: auto 1fr;
+}
+
+.activity__row--wide .activity__label {
+  white-space: normal;
+}
+
+.sheet__handle {
+  display: none;
+}
+
+@media (max-width: 40rem) {
+  /* Targets a finger can hit: at least 44 px. */
+  .bracketed,
+  .button,
+  .segmented__option,
+  .tabs a {
+    min-height: var(--hit);
+  }
+
+  /*
+    While an action runs or after it, its result slides up from the bottom of the screen, so the
+    stepper stays in view during a long proof. The handle folds it down to a single line.
+  */
+  .workspace__result.sheet {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 10;
+    max-height: 70vh;
+    overflow-y: auto;
+    padding: var(--space-3) var(--space-4) var(--space-6);
+    background: var(--surface);
+    border-top: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    box-shadow: 0 -0.5rem 1.5rem rgb(0 0 0 / 0.35);
+    transition: transform var(--motion);
+  }
+
+  .workspace__result.sheet--closed > :not(.sheet__handle) {
+    display: none;
+  }
+
+  .sheet__handle {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    min-height: var(--hit);
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+
+  .sheet__handle::before {
+    content: "";
+    position: absolute;
+    top: var(--space-2);
+    left: 50%;
+    width: 2.5rem;
+    height: 0.25rem;
+    margin-left: -1.25rem;
+    border-radius: var(--pill);
+    background: var(--border-strong);
+  }
+
+  /* Room under the page for the sheet's folded line. */
+  .workspace:has(.sheet) {
+    padding-bottom: 5rem;
+  }
+}
