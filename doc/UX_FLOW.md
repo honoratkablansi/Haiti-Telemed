@@ -74,7 +74,7 @@ flowchart TB
 
 ## 1. Opening the page
 
-The home page shows the network and the contract, the reminder that the data must be synthetic, and a link to each party's page. It also shows whether this browser can keep secrets: each party's secret is made and kept in their own browser, encrypted.
+The home page opens on the project's name and what it does in one sentence, with two ways in: a patient goes straight to their page, and the others choose who they are. Below are the reminder that the data must be synthetic, a link to each party's page, and the network and the contract. It also shows whether this browser can keep secrets: each party's secret is made and kept in their own browser, encrypted.
 
 ![The home page](screenshots/01-home.png)
 
