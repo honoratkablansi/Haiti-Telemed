@@ -118,7 +118,7 @@ In `ui/src/prod/components/`, each with unit tests:
 
 | Page | Left: compose | Right: result |
 | --- | --- | --- |
-| **Home** | The party cards, and the network | What this browser holds: the vault (entries), the wallet |
+| **Home** | A minimalist hero (#40): one giant word, one line, one sentence and two overlapping pill buttons, on soft colour blurs. Then the party cards | What this browser holds: the network, the wallet, the vault |
 | **Administrator** | Field rows: wallet, secret. An action picker, **Register a clinic** or **Open a study**, then its fields | The stepper and inspector; recent activity: clinics registered, studies opened |
 | **Clinic** | Field rows: wallet, site, the clinic's ID as a `QrTile`. The visit form in collapsible sections (Patient, Triage, Labs, Doctor), each marked done or to correct | Kept in view while the form scrolls: the review (values, warnings, what becomes public), then the stepper, then the patient's copy (QR code or file); recent visits |
 | **Patient** | Their card as a `QrTile`. The actions as cards: **Receive a visit** (scan or file), **Consents** (one row per study), **Answer a request** (code or scan, the study asking, the visit used). Who proves and who pays as `Segmented`, with a privacy hint on each ("HRDF · unlinkable", "Own wallet · links your pseudonyms") | The stepper; the inspector, whose Public tab says what the researcher learns (yes or no); recent activity, with proof files waiting for the researcher |

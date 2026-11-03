@@ -27,7 +27,7 @@ The images go to `doc/screenshots/`; the test is `ui/e2e/screenshots.spec.ts`.
 
 ## Home
 
-**Before connecting a wallet.** The network and the contract, the reminder that the data must be synthetic, a link to each party's page, the wallet found in the browser, and the browser's encrypted storage.
+**Before connecting a wallet.** A minimalist hero on soft colour blurs: the name, what the project does in one sentence, two pill buttons (the patient's page, or choosing who you are), and the reminder that the data must be synthetic. Below, a link to each party's page; then this browser: the network and the contract, the wallet found in it, and its encrypted storage.
 
 ![The home page](screenshots/01-home.png)
 
@@ -153,6 +153,6 @@ A second patient goes through the same process on a computer, with its webcam. N
 
 ![The patient's page in French](screenshots/18-patient-french-phone.png)
 
-**Night mode,** from the light / night switch or the system's setting.
+**Night mode,** from the light / night switch or the system's setting. The colour blurs are fainter, so the text keeps its contrast.
 
 ![The home page in night mode](screenshots/19-home-night-mode.png)

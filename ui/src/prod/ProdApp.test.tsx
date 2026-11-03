@@ -110,6 +110,32 @@ describe("production page", () => {
     ]);
   });
 
+  it("opens on the hero: the name, the title's line, and the two ways in", () => {
+    render(<ProdApp settings={settings} />);
+    const title = screen.getByRole("heading", { level: 1 });
+    expect(title.textContent).toBe(
+      "TelesphorosDiabetes research, with patients' records kept private",
+    );
+    expect(screen.getByRole("link", { name: /Open my patient page/ }).getAttribute("href")).toBe(
+      "#/patient",
+    );
+    // The second goes to the parties, and takes the keyboard's focus with it.
+    fireEvent.click(screen.getByRole("button", { name: "Choose who you are" }));
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Who are you?" }));
+    expect(screen.getByRole("note").textContent).toContain("Synthetic data only");
+  });
+
+  it("says it all in French too", () => {
+    act(() => setLang("fr"));
+    render(<ProdApp settings={settings} />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain(
+      "La recherche sur le diabète",
+    );
+    expect(screen.getByRole("link", { name: /Ouvrir ma page patient/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Choisir qui vous êtes" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Ce navigateur" })).toBeTruthy();
+  });
+
   it("says when this browser can't keep secrets", async () => {
     vi.stubGlobal("indexedDB", undefined);
     render(<ProdApp settings={settings} />);

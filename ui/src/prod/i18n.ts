@@ -111,6 +111,11 @@ const en = {
   "clinic.section.toFill": "To fill in",
   "clinic.section.toCorrect": "To correct: {count}",
   "home.title": "Diabetes research, with patients' records kept private",
+  "home.hero":
+    "A clinic records a visit, a patient proves only what a study asks, and a researcher learns yes or no. Nothing else leaves the patient's device.",
+  "home.cta.patient": "Open my patient page",
+  "home.cta.parties": "Choose who you are",
+  "home.browser": "This browser",
   "nav.label": "Pages",
   "network.label": "Network:",
   "network.preprod": "Preprod, a public test network",
@@ -554,6 +559,11 @@ const fr: Record<ProdKey, string> = {
   "clinic.section.toFill": "À remplir",
   "clinic.section.toCorrect": "À corriger : {count}",
   "home.title": "La recherche sur le diabète, sans dévoiler les dossiers des patients",
+  "home.hero":
+    "Une clinique enregistre une consultation, un patient prouve seulement ce qu'une étude demande, et un chercheur apprend oui ou non. Rien d'autre ne quitte l'appareil du patient.",
+  "home.cta.patient": "Ouvrir ma page patient",
+  "home.cta.parties": "Choisir qui vous êtes",
+  "home.browser": "Ce navigateur",
   "nav.label": "Pages",
   "network.label": "Réseau :",
   "network.preprod": "Preprod, un réseau de test public",

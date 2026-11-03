@@ -51,11 +51,19 @@
   --width: 72rem;
   --motion: 160ms;
 
+  /* The home page's soft colour blurs: faint in night mode, so text keeps its contrast. */
+  --glow-mint: rgb(52 211 153 / 0.16);
+  --glow-coral: rgb(251 113 133 / 0.14);
+  --glow-sun: rgb(250 204 21 / 0.08);
+
   color-scheme: dark;
 }
 
 :root[data-theme="light"] {
   --bg: #ffffff;
+  --glow-mint: rgb(110 231 183 / 0.45);
+  --glow-coral: rgb(253 164 175 / 0.4);
+  --glow-sun: rgb(253 224 71 / 0.3);
   --surface: #f6f6f7;
   --surface-2: #ececef;
   --border: #e1e1e5;
@@ -701,5 +709,213 @@ label:has(> .visually-hidden:focus-visible) {
   .kv--grid > div {
     grid-template-columns: 1fr;
     gap: var(--space-1);
+  }
+}
+
+/* ---------- The home page: a minimalist hero on soft colour blurs ---------- */
+
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  padding: var(--space-10) var(--space-4) var(--space-8);
+  margin: 0 0 var(--space-8);
+  text-align: center;
+}
+
+.hero__art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  /* Fade out towards the hero's edges, so the blurs never end on a hard line. */
+  mask-image: radial-gradient(ellipse at center, #000 45%, transparent 75%);
+}
+
+.hero__blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(3.5rem);
+}
+
+.hero__blob--mint {
+  width: 18rem;
+  height: 18rem;
+  left: -5rem;
+  bottom: -6rem;
+  background: var(--glow-mint);
+}
+
+.hero__blob--coral {
+  width: 20rem;
+  height: 20rem;
+  right: -6rem;
+  top: 10%;
+  background: var(--glow-coral);
+}
+
+.hero__blob--sun {
+  width: 26rem;
+  height: 12rem;
+  left: 50%;
+  top: 12%;
+  margin-left: -13rem;
+  background: var(--glow-sun);
+}
+
+.hero__ring {
+  position: absolute;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+}
+
+.hero__ring--left {
+  width: 9rem;
+  height: 9rem;
+  left: -3rem;
+  top: 18%;
+}
+
+.hero__ring--right {
+  width: 14rem;
+  height: 14rem;
+  right: -5rem;
+  bottom: -5rem;
+}
+
+.hero__title {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.hero__word {
+  font-size: clamp(2.4rem, 10.5vw, 6.5rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+  overflow-wrap: normal;
+}
+
+.hero__line {
+  font-size: clamp(1.1rem, 3.2vw, 1.6rem);
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--muted);
+  max-width: 34ch;
+  justify-self: center;
+}
+
+.hero__lede {
+  color: var(--muted);
+  max-width: 52ch;
+  margin: 0;
+}
+
+/* Two outlined pills that overlap a little, read as one control. */
+.pill-pair {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: var(--space-2);
+}
+
+.pill-pair__first,
+.pill-pair__second {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--hit);
+  padding: 0 var(--space-6);
+  border: 1px solid var(--text);
+  border-radius: var(--pill);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background var(--motion),
+    color var(--motion);
+}
+
+.pill-pair__second {
+  margin-left: -0.75rem;
+  border-color: var(--border-strong);
+}
+
+.pill-pair__first {
+  z-index: 1;
+}
+
+.pill-pair__first:hover,
+.pill-pair__second:hover {
+  background: var(--text);
+  color: var(--bg);
+  z-index: 2;
+}
+
+.pill-pair__first:focus-visible,
+.pill-pair__second:focus-visible {
+  z-index: 3;
+}
+
+.hero__note {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+  max-width: 60ch;
+}
+
+.home-section {
+  margin: 0 0 var(--space-8);
+}
+
+.home-section .heading {
+  margin-bottom: var(--space-2);
+}
+
+.roles--outline .role {
+  background: transparent;
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.home-grid .section {
+  margin: 0;
+}
+
+@media (max-width: 40rem) {
+  .hero {
+    padding-top: var(--space-8);
+  }
+
+  /* The circles would cross the text on a phone; the blurs alone are enough there. */
+  .hero__ring {
+    display: none;
+  }
+
+  /* On a narrow screen the pills stack instead of overlapping. */
+  .pill-pair {
+    flex-direction: column;
+    gap: var(--space-2);
+    width: 100%;
+  }
+
+  .pill-pair__first,
+  .pill-pair__second {
+    justify-content: center;
+    margin-left: 0;
   }
 }
