@@ -196,6 +196,8 @@ npm run devnet:contract -w backend && SCREENSHOTS=1 DEVNET=1 npm run test:browse
                                   # takes doc/screenshots/ again, on a contract of their own
 ```
 
+The full devnet run takes about 40 minutes, almost all of it real proofs and payments made one after another: why, and how to make it shorter, is in [doc/BROWSER_TESTS_TIMING.md](doc/BROWSER_TESTS_TIMING.md).
+
 The production page serves the circuits' files and public parameters from `ui/prod/public/zk/` (38 MB), copied there by `npm run zk -w ui` before each build: it needs the proving keys from step 5.
 
 ---
