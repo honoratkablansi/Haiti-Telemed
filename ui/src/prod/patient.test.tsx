@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { visitFromInput } from "@telesphoros/backend/data/entry";
 import { newBundle } from "@telesphoros/backend/storage/bundle";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setLang } from "../lib/lang";
 import PayerChoice, { defaultPayer, payersFor } from "./PayerChoice";
@@ -113,5 +113,44 @@ describe("the patient's page", () => {
     expect((await screen.findByTestId("patient-visits")).textContent).toContain(
       "2026-10-01, Satellite clinic 1 : glycémie 95 mg/dL.",
     );
+  });
+
+  const study = "FIU diabetes 2026".padEnd(32, " ");
+  const studyHex = Buffer.from(study).toString("hex");
+  const code = `tsr1.${studyHex}.${"5a".repeat(32)}`;
+
+  it("reads a request, says why the answer would be refused, and warns before the own wallet", async () => {
+    render(<PatientPage settings={settings} />);
+    await screen.findByTestId("patient-ref");
+    fireEvent.change(screen.getByLabelText("Request code"), { target: { value: code } });
+    expect(screen.getByTestId("asked").textContent).toContain("FIU diabetes 2026");
+    // The footer says what is missing; the button waits for a visit.
+    expect(
+      screen.getByText(/You haven't consented to this study/).closest("[role=status]"),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Answer/ }).hasAttribute("disabled")).toBe(true);
+    // HRDF is suggested; the patient's own wallet comes with its warning.
+    // Each section has its own choice: look in the answer's.
+    const answerRegion = screen.getByRole("region", { name: "Answer a researcher" });
+    const answerPayer = within(answerRegion).getByRole("group", { name: "Who pays the fee?" });
+    expect(screen.queryByTestId("own-wallet-warning")).toBeNull();
+    fireEvent.click(within(answerPayer).getByRole("radio", { name: "My own wallet" }));
+    expect(screen.getByTestId("own-wallet-warning").textContent).toContain(
+      "links your pseudonyms across studies",
+    );
+    // Nothing has run: no sheet to show yet.
+    expect(screen.getByTestId("result-panel").className).not.toContain("sheet");
+  });
+
+  it("refuses what isn't a request code, in French", async () => {
+    act(() => setLang("fr"));
+    render(<PatientPage settings={settings} />);
+    await screen.findByTestId("patient-ref");
+    fireEvent.change(screen.getByLabelText("Code de demande"), { target: { value: "bonjour" } });
+    expect(screen.getByText("Ce n'est pas un code de demande.").getAttribute("role")).toBe("alert");
+    fireEvent.change(screen.getByLabelText("Code de demande"), { target: { value: code } });
+    expect(screen.getByTestId("asked").textContent).toContain("L'étude qui demande");
+    expect(screen.getByText(/Vous n'avez pas consenti/).closest("[role=status]")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Activité récente" })).toBeTruthy();
   });
 });
