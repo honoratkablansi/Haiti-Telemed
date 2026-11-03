@@ -128,6 +128,10 @@ test.describe("the administrator's and the clinic's pages on the devnet", () => 
       await expect(clinic.locator("#e-glucose")).toHaveText(
         "Saisissez un nombre, par exemple 36,6 ou 36.6.",
       );
+      // Each section of the form says where it stands: the labs have fields to correct.
+      const section = (title: string) => clinic.locator("summary").filter({ hasText: title });
+      await expect(section("3. Analyses")).toContainText("À corriger");
+      await expect(section("4. Médecin")).toContainText("Rempli");
       await clinic.locator("#f-patientRef").fill(patientRef);
       await clinic.locator("#f-localId").fill("AQ-0042");
       await clinic.locator("#f-age").fill("51");
@@ -138,6 +142,8 @@ test.describe("the administrator's and the clinic's pages on the devnet", () => 
         await clinic.locator(`#f-${key}`).fill(value);
       await clinic.locator("#f-ecg").fill("Rythme sinusal normal.");
       await clinic.getByRole("button", { name: "Vérifier la consultation" }).click();
+      for (const title of ["1. Patient", "2. Triage", "3. Analyses", "4. Médecin"])
+        await expect(section(title)).toContainText("Rempli");
       await expect(
         clinic.getByRole("heading", { name: /Vérifier la consultation avant/ }),
       ).toBeVisible();
