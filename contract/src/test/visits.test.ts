@@ -25,6 +25,14 @@ describe("clinics and visit commitments", () => {
     expect(ledger(sim.state).clinics.findPathForLeaf(clinic.clinicId)).toBeDefined();
   });
 
+  // Finding 5 of doc/CODE_REVIEW.md, fixed by #46.
+  it.fails("refuses to register the same clinic twice", () => {
+    by(sim, admin, "registerClinic", clinic.clinicId);
+    expect(() => by(sim, admin, "registerClinic", clinic.clinicId)).toThrow(
+      "clinic already registered",
+    );
+  });
+
   it("refuses to register a clinic for anyone but the administrator", () => {
     const mallory = new Party("Mallory");
     expect(() => by(sim, mallory, "registerClinic", mallory.clinicId)).toThrow(

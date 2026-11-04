@@ -31,6 +31,13 @@ describe("studies and consent", () => {
     expect(() => by(sim, admin, "createStudy", study, 1n)).toThrow("study already exists");
   });
 
+  // Finding 6 of doc/CODE_REVIEW.md, fixed by #47.
+  it.fails("refuses a study with a threshold of 0", () => {
+    expect(() => by(sim, admin, "createStudy", random(32), 0n)).toThrow(
+      "the threshold must be above 0",
+    );
+  });
+
   it("records consent under the patient's pseudonym for the study", () => {
     by(sim, patient, "grantConsent", study);
     expect(ledger(sim.state).consents.member(tag(patient, study))).toBe(true);
@@ -57,6 +64,12 @@ describe("studies and consent", () => {
     by(sim, patient, "revokeConsent", study);
     by(sim, patient, "grantConsent", study);
     expect(ledger(sim.state).consents.member(tag(patient, study))).toBe(true);
+  });
+
+  it("refuses to withdraw consent from a study that does not exist", () => {
+    expect(() => by(sim, patient, "revokeConsent", random(32))).toThrow(
+      "no active consent for this study",
+    );
   });
 
   it("does not let anyone else withdraw the patient's consent", () => {
