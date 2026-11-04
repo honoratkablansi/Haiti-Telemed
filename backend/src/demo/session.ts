@@ -108,6 +108,7 @@ export function renderReport(report: StepReport, lang: Lang): RenderedReport {
 /** The contract's refusal reasons that the demo explains. */
 const REASONS = [
   "not the administrator",
+  "clinic already registered",
   "study already exists",
   "not a registered clinic",
   "no active consent for this study",

@@ -66,6 +66,12 @@ export sealed ledger admin: Bytes<32>;
  */
 export ledger clinics: HistoricMerkleTree<10, Bytes<32>>;
 
+/**
+ * The same clinic IDs as a set, so a clinic can't be registered twice. They're public anyway:
+ * registering a clinic discloses its ID.
+ */
+export ledger clinicIds: Set<Bytes<32>>;
+
 /** Visit commitments. Each leaf hides the clinic, the patient and the record behind a salt. */
 export ledger visits: HistoricMerkleTree<20, Bytes<32>>;
 
@@ -159,6 +165,8 @@ constructor(adminHash: Bytes<32>) {
 /** The administrator registers a clinic by its clinic ID, which the clinic shares off-chain. */
 export circuit registerClinic(clinic: Bytes<32>): [] {
   assert(adminId(secretKey()) == admin, "not the administrator");
+  assert(!clinicIds.member(disclose(clinic)), "clinic already registered");
+  clinicIds.insert(disclose(clinic));
   clinics.insert(disclose(clinic));
 }
 
