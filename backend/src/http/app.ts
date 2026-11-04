@@ -332,7 +332,7 @@ export function createApp(state: AppState, dist: string) {
             code: requestCodeOf(r),
             study: r.study,
             at: r.at,
-            answer: await session.readAnswer(r.requestKey),
+            answer: await session.readAnswer(r),
           })),
         );
         return [200, { requests: requests.reverse() }];

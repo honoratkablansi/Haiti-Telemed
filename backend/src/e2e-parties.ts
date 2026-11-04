@@ -57,9 +57,10 @@ async function step(label: string, expect: string, run: () => Promise<string>) {
 const okOf = (r: Record<string, unknown>) => (r.ok ? "ok" : `refused: ${r.refusal}`);
 const answerOf = async (code: string) => {
   const { requests } = (await call("GET", "/api/researcher/requests")) as {
-    requests: { code: string; answer: { eligible: boolean } | null }[];
+    requests: { code: string; answer: { eligible: boolean } | "other study" | null }[];
   };
   const answer = requests.find((r) => r.code === code)?.answer;
+  if (answer === "other study") return answer;
   return answer ? (answer.eligible ? "yes" : "no") : "waiting";
 };
 const typed = (n: number, glucose: number) => {

@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 import { bytesToHex, hexToBytes, randomBytes } from "@noble/ciphers/utils.js";
 import { utf8ToBytes } from "@noble/hashes/utils.js";
-import { type Answer, type PrivateState, pureCircuits } from "@telesphoros/contract";
+import { type PrivateState, pureCircuits } from "@telesphoros/contract";
 import { EntryError, type VisitInput, visitFromInput } from "../data/entry.js";
 import { generateVisits, SYNTHETIC_NOTICE, type Visit } from "../data/synthetic.js";
 import { type Lang, type MessageKey, type Msg, msg, render } from "../i18n/messages.js";
@@ -121,6 +121,9 @@ const REASONS = [
 /** The message for one of the contract's refusal reasons, or null for an unknown one. */
 export const reasonMessage = (reason: string): Msg | null =>
   (REASONS as readonly string[]).includes(reason) ? msg(`reason.${reason}` as MessageKey) : null;
+
+/** An answer as the researcher reads it: yes or no, "other study", or null while there is none. */
+export type AnswerRead = { eligible: boolean; participant: string } | "other study" | null;
 
 export type EligibilityRequest = {
   /** The patient who answered, once one did; null while the request waits. */
@@ -382,13 +385,15 @@ export class DemoSession {
   /**
    * What the researcher reads on the ledger for one request: the answer under its key, if a
    * patient answered. A refused proof never reaches the ledger, so "refused" and "not answered
-   * yet" look the same: both are null.
+   * yet" look the same: both are null. An answer proved for another study than the request's is
+   * "other study": it says nothing about the study the researcher asked about.
    */
-  async readAnswer(requestKey: string): Promise<{ eligible: boolean; participant: string } | null> {
+  async readAnswer(request: Pick<EligibilityRequest, "requestKey" | "study">): Promise<AnswerRead> {
     const ledger = await this.executor.ledger();
-    const key = hexToBytes(requestKey);
+    const key = hexToBytes(request.requestKey);
     if (!ledger.answers.member(key)) return null;
     const answer = ledger.answers.lookup(key);
+    if (hex(answer.study) !== request.study) return "other study";
     return { eligible: answer.eligible, participant: hex(answer.participant) };
   }
 
@@ -821,9 +826,10 @@ export class DemoSession {
    */
   async answerRequest(patient: PatientKey, code: string, visitId?: string): Promise<StepReport> {
     const { study, requestSecret } = parseRequestCode(code);
-    const request =
-      this.data.requests.find((r) => r.requestSecret === requestSecret) ??
-      this.createRequestRecord(study, requestSecret);
+    const known = this.data.requests.find((r) => r.requestSecret === requestSecret);
+    // A code that pairs a request's secret with another study isn't the researcher's code.
+    if (known && known.study !== study) throw new EntryError("requestCode", "invalid");
+    const request = known ?? this.createRequestRecord(study, requestSecret);
     // A request keeps the first patient who answered it: a second answer is refused by the contract.
     request.patient ??= patient;
     const title = msg("eligibility.title", { researcher: REF.researcher, patient: REF[patient] });
@@ -851,10 +857,9 @@ export class DemoSession {
         hexToBytes(study),
       );
       // The researcher reads the answer under the key of their request secret.
-      const answer: Answer = (await this.executor.ledger()).answers.lookup(
-        hexToBytes(request.requestKey),
-      );
-      request.answer = { eligible: answer.eligible, participant: hex(answer.participant) };
+      const answer = await this.readAnswer(request);
+      if (answer === null || answer === "other study") throw new Error("other study");
+      request.answer = answer;
       request.refusal = null;
       this.save();
       return {
