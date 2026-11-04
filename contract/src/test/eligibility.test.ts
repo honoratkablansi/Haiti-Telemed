@@ -133,6 +133,31 @@ describe("eligibility proof with selective disclosure", () => {
     );
   });
 
+  // Finding 1 of doc/CODE_REVIEW.md, fixed by #43.
+  it.fails("doesn't answer a request for one study through another study", () => {
+    const other = random(32);
+    by(sim, admin, "createStudy", other, 100n);
+    recordFor(patient, 110n);
+    by(sim, patient, "grantConsent", other);
+    const request = random(32);
+    by(sim, patient, "proveEligibility", request, other);
+    // The researcher asked about `study`: nothing may be stored under that request's key.
+    expect(ledger(sim.state).answers.member(pureCircuits.requestKey(request))).toBe(false);
+  });
+
+  // Finding 2 of doc/CODE_REVIEW.md, fixed by #44.
+  it.fails("refuses a second answer for the study from another visit", () => {
+    const low = recordFor(patient, 95n);
+    const high = recordFor(patient, 140n);
+    by(sim, patient, "grantConsent", study);
+    patient.state = { ...patient.state, visit: low };
+    by(sim, patient, "proveEligibility", random(32), study);
+    patient.state = { ...patient.state, visit: high };
+    expect(() => by(sim, patient, "proveEligibility", random(32), study)).toThrow(
+      "answers for this study must use the same visit",
+    );
+  });
+
   it("still works after more visits are recorded", () => {
     recordFor(patient, 140n);
     by(sim, patient, "grantConsent", study);
