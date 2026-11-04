@@ -5,6 +5,7 @@ const KNOWN_REFUSALS = new Set([
   "not the administrator",
   "clinic already registered",
   "study already exists",
+  "the threshold must be above 0",
   "not a registered clinic",
   "no such study",
   "consent already given",
