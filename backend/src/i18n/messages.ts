@@ -115,6 +115,7 @@ const en = {
   "admin.public.clinic": "The clinic's ID (a hash of the clinic's secret). Not its name.",
   "admin.study.title": "The administrator opens a study",
   "reason.consent already given": "consent already given",
+  "reason.clinic already registered": "clinic already registered",
   "reason.the record does not match a recorded visit": "the record does not match a recorded visit",
   "reason.request already answered": "request already answered",
   "reason.answers for this study must use the same visit":
@@ -278,6 +279,7 @@ const fr: Record<MessageKey, string> = {
   "admin.public.clinic": "L'identifiant de la clinique (un hachage de son secret). Pas son nom.",
   "admin.study.title": "L'administration ouvre une étude",
   "reason.consent already given": "consentement déjà donné",
+  "reason.clinic already registered": "clinique déjà enregistrée",
   "reason.the record does not match a recorded visit":
     "le dossier ne correspond à aucune consultation enregistrée",
   "reason.request already answered": "demande déjà traitée",

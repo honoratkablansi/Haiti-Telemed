@@ -86,7 +86,7 @@ export default function AdminPage({ settings }: { settings: Settings }) {
         ? { ok: false, text: t("admin.clinic.nameInvalid") }
         : !/^[0-9a-f]{64}$/.test(id)
           ? { ok: false, text: t("admin.clinic.idInvalid") }
-          : ledger?.clinics.findPathForLeaf(fromHex(id))
+          : ledger?.clinicIds.member(fromHex(id))
             ? { ok: false, text: t("admin.clinic.already") }
             : { ok: true, text: t("admin.check.clinicReady", { name }) };
   const studyId = studyIdOf(studyName);

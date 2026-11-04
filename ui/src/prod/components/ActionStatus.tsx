@@ -3,6 +3,7 @@ import { type ProdKey, useProdT } from "../i18n";
 
 const KNOWN_REFUSALS = new Set([
   "not the administrator",
+  "clinic already registered",
   "study already exists",
   "not a registered clinic",
   "no such study",
