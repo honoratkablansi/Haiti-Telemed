@@ -78,11 +78,11 @@ describe("the visit a patient's answers for a study use", () => {
     by(sim, admin, "registerClinic", clinic.clinicId);
     by(sim, admin, "createStudy", study, 126n);
     const visits = [95, 140].map((g) =>
-      newBundle(visitWith(g), clinic.clinicId, patient.patientRef, random),
+      newBundle(visitWith(g), clinic.clinicId, patient.patientRefAt(clinic.clinicId), random),
     );
     for (const v of visits) {
       const o = openingOf(v);
-      by(sim, clinic, "recordVisit", patient.patientRef, o.record, o.salt);
+      by(sim, clinic, "recordVisit", patient.patientRefAt(clinic.clinicId), o.record, o.salt);
     }
     by(sim, patient, "grantConsent", study);
     const secret = patient.state.secretKey;

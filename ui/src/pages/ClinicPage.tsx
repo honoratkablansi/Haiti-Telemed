@@ -100,7 +100,7 @@ export default function ClinicPage() {
 
   async function takeCard(patient: PatientKey) {
     try {
-      setPatientRef((await api.patientCard(patient, lang)).patientRef);
+      setPatientRef((await api.patientCard(patient, clinic, lang)).patientRef);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }

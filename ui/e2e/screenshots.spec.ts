@@ -164,14 +164,6 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     await expect(home.getByTestId("wallet-unshielded")).toBeVisible();
     await shot(home, "02-home-wallet-connected");
 
-    // Each patient's card: one on a phone, one on a computer.
-    let onPhone = await phone.open(null);
-    const phoneRef = (await onPhone.getByTestId("patient-ref").textContent()) ?? "";
-    await shot(onPhone, "10-patient-card-phone", false);
-    let onComputer = await computer.open(null);
-    const computerRef = (await onComputer.getByTestId("patient-ref").textContent()) ?? "";
-    await shot(onComputer, "20-patient-computer-card");
-
     // The clinic sets up and shows its ID.
     const clinic = await party("/#/clinic", "en");
     await clinic.getByRole("button", { name: "Connect", exact: true }).click();
@@ -181,6 +173,16 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     const clinicId = (await clinic.getByTestId("clinic-id").textContent()) ?? "";
     await expect(clinic.getByTestId("clinic-not-registered")).toBeVisible();
     await shot(clinic, "06-clinic-id-not-registered");
+
+    // Each patient's card for that clinic: one on a phone, one on a computer.
+    let onPhone = await phone.open(null);
+    await onPhone.getByLabel("The clinic's ID").fill(clinicId);
+    const phoneRef = (await onPhone.getByTestId("patient-ref").textContent()) ?? "";
+    await shot(onPhone, "10-patient-card-phone", false);
+    let onComputer = await computer.open(null);
+    await onComputer.getByLabel("The clinic's ID").fill(clinicId);
+    const computerRef = (await onComputer.getByTestId("patient-ref").textContent()) ?? "";
+    await shot(onComputer, "20-patient-computer-card");
 
     // The administrator imports the secret, registers the clinic and opens a study.
     const admin = await party("/#/admin", "en");

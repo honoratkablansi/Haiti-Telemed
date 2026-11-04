@@ -37,7 +37,14 @@ describe("privacy of the public ledger", () => {
     by(sim, admin, "registerClinic", clinic.clinicId);
     by(sim, admin, "createStudy", study, 126n);
     opening = { clinic: clinic.clinicId, record: visit(140n), salt: random(32) };
-    by(sim, clinic, "recordVisit", patient.patientRef, opening.record, opening.salt);
+    by(
+      sim,
+      clinic,
+      "recordVisit",
+      patient.patientRefAt(clinic.clinicId),
+      opening.record,
+      opening.salt,
+    );
     patient.state = { ...patient.state, visit: opening };
     by(sim, patient, "grantConsent", study);
     by(sim, patient, "proveEligibility", requestSecret, study);
@@ -61,7 +68,7 @@ describe("privacy of the public ledger", () => {
     const bytes = publicBytes(sim);
     expect(contains(bytes, opening.salt)).toBe(false);
     expect(contains(bytes, opening.record.details)).toBe(false);
-    expect(contains(bytes, patient.patientRef)).toBe(false);
+    expect(contains(bytes, patient.patientRefAt(clinic.clinicId))).toBe(false);
   });
 
   it("does not contain the request secret, only its key", () => {
@@ -77,7 +84,7 @@ describe("privacy of the public ledger", () => {
   it("pins the answer's visit by a tag that can't be matched to the visit", () => {
     const leaf = pureCircuits.visitLeaf(
       clinic.clinicId,
-      patient.patientRef,
+      patient.patientRefAt(clinic.clinicId),
       opening.record,
       opening.salt,
     );
@@ -95,7 +102,7 @@ describe("privacy of the public ledger", () => {
     // find the commitment without the salt.
     const guess = pureCircuits.visitLeaf(
       clinic.clinicId,
-      patient.patientRef,
+      patient.patientRefAt(clinic.clinicId),
       opening.record,
       new Uint8Array(32),
     );
@@ -155,7 +162,7 @@ describe("hostile witnesses: the circuit, not the device, enforces the rules", (
         fake,
         { clinicPath: ({ privateState }) => [privateState, realPath] },
         "recordVisit",
-        patient.patientRef,
+        patient.patientRefAt(clinic.clinicId),
         visit(140n),
         random(32),
       ),
@@ -171,7 +178,7 @@ describe("hostile witnesses: the circuit, not the device, enforces the rules", (
         fake,
         { clinicPath: ({ privateState }) => [privateState, forged] },
         "recordVisit",
-        patient.patientRef,
+        patient.patientRefAt(clinic.clinicId),
         visit(140n),
         random(32),
       ),
@@ -189,7 +196,7 @@ describe("hostile witnesses: the circuit, not the device, enforces the rules", (
           },
         },
         "recordVisit",
-        patient.patientRef,
+        patient.patientRefAt(clinic.clinicId),
         visit(140n),
         random(32),
       ),
@@ -202,10 +209,17 @@ describe("hostile witnesses: the circuit, not the device, enforces the rules", (
 
     beforeEach(() => {
       real = { clinic: clinic.clinicId, record: visit(95n), salt: random(32) };
-      by(sim, clinic, "recordVisit", patient.patientRef, real.record, real.salt);
+      by(sim, clinic, "recordVisit", patient.patientRefAt(clinic.clinicId), real.record, real.salt);
       // Another patient has a qualifying visit on the ledger.
       theirs = { clinic: clinic.clinicId, record: visit(160n), salt: random(32) };
-      by(sim, clinic, "recordVisit", other.patientRef, theirs.record, theirs.salt);
+      by(
+        sim,
+        clinic,
+        "recordVisit",
+        other.patientRefAt(clinic.clinicId),
+        theirs.record,
+        theirs.salt,
+      );
       by(sim, patient, "grantConsent", study);
     });
 
@@ -213,7 +227,7 @@ describe("hostile witnesses: the circuit, not the device, enforces the rules", (
       const raised = { ...real, record: { ...real.record, glucose: 140n } };
       const realLeaf = pureCircuits.visitLeaf(
         real.clinic,
-        patient.patientRef,
+        patient.patientRefAt(clinic.clinicId),
         real.record,
         real.salt,
       );
@@ -233,13 +247,13 @@ describe("hostile witnesses: the circuit, not the device, enforces the rules", (
       const raised = { ...real, record: { ...real.record, glucose: 140n } };
       const realLeaf = pureCircuits.visitLeaf(
         real.clinic,
-        patient.patientRef,
+        patient.patientRefAt(clinic.clinicId),
         real.record,
         real.salt,
       );
       const forgedLeaf = pureCircuits.visitLeaf(
         raised.clinic,
-        patient.patientRef,
+        patient.patientRefAt(clinic.clinicId),
         raised.record,
         raised.salt,
       );
@@ -259,7 +273,7 @@ describe("hostile witnesses: the circuit, not the device, enforces the rules", (
     it("refuses another patient's qualifying visit, even with its real path", () => {
       const theirLeaf = pureCircuits.visitLeaf(
         theirs.clinic,
-        other.patientRef,
+        other.patientRefAt(clinic.clinicId),
         theirs.record,
         theirs.salt,
       );

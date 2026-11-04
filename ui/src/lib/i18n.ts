@@ -109,7 +109,8 @@ const en = {
   "patient.who": "Who are you?",
   "patient.card": "My card",
   "patient.cardText":
-    "Show this at the clinic. It doesn't reveal your name: it's a pseudonym that only your device can make.",
+    "Show this at the clinic. It doesn't reveal your name: it's a pseudonym that only your device can make, and each clinic sees a different one, so clinics can't link your records.",
+  "patient.cardFor": "For which clinic?",
   "patient.qrLabel": "QR code of your pseudonym",
   "patient.pseudonym": "Your pseudonym",
   "patient.copy": "Copy",
@@ -396,7 +397,8 @@ const fr: Record<Key, string> = {
   "patient.who": "Qui êtes-vous ?",
   "patient.card": "Ma carte",
   "patient.cardText":
-    "Montrez-la à la clinique. Elle ne révèle pas votre nom : c'est un pseudonyme que seul votre appareil peut créer.",
+    "Montrez-la à la clinique. Elle ne révèle pas votre nom : c'est un pseudonyme que seul votre appareil peut créer, et chaque clinique en voit un différent, donc les cliniques ne peuvent pas relier vos dossiers.",
+  "patient.cardFor": "Pour quelle clinique ?",
   "patient.qrLabel": "Code QR de votre pseudonyme",
   "patient.pseudonym": "Votre pseudonyme",
   "patient.copy": "Copier",

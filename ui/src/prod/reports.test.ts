@@ -31,7 +31,14 @@ function world() {
   by(sim, admin, "registerClinic", clinic.clinicId);
   by(sim, admin, "createStudy", study, 150n);
   const opening = { clinic: clinic.clinicId, record: visit(163n), salt: random(32) };
-  by(sim, clinic, "recordVisit", patient.patientRef, opening.record, opening.salt);
+  by(
+    sim,
+    clinic,
+    "recordVisit",
+    patient.patientRefAt(clinic.clinicId),
+    opening.record,
+    opening.salt,
+  );
   patient.state = { ...patient.state, visit: opening };
   by(sim, patient, "grantConsent", study);
   const requestSecret = random(32);
@@ -44,7 +51,7 @@ describe("when an action has landed", () => {
     const w = world();
     const leaf = pureCircuits.visitLeaf(
       w.clinic.clinicId,
-      w.patient.patientRef,
+      w.patient.patientRefAt(w.clinic.clinicId),
       w.opening.record,
       w.opening.salt,
     );
@@ -69,13 +76,15 @@ describe("what an action made public, and what stayed private", () => {
     const w = world();
     const d = disclosureOf(
       "recordVisit",
-      [w.patient.patientRef, w.opening.record, w.opening.salt],
+      [w.patient.patientRefAt(w.clinic.clinicId), w.opening.record, w.opening.salt],
       w.clinic.state,
       w.l,
     );
     const commitment = d.public.find((i) => i.label === "disclosure.commitment")?.value ?? "";
     expect(w.l.visits.findPathForLeaf(Buffer.from(commitment, "hex"))).toBeDefined();
-    expect(d.public.map((i) => i.value)).not.toContain(toHex(w.patient.patientRef));
+    expect(d.public.map((i) => i.value)).not.toContain(
+      toHex(w.patient.patientRefAt(w.clinic.clinicId)),
+    );
     expect(d.private.map((i) => i.label)).toEqual([
       "disclosure.patientPseudonym",
       "disclosure.glucose",

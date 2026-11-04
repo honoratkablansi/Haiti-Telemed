@@ -86,18 +86,19 @@ try {
     study = studies.find((s) => s.name === "Party flow study")?.id ?? "";
     return okOf(r);
   });
-  const card = async (p: string) =>
-    ((await call("GET", `/api/patient/${p}/card`)) as { patientRef: string }).patientRef;
+  const card = async (p: string, clinic: string) =>
+    ((await call("GET", `/api/patient/${p}/card?clinic=${clinic}`)) as { patientRef: string })
+      .patientRef;
   await step("clinic: record a typed visit, glucose 170", "ok", async () => {
     const r = await call("POST", "/api/clinic/hospital/visits", {
-      patientRef: await card("patient1"),
+      patientRef: await card("patient1", "hospital"),
       visit: typed(1, 170),
     });
     return okOf(r.report as Record<string, unknown>);
   });
   await step("clinic: record a typed visit, glucose 95", "ok", async () => {
     const r = await call("POST", "/api/clinic/satellite/visits", {
-      patientRef: await card("patient2"),
+      patientRef: await card("patient2", "satellite"),
       visit: typed(2, 95),
     });
     return okOf(r.report as Record<string, unknown>);

@@ -86,7 +86,7 @@ describe("studies and consent", () => {
     expect(tag(patient, study)).not.toEqual(tag(patient, otherStudy));
     // Neither pseudonym is the patient's visit pseudonym or secret.
     for (const t of [tag(patient, study), tag(patient, otherStudy)]) {
-      expect(t).not.toEqual(patient.patientRef);
+      expect(t).not.toEqual(patient.patientRefAt(new Party("Clinic").clinicId));
       expect(t).not.toEqual(patient.state.secretKey);
     }
   });

@@ -3,6 +3,7 @@ import QrCode from "../components/QrCode";
 import StepLog from "../components/StepLog";
 import {
   api,
+  type ClinicKey,
   type Consent,
   FieldError,
   type PatientKey,
@@ -13,6 +14,7 @@ import { capitalize, formatNumber, useT } from "../lib/i18n";
 import { parseRequestCode, studyNameOf } from "../lib/requestCode";
 
 const PATIENTS: PatientKey[] = ["patient1", "patient2"];
+const CLINICS: ClinicKey[] = ["hospital", "satellite"];
 
 /**
  * The patient keeps control: their card, their visits, their consents, and their answers to
@@ -23,6 +25,8 @@ export default function PatientPage() {
   const num = (value: number) => formatNumber(value, lang);
   const [patient, setPatient] = useState<PatientKey>("patient1");
   const [card, setCard] = useState<string | null>(null);
+  // Each clinic sees a different pseudonym: the card is for one clinic.
+  const [cardClinic, setCardClinic] = useState<ClinicKey>("hospital");
   const [visits, setVisits] = useState<PatientVisit[]>([]);
   const [consents, setConsents] = useState<Consent[] | null>(null);
   const [code, setCode] = useState("");
@@ -35,7 +39,7 @@ export default function PatientPage() {
   const refresh = useCallback(async () => {
     try {
       const [c, v] = await Promise.all([
-        api.patientCard(patient, lang),
+        api.patientCard(patient, cardClinic, lang),
         api.patientVisits(patient, lang),
       ]);
       setCard(c.patientRef);
@@ -52,7 +56,7 @@ export default function PatientPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
-  }, [patient, lang]);
+  }, [patient, cardClinic, lang]);
 
   useEffect(() => {
     void refresh();
@@ -126,6 +130,24 @@ export default function PatientPage() {
           {t("patient.card")}
         </h2>
         <p className="lede lede--tight">{t("patient.cardText")}</p>
+        <fieldset className="patients">
+          <legend className="label">{t("patient.cardFor")}</legend>
+          {CLINICS.map((c) => (
+            <button
+              key={c}
+              type="button"
+              className="bracketed"
+              aria-pressed={cardClinic === c}
+              onClick={() => {
+                setCopied(false);
+                setCardClinic(c);
+              }}
+              disabled={busy !== null}
+            >
+              {t(`clinic.name.${c}`)}
+            </button>
+          ))}
+        </fieldset>
         {card && (
           <div className="card-box">
             <QrCode value={card} label={t("patient.qrLabel")} />

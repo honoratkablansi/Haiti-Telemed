@@ -65,7 +65,7 @@ describe("the clinic's API", () => {
 
   it("records a visit typed by the clinic, on the ledger and in the patient's copy", async () => {
     await call("POST", "/api/setup");
-    const card = await call("GET", "/api/patient/patient2/card");
+    const card = await call("GET", "/api/patient/patient2/card?clinic=satellite");
     const r = await call("POST", "/api/clinic/satellite/visits?lang=fr", {
       patientRef: card.json.patientRef,
       visit: inputFromVisit(example),
@@ -233,9 +233,15 @@ describe("the patient's API", () => {
 
   it("answers with the visit the patient chooses", async () => {
     const study = session().demoStudy;
-    const ref = session().patientRef("patient2");
-    await call("POST", "/api/clinic/satellite/visits", { patientRef: ref, visit: typed(90) });
-    await call("POST", "/api/clinic/hospital/visits", { patientRef: ref, visit: typed(180) });
+    const at = (clinic: "hospital" | "satellite") => session().patientRef("patient2", clinic);
+    await call("POST", "/api/clinic/satellite/visits", {
+      patientRef: at("satellite"),
+      visit: typed(90),
+    });
+    await call("POST", "/api/clinic/hospital/visits", {
+      patientRef: at("hospital"),
+      visit: typed(180),
+    });
     await call("POST", `/api/patient/patient2/consents/${study}`);
 
     const mine = await call("GET", "/api/patient/patient2/visits");

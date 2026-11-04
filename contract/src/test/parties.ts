@@ -22,8 +22,9 @@ export class Party {
     return pureCircuits.clinicId(this.state.secretKey);
   }
 
-  get patientRef() {
-    return pureCircuits.patientRef(this.state.secretKey);
+  /** The patient's visit pseudonym at the clinic whose ID is `clinicId`. */
+  patientRefAt(clinicId: Uint8Array) {
+    return pureCircuits.patientRef(this.state.secretKey, clinicId);
   }
 }
 

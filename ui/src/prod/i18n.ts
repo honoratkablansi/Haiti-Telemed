@@ -378,7 +378,13 @@ const en = {
     "This page can't read the ledger: it was built without HRDF's service, and no wallet is connected.",
   "patient.card.title": "My card",
   "patient.card.hint":
-    "Show this to the clinic: it is your pseudonym for visits, and doesn't reveal your name or your secret.",
+    "Show this to the clinic: it is your pseudonym for visits there, and doesn't reveal your name or your secret.",
+  "patient.card.clinicHint":
+    "Enter or scan the ID the clinic shows on its page. Each clinic gets a different pseudonym, so clinics can't link your visits.",
+  "patient.card.clinic": "The clinic's ID",
+  "patient.card.scanClinic": "Scan the clinic's ID",
+  "patient.card.clinicInvalid": "A clinic ID is 64 hexadecimal characters.",
+  "patient.card.notRegistered": "This clinic isn't registered: a visit it records can't be used.",
   "patient.card.qrLabel": "QR code of my pseudonym",
   "patient.receive.title": "Receive a visit",
   "patient.receive.hint":
@@ -840,7 +846,14 @@ const fr: Record<ProdKey, string> = {
     "Cette page ne peut pas lire le registre : elle a été construite sans le service de HRDF, et aucun portefeuille n'est connecté.",
   "patient.card.title": "Ma carte",
   "patient.card.hint":
-    "Montrez-la à la clinique : c'est votre pseudonyme pour les consultations, il ne révèle ni votre nom ni votre secret.",
+    "Montrez-la à la clinique : c'est votre pseudonyme pour vos consultations chez elle, il ne révèle ni votre nom ni votre secret.",
+  "patient.card.clinicHint":
+    "Saisissez ou scannez l'identifiant que la clinique affiche sur sa page. Chaque clinique reçoit un pseudonyme différent, donc les cliniques ne peuvent pas relier vos consultations.",
+  "patient.card.clinic": "L'identifiant de la clinique",
+  "patient.card.scanClinic": "Scanner l'identifiant de la clinique",
+  "patient.card.clinicInvalid": "Un identifiant de clinique fait 64 caractères hexadécimaux.",
+  "patient.card.notRegistered":
+    "Cette clinique n'est pas enregistrée : une consultation qu'elle enregistre ne pourra pas servir.",
   "patient.card.qrLabel": "Code QR de mon pseudonyme",
   "patient.receive.title": "Recevoir une consultation",
   "patient.receive.hint":

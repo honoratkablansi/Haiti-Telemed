@@ -211,19 +211,22 @@ test.describe("end to end on the devnet", () => {
     };
 
     try {
-      // The patient: no wallet, a card.
-      let p = await openPatient(null);
-      patientContext = p.context;
-      const patientRef = (await p.page.getByTestId("patient-ref").textContent()) ?? "";
-      await p.context.close();
-      patientContext = null;
-
-      // The clinic sets up; the administrator registers it, proved on the device (the default).
+      // The clinic sets up.
       const clinic = await party("/#/clinic", "en");
       await clinic.getByRole("button", { name: "Connect", exact: true }).click();
       await clinic.getByLabel("Which site is this?").selectOption("Satellite clinic 1");
       await clinic.getByRole("button", { name: "Create the clinic's secret" }).click();
       const clinicId = (await clinic.getByTestId("clinic-id").textContent()) ?? "";
+
+      // The patient: no wallet, a card for that clinic.
+      let p = await openPatient(null);
+      patientContext = p.context;
+      await p.page.getByLabel("L'identifiant de la clinique").fill(clinicId);
+      const patientRef = (await p.page.getByTestId("patient-ref").textContent()) ?? "";
+      await p.context.close();
+      patientContext = null;
+
+      // The administrator registers the clinic, proved on the device (the default).
 
       const admin = await party("/#/admin", "en");
       await admin.getByRole("button", { name: "Connect", exact: true }).click();
