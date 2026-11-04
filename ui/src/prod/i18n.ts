@@ -215,6 +215,8 @@ const en = {
   "refusal.consent already given": "consent is already given for this study",
   "refusal.no active consent for this study": "there is no active consent for this study",
   "refusal.request already answered": "this request is already answered",
+  "refusal.answers for this study must use the same visit":
+    "your answers for this study must use the same visit as before",
   "refusal.no visit on this device": "there is no visit on this device",
   "refusal.the record does not match a recorded visit": "the visit doesn't match a recorded visit",
 
@@ -409,6 +411,8 @@ const en = {
   "patient.answer.needVisit": "Receive a visit first.",
   "patient.answer.whichVisit": "Which visit to use?",
   "patient.answer.visitOn": "{date}, {clinic}",
+  "patient.answer.pinned":
+    "Your earlier answers for this study used your visit of {date}, {clinic}: this answer uses it too, so your answers always agree.",
   "patient.answer.send": "Answer",
   "patient.answer.downloadAgain": "Download the proof file again",
   "researcher.lede":
@@ -667,6 +671,8 @@ const fr: Record<ProdKey, string> = {
   "refusal.consent already given": "le consentement est déjà donné pour cette étude",
   "refusal.no active consent for this study": "il n'y a pas de consentement actif pour cette étude",
   "refusal.request already answered": "cette demande a déjà une réponse",
+  "refusal.answers for this study must use the same visit":
+    "vos réponses pour cette étude doivent utiliser la même consultation qu'avant",
   "refusal.no visit on this device": "il n'y a pas de consultation sur cet appareil",
   "refusal.the record does not match a recorded visit":
     "la consultation ne correspond à aucune consultation enregistrée",
@@ -866,6 +872,8 @@ const fr: Record<ProdKey, string> = {
   "patient.answer.needVisit": "Recevez d'abord une consultation.",
   "patient.answer.whichVisit": "Quelle consultation utiliser ?",
   "patient.answer.visitOn": "{date}, {clinic}",
+  "patient.answer.pinned":
+    "Vos réponses précédentes pour cette étude ont utilisé votre consultation du {date}, {clinic} : cette réponse l'utilise aussi, pour que vos réponses concordent toujours.",
   "patient.answer.send": "Répondre",
   "patient.answer.downloadAgain": "Télécharger à nouveau le fichier de preuve",
   "researcher.lede":

@@ -81,6 +81,13 @@ export ledger consents: Set<Bytes<32>>;
 /** Eligibility answers, by request key. The researcher reads the answer to their request here. */
 export ledger answers: Map<Bytes<32>, Answer>;
 
+/**
+ * The visit each participant's answers use, by study pseudonym. The first answer for a study pins
+ * a tag of its visit; later answers must use the same visit, so they always agree. The tag is a
+ * hash of the patient's secret and the visit's commitment: it can't be matched to the visit.
+ */
+export ledger answerVisits: Map<Bytes<32>, Bytes<32>>;
+
 // ---------- Witnesses: private data that never leaves the device ----------
 
 /** The caller's secret: the administrator's, a clinic's or a patient's, on their own device. */
@@ -123,6 +130,11 @@ export pure circuit visitLeaf(clinic: Bytes<32>, patient: Bytes<32>, record: Vis
                               salt: Bytes<32>): Bytes<32> {
   return persistentCommit<[Bytes<32>, Bytes<32>, Bytes<32>, VisitRecord]>(
     [pad(32, "telesphoros:visit"), clinic, patient, record], salt);
+}
+
+/** The tag of the visit a patient's answers use, pinned in `answerVisits`. */
+export pure circuit visitTag(sk: Bytes<32>, leaf: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<3, Bytes<32>>>([pad(32, "telesphoros:answer-visit"), sk, leaf]);
 }
 
 /**
@@ -200,11 +212,13 @@ export circuit revokeConsent(study: Bytes<32>): [] {
  *
  *   1. the patient has active consent for the study,
  *   2. a registered clinic recorded a visit matching the patient's private copy of it,
- *   3. whether that visit's glucose is at or above the study's threshold.
+ *   3. it is the visit the patient's earlier answers for the study used, if any,
+ *   4. whether that visit's glucose is at or above the study's threshold.
  *
- * Only the request key, the yes/no result and the study pseudonym (already public through the
- * consent) are disclosed. The record, the glucose value, the clinic, the visit and the patient's secret stay
- * private. Without active consent the proof fails and there is no answer at all.
+ * Only the request key, the yes/no result, the study pseudonym (already public through the
+ * consent) and the tag of the visit used are disclosed. The record, the glucose value, the
+ * clinic, the visit and the patient's secret stay private. Without active consent the proof fails
+ * and there is no answer at all.
  */
 export circuit proveEligibility(requestSecret: Bytes<32>, study: Bytes<32>): [] {
   const request = requestKey(requestSecret, study);
@@ -223,6 +237,15 @@ export circuit proveEligibility(requestSecret: Bytes<32>, study: Bytes<32>): [] 
   assert(path.leaf == leaf, "the record does not match a recorded visit");
   assert(visits.checkRoot(disclose(merkleTreePathRoot<20, Bytes<32>>(path))),
          "the record does not match a recorded visit");
+
+  // Every answer for the study uses the same visit, so the answers can't contradict each other.
+  const used = visitTag(sk, leaf);
+  if (answerVisits.member(disclose(participant))) {
+    assert(answerVisits.lookup(disclose(participant)) == disclose(used),
+           "answers for this study must use the same visit");
+  } else {
+    answerVisits.insert(disclose(participant), disclose(used));
+  }
 
   const eligible = visit.record.glucose >= studies.lookup(disclose(study)).glucoseThreshold;
   answers.insert(disclose(request), Answer {

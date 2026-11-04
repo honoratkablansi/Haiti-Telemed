@@ -114,6 +114,7 @@ const REASONS = [
   "consent already given",
   "the record does not match a recorded visit",
   "request already answered",
+  "answers for this study must use the same visit",
   "no such study",
   "no visit on this device",
 ] as const;
@@ -833,9 +834,12 @@ export class DemoSession {
     // A request keeps the first patient who answered it: a second answer is refused by the contract.
     request.patient ??= patient;
     const title = msg("eligibility.title", { researcher: REF.researcher, patient: REF[patient] });
-    // The patient's device uses its copy of the chosen visit.
+    // The patient's device uses its copy of the chosen visit: by default, the one their earlier
+    // answers for the study used, or else their latest.
     const copies = this.patientVisits(patient);
-    const chosen = visitId ? copies.find((c) => c.entry.id === visitId) : copies.at(-1);
+    const chosen = visitId
+      ? copies.find((c) => c.entry.id === visitId)
+      : ((await this.answeredVisit(patient, study, copies)) ?? copies.at(-1));
     if (visitId && !chosen) throw new EntryError("visitId", "invalid");
     const device = this.patientDevice(patient);
     const copy = chosen
@@ -898,6 +902,22 @@ export class DemoSession {
         knowledge: [{ party: PARTY.researcher, knows: [msg("eligibility.knows.refused")] }],
       };
     }
+  }
+
+  /** The visit the patient's earlier answers for `study` used, if they answered before. */
+  private async answeredVisit<T extends { entry: VisitEntry }>(
+    patient: PatientKey,
+    study: string,
+    copies: T[],
+  ): Promise<T | undefined> {
+    const sk = this.state(patient).secretKey;
+    const participant = pureCircuits.consentTag(sk, hexToBytes(study));
+    const ledger = await this.executor.ledger();
+    if (!ledger.answerVisits.member(participant)) return undefined;
+    const tag = hex(ledger.answerVisits.lookup(participant));
+    return copies.find(
+      (c) => hex(pureCircuits.visitTag(sk, hexToBytes(c.entry.commitment))) === tag,
+    );
   }
 
   /** A request the session hasn't seen: its code came from another researcher's device. */

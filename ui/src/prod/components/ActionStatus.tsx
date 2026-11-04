@@ -9,6 +9,7 @@ const KNOWN_REFUSALS = new Set([
   "consent already given",
   "no active consent for this study",
   "request already answered",
+  "answers for this study must use the same visit",
   "no visit on this device",
   "the record does not match a recorded visit",
 ]);

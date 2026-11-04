@@ -144,8 +144,17 @@ describe("eligibility proof with selective disclosure", () => {
     expect(ledger(sim.state).answers.member(pureCircuits.requestKey(request, study))).toBe(false);
   });
 
-  // Finding 2 of doc/CODE_REVIEW.md, fixed by #44.
-  it.fails("refuses a second answer for the study from another visit", () => {
+  it("accepts more answers for the study from the same visit, with the same result", () => {
+    recordFor(patient, 140n);
+    by(sim, patient, "grantConsent", study);
+    const first = random(32);
+    const second = random(32);
+    by(sim, patient, "proveEligibility", first, study);
+    by(sim, patient, "proveEligibility", second, study);
+    expect(answer(second)).toEqual(answer(first));
+  });
+
+  it("refuses a second answer for the study from another visit", () => {
     const low = recordFor(patient, 95n);
     const high = recordFor(patient, 140n);
     by(sim, patient, "grantConsent", study);
@@ -154,6 +163,23 @@ describe("eligibility proof with selective disclosure", () => {
     patient.state = { ...patient.state, visit: high };
     expect(() => by(sim, patient, "proveEligibility", random(32), study)).toThrow(
       "answers for this study must use the same visit",
+    );
+  });
+
+  it("pins a visit per study: another study can use another visit", () => {
+    const other = random(32);
+    by(sim, admin, "createStudy", other, 126n);
+    const low = recordFor(patient, 95n);
+    const high = recordFor(patient, 140n);
+    by(sim, patient, "grantConsent", study);
+    by(sim, patient, "grantConsent", other);
+    patient.state = { ...patient.state, visit: low };
+    by(sim, patient, "proveEligibility", random(32), study);
+    patient.state = { ...patient.state, visit: high };
+    const request = random(32);
+    by(sim, patient, "proveEligibility", request, other);
+    expect(ledger(sim.state).answers.lookup(pureCircuits.requestKey(request, other)).eligible).toBe(
+      true,
     );
   });
 

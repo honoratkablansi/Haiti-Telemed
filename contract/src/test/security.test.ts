@@ -74,6 +74,22 @@ describe("privacy of the public ledger", () => {
     expect(typeof answer.eligible).toBe("boolean");
   });
 
+  it("pins the answer's visit by a tag that can't be matched to the visit", () => {
+    const leaf = pureCircuits.visitLeaf(
+      clinic.clinicId,
+      patient.patientRef,
+      opening.record,
+      opening.salt,
+    );
+    const participant = pureCircuits.consentTag(patient.state.secretKey, study);
+    const tag = ledger(sim.state).answerVisits.lookup(participant);
+    // The tag needs the patient's secret: the visit's commitment, public in the visits tree,
+    // doesn't give it.
+    expect(tag).toEqual(pureCircuits.visitTag(patient.state.secretKey, leaf));
+    expect(tag).not.toEqual(leaf);
+    expect(ledger(sim.state).visits.findPathForLeaf(tag)).toBeUndefined();
+  });
+
   it("can't be matched by guessing the record: the commitment needs the salt", () => {
     // Someone who knows the clinic, the patient's pseudonym and the exact record still can't
     // find the commitment without the salt.
