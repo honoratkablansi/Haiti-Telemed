@@ -8,6 +8,8 @@ It follows the [security review](SECURITY_REVIEW.md) of 2026-10-31 and doesn't r
 
 **Result:** no Critical or High findings. Two Medium findings, both reproduced.
 
+**Status (2026-11-04):** every finding has been fixed or documented in the milestone [Code review fixes](https://github.com/honoratkablansi/telesphoros/milestone/7) (#41 to #50). The table below gives each finding's issue; the sections keep the review as it was written, with a note where it turned out to be wrong.
+
 ## Table of contents
 
 - [Findings](#findings)
@@ -18,20 +20,24 @@ It follows the [security review](SECURITY_REVIEW.md) of 2026-10-31 and doesn't r
 
 | # | Severity | Finding | Status |
 | --- | --- | --- | --- |
-| 1 | Medium | An answer isn't tied to the study the researcher asked about | Open, reproduced |
-| 2 | Medium | One patient can give contradictory answers for the same study | Open, reproduced |
-| 3 | Low | `admin` isn't `sealed` | Open |
-| 4 | Low | The historic clinics tree makes clinic removal hard to add later | Open |
-| 5 | Low | `registerClinic` accepts duplicates | Open, reproduced |
-| 6 | Low | `createStudy` doesn't validate the threshold | Open |
-| 7 | Suggestion | Give each clinic its own patient pseudonym | Open |
-| 8 | Suggestion | Possible contention under load | Not verified |
+| 1 | Medium | An answer isn't tied to the study the researcher asked about | Fixed: contract (#43), pages (#41) |
+| 2 | Medium | One patient can give contradictory answers for the same study | Fixed (#44) |
+| 3 | Low | `admin` isn't `sealed` | Fixed (#45) |
+| 4 | Low | The historic clinics tree makes clinic removal hard to add later | Documented in [SECURITY_REVIEW.md](SECURITY_REVIEW.md), finding 10 (#50) |
+| 5 | Low | `registerClinic` accepts duplicates | Fixed (#46) |
+| 6 | Low | `createStudy` doesn't validate the threshold | Fixed (#47) |
+| 7 | Suggestion | Give each clinic its own patient pseudonym | Done (#48) |
+| 8 | Suggestion | Possible contention under load | Not verified; to watch on Preprod, listed in [SECURITY_REVIEW.md](SECURITY_REVIEW.md) (#50) |
+
+Each fix has a test (#42), and the fixed contract passed the devnet runs with real proofs (#49).
 
 ### 1. An answer isn't tied to the study the researcher asked about (Medium)
 
 **Where:** `telesphoros.compact`, `requestKey` and `proveEligibility`; `backend/src/demo/session.ts`, `readAnswer`.
 
 `requestKey` hashes only the request secret. A patient holding a request for study A can call `proveEligibility(secretA, studyB)` with any study they consented to, and the answer is stored under A's key. `readAnswer()` returns `eligible` and `participant` but never compares `answer.study` with the study of the request.
+
+**Correction (#41):** the production researcher's page already compared the answer's study with the request's and showed "answered for another study". Only the demo backend (`readAnswer`) and the patient's disclosure inspector missed the check. The contract fix still matters, because nothing forced every page to check.
 
 **Reproduced:** a patient who never consented to study A, with glucose below A's threshold but above B's, answered A's request through study B. Researcher A reads "eligible". From the researcher's point of view, the consent requirement for A is bypassed. This matters as soon as request codes travel between devices, as they do in `createRequestRecord`.
 
@@ -60,6 +66,8 @@ The researcher gets conflicting answers for one participant and no on-chain rule
 - One answer per participant per study, for example a `Set` of `persistentHash([pad(32, "telesphoros:answered"), participant])`.
 - A visit date in `VisitRecord` and a date window in `Study`, enforced in the circuit.
 
+**What was done (#44):** neither. One answer per participant would have broken the demo, where the same patient answers a second request. Instead, the first answer for a study pins its visit, and later answers must use the same one, so they always agree.
+
 ### 3. `admin` isn't `sealed` (Low)
 
 `admin` is only written in the constructor. `export sealed ledger admin: Bytes<32>;` compiles with 0.31.1, records the intent and stops any future circuit from overwriting it.
@@ -75,6 +83,8 @@ The security review lists clinic removal before a real deployment. But `clinics`
 ### 5. `registerClinic` accepts duplicates (Low)
 
 **Reproduced:** registering the same clinic ID twice succeeds. It's harmless, but it uses up leaves in a tree that holds only 1,024.
+
+**What was done (#46):** a set of registered clinics refuses a second registration. The first version stored the IDs themselves, on the assumption, from finding 4 of the security review, that registration made them public. It doesn't: the end-to-end privacy check found the ID on-chain for the first time. The set now holds a hash of each ID.
 
 ### 6. `createStudy` doesn't validate the threshold (Low)
 

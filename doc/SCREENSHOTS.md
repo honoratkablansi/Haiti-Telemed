@@ -73,7 +73,7 @@ The images go to `doc/screenshots/`; the test is `ui/e2e/screenshots.spec.ts`.
 
 ## Patient, on a phone
 
-**The patient's card:** their pseudonym as a QR code, to show the clinic. No wallet is needed; the secret was made on this phone.
+**The patient's card:** their pseudonym for the clinic whose ID they entered, as a QR code, to show that clinic. Each clinic gets a different pseudonym. No wallet is needed; the secret was made on this phone.
 
 ![The patient's card](screenshots/10-patient-card-phone.png)
 

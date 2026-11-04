@@ -45,7 +45,7 @@ flowchart TB
     C3 --> C4 --> C5
   end
   subgraph P["Patient, computer or phone, no wallet"]
-    P1["4. My card: my pseudonym"]
+    P1["4. My card: my pseudonym<br/>for the clinic's ID"]
     P2["6a. Scan the copy with the camera<br/>or open the file"]
     P3["6b. My visits: on the ledger"]
     P4["6c. My consents: I agree<br/>who proves, who pays"]
@@ -108,7 +108,7 @@ The administrator, the clinic and the researcher connect their wallet, which pay
 
 ## 4. The patient's card
 
-The first time the patient opens their page, their browser makes their secret. Their card is their pseudonym for visits, as a QR code and text, to show at the clinic: it doesn't reveal their name or their secret.
+The first time the patient opens their page, their browser makes their secret. Their card is their pseudonym for visits at one clinic: the patient enters or scans the ID the clinic shows on its page, and the card shows the pseudonym for it, as a QR code and text. It doesn't reveal their name or their secret, and each clinic gets a different one, so clinics can't link the patient's visits.
 
 ![The patient's card on a computer](screenshots/20-patient-computer-card.png)
 
