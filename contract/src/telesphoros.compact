@@ -128,10 +128,12 @@ export pure circuit visitLeaf(clinic: Bytes<32>, patient: Bytes<32>, record: Vis
 /**
  * The key an eligibility answer is stored under. The researcher gives the patient a random
  * request secret off-chain; only this hash of it is disclosed, so someone who sees the patient's
- * transaction can't answer the same request first.
+ * transaction can't answer the same request first. The key includes the study, so a request for
+ * one study can't be answered through another.
  */
-export pure circuit requestKey(requestSecret: Bytes<32>): Bytes<32> {
-  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "telesphoros:request"), requestSecret]);
+export pure circuit requestKey(requestSecret: Bytes<32>, study: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<3, Bytes<32>>>(
+    [pad(32, "telesphoros:request"), requestSecret, study]);
 }
 
 // ---------- Deployment ----------
@@ -205,7 +207,7 @@ export circuit revokeConsent(study: Bytes<32>): [] {
  * private. Without active consent the proof fails and there is no answer at all.
  */
 export circuit proveEligibility(requestSecret: Bytes<32>, study: Bytes<32>): [] {
-  const request = requestKey(requestSecret);
+  const request = requestKey(requestSecret, study);
   assert(!answers.member(disclose(request)), "request already answered");
   assert(studies.member(disclose(study)), "no such study");
 

@@ -371,7 +371,7 @@ test.describe("end to end on the devnet", () => {
         ...Object.fromEntries(
           codes.map((c, i) => [
             `request key ${i + 1}`,
-            hex(pureCircuits.requestKey(Buffer.from(c.split(".")[2] ?? "", "hex"))),
+            hex(pureCircuits.requestKey(Buffer.from(c.split(".")[2] ?? "", "hex"), study32)),
           ]),
         ),
       };

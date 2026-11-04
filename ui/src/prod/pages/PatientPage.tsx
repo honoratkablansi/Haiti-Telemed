@@ -121,7 +121,7 @@ export default function PatientPage({ settings }: { settings: Settings }) {
     const c = ctx(answerPayer);
     if (!secret || !request || !askedStudy || !chosen || !c) return;
     const requestSecret = fromHex(request.requestSecret);
-    const key = pureCircuits.requestKey(requestSecret);
+    const key = pureCircuits.requestKey(requestSecret, askedStudy);
     setLast("answer");
     setSheetOpen(true);
     const done = await answer.run(

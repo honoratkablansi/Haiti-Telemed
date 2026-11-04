@@ -16,7 +16,7 @@ export function answerStatus(
   ledger: Pick<Ledger, "answers"> | null,
   request: { readonly study: string; readonly requestSecret: string },
 ): { status: AnswerStatus; participant: string | null } {
-  const key = pureCircuits.requestKey(fromHex(request.requestSecret));
+  const key = pureCircuits.requestKey(fromHex(request.requestSecret), fromHex(request.study));
   if (!ledger?.answers.member(key)) return { status: "waiting", participant: null };
   const a = ledger.answers.lookup(key);
   if (toHex(a.study) !== request.study) return { status: "other study", participant: null };
