@@ -60,14 +60,17 @@ export default function ResearcherPage() {
   const labelOf = (id: string) => capitalize(studies?.find((s) => s.id === id)?.label ?? id);
   const totals = (studies ?? []).map((s) => {
     const mine = requests.filter((r) => r.study === s.id);
-    const answered = mine.filter((r) => r.answer);
+    // An answer proved for another study says nothing about this one: it isn't counted.
+    const answered = mine.flatMap((r) =>
+      r.answer && r.answer !== "other study" ? [r.answer] : [],
+    );
     return {
       study: s,
-      yes: answered.filter((r) => r.answer?.eligible).length,
-      no: answered.filter((r) => !r.answer?.eligible).length,
-      waiting: mine.length - answered.length,
+      yes: answered.filter((a) => a.eligible).length,
+      no: answered.filter((a) => !a.eligible).length,
+      waiting: mine.filter((r) => r.answer === null).length,
       // The same patient always has the same pseudonym in a study: count them once.
-      people: new Set(answered.map((r) => r.answer?.participant)).size,
+      people: new Set(answered.map((a) => a.participant)).size,
     };
   });
 
@@ -183,12 +186,20 @@ export default function ResearcherPage() {
                             <strong>
                               {r.answer === null
                                 ? t("researcher.waiting")
-                                : r.answer.eligible
-                                  ? t("researcher.yes")
-                                  : t("researcher.no")}
+                                : r.answer === "other study"
+                                  ? t("researcher.otherStudy")
+                                  : r.answer.eligible
+                                    ? t("researcher.yes")
+                                    : t("researcher.no")}
                             </strong>
                           </td>
-                          <td>{r.answer ? <code>{short(r.answer.participant)}</code> : "—"}</td>
+                          <td>
+                            {r.answer && r.answer !== "other study" ? (
+                              <code>{short(r.answer.participant)}</code>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
                         </tr>
                       ))}
                     </tbody>

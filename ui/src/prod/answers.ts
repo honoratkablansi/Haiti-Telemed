@@ -1,0 +1,24 @@
+/*
+  How the researcher reads the answer to one of their requests on the ledger. The answer is stored
+  under the key of the request's secret, and records the study it was proved for: an answer for
+  another study says nothing about the study the researcher asked about.
+*/
+import {
+  type Ledger,
+  pureCircuits,
+} from "@telesphoros/contract/managed/telesphoros/contract/index.js";
+import { fromHex, toHex } from "./vault";
+
+export type AnswerStatus = "waiting" | "yes" | "no" | "other study";
+
+/** The status of the request for `study` whose secret is `requestSecret`, and who answered it. */
+export function answerStatus(
+  ledger: Pick<Ledger, "answers"> | null,
+  request: { readonly study: string; readonly requestSecret: string },
+): { status: AnswerStatus; participant: string | null } {
+  const key = pureCircuits.requestKey(fromHex(request.requestSecret));
+  if (!ledger?.answers.member(key)) return { status: "waiting", participant: null };
+  const a = ledger.answers.lookup(key);
+  if (toHex(a.study) !== request.study) return { status: "other study", participant: null };
+  return { status: a.eligible ? "yes" : "no", participant: toHex(a.participant) };
+}

@@ -1,8 +1,8 @@
 import { parseProven, refuseToPay } from "@telesphoros/backend/hrdf/refuse";
-import { pureCircuits } from "@telesphoros/contract/managed/telesphoros/contract/index.js";
 import { useState, useSyncExternalStore } from "react";
 import { type ActionFailure, failureOf, storedFailure } from "../action";
 import { activityOf, timeOf } from "../activity";
+import { type AnswerStatus, answerStatus } from "../answers";
 import { payWithWallet } from "../chain/pay";
 import { readUrlOf, waitForLedger } from "../chain/read";
 import { useFailureText } from "../components/ActionStatus";
@@ -28,9 +28,7 @@ import { currentConnection, subscribeConnection } from "../wallet";
 /** A request this researcher made, kept in its vault: only the hash of the secret is ever public. */
 type Request = { readonly study: string; readonly requestSecret: string; readonly at: string };
 
-type Status = "waiting" | "yes" | "no" | "other study";
-
-const PILL: Record<Status, StatusKind> = {
+const PILL: Record<AnswerStatus, StatusKind> = {
   yes: "success",
   no: "neutral",
   waiting: "progress",
@@ -80,14 +78,6 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
     };
     await setRequests([...(requests ?? []), r]);
     setLatest(r);
-  };
-
-  const statusOf = (r: Request): { status: Status; participant: string | null } => {
-    const key = pureCircuits.requestKey(fromHex(r.requestSecret));
-    if (!ledger?.answers.member(key)) return { status: "waiting", participant: null };
-    const a = ledger.answers.lookup(key);
-    if (toHex(a.study) !== r.study) return { status: "other study", participant: null };
-    return { status: a.eligible ? "yes" : "no", participant: toHex(a.participant) };
   };
 
   const payFile = async (file: File) => {
@@ -192,7 +182,7 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
       : null;
 
   const mine = requests ?? [];
-  const rows = mine.map((r) => ({ r, ...statusOf(r) }));
+  const rows = mine.map((r) => ({ r, ...answerStatus(ledger, r) }));
   const totals = new Map<
     string,
     { yes: number; no: number; waiting: number; people: Set<string> }
@@ -206,7 +196,8 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
     };
     if (row.status === "yes") tally.yes++;
     else if (row.status === "no") tally.no++;
-    else tally.waiting++;
+    else if (row.status === "waiting") tally.waiting++;
+    // An answer for another study isn't counted: it says nothing about this one.
     if (row.participant) tally.people.add(row.participant);
     totals.set(row.r.study, tally);
   }

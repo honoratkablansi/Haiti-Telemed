@@ -157,13 +157,16 @@ export type Consent = {
 
 export type Study = { id: string; name: string; label: string; glucoseThreshold: number };
 
-/** A request as the researcher reads it: its answer is null until one reaches the ledger. */
+/**
+ * A request as the researcher reads it: its answer is null until one reaches the ledger, and
+ * "other study" when the answer was proved for another study than the one asked about.
+ */
 export type ResearchRequest = {
   requestKey: string;
   code: string;
   study: string;
   at: string;
-  answer: { eligible: boolean; participant: string } | null;
+  answer: { eligible: boolean; participant: string } | "other study" | null;
 };
 
 /** The backend refused a value: which field, and why. */

@@ -2,7 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { DemoSession } from "./session.js";
+import { DemoSession, requestCodeOf } from "./session.js";
 import { SimulatorExecutor } from "./simulator-executor.js";
 
 describe("the four demo steps on the simulator", () => {
@@ -36,6 +36,26 @@ describe("the four demo steps on the simulator", () => {
     await session.grantConsent("patient2");
     await session.checkEligibility("patient2");
     expect(session.requests.at(-1)?.answer?.eligible).toBe(false);
+  });
+
+  it("doesn't let the researcher read an answer proved for another study as theirs", async () => {
+    await session.recordVisit("patient1");
+    await session.grantConsent("patient1");
+    await session.checkEligibility("patient1");
+    const request = session.requests.at(-1);
+    if (!request) throw new Error("no request");
+    expect(await session.readAnswer(request)).toMatchObject({ eligible: true });
+    const other = "ab".repeat(32);
+    expect(await session.readAnswer({ ...request, study: other })).toBe("other study");
+  });
+
+  it("refuses a code that pairs a request's secret with another study", async () => {
+    const request = session.createRequest();
+    const forged = requestCodeOf({ ...request, study: "ab".repeat(32) });
+    await expect(session.answerRequest("patient1", forged)).rejects.toMatchObject({
+      field: "requestCode",
+      problem: "invalid",
+    });
   });
 
   it("refuses to answer before consent", async () => {

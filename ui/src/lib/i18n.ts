@@ -161,6 +161,7 @@ const en = {
   "researcher.waiting": "waiting",
   "researcher.yes": "yes",
   "researcher.no": "no",
+  "researcher.otherStudy": "answered for another study",
   "researcher.waitingNote":
     "Waiting means no answer has reached the ledger: either the patient hasn't answered, or their device refused. You can't tell which.",
   "researcher.totals": "Totals per study",
@@ -449,6 +450,7 @@ const fr: Record<Key, string> = {
   "researcher.waiting": "en attente",
   "researcher.yes": "oui",
   "researcher.no": "non",
+  "researcher.otherStudy": "réponse pour une autre étude",
   "researcher.waitingNote":
     "En attente signifie qu'aucune réponse n'a atteint le registre : soit le patient n'a pas répondu, soit son appareil a refusé. Vous ne pouvez pas savoir lequel.",
   "researcher.totals": "Totaux par étude",
