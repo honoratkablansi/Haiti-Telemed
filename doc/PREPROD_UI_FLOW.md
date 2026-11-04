@@ -123,7 +123,7 @@ flowchart TB
 flowchart TB
   Start(["Open the patient's page"]) --> Secret{"Patient's secret in the vault?"}
   Secret -->|"no"| Create["Create it on this device"] --> Card
-  Secret -->|"yes"| Card["My card: the pseudonym as a QR code"]
+  Secret -->|"yes"| Card["My card: the clinic's ID,<br/>then the pseudonym for it as a QR code"]
 
   Card --> Receive["Receive a visit copy:<br/>scan its QR code or open its file"]
   Receive --> Visits["My visits"]

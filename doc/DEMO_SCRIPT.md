@@ -107,6 +107,12 @@ The full records are encrypted with the clinic's key, so a stolen tablet without
 **What if the patient loses their secret?**
 They lose control of their pseudonyms. The recovery options are in [comparisons/IDENTITY_CONSENT.md](comparisons/IDENTITY_CONSENT.md).
 
+**Can clinics link a patient's records?**
+No. The patient shows each clinic a different pseudonym, made from their secret and the clinic's ID.
+
+**Can a patient answer yes to one request and no to another?**
+No. Their first answer for a study fixes the visit it used; every later answer for that study must use the same visit, so the answers agree.
+
 **How does this relate to the Cardano anchors?**
 It doesn't replace them. Cardano keeps proving that stored files weren't altered. Midnight adds consent and selective disclosure.
 
@@ -114,7 +120,7 @@ It doesn't replace them. Cardano keeps proving that stored files weren't altered
 No. Every value is synthetic and marked as such. No real data should be used until FIU's ethics approval and a data-protection review.
 
 **Has it been audited?**
-It has had an internal security review with tests ([SECURITY_REVIEW.md](SECURITY_REVIEW.md)), not an independent audit. An audit is listed as required before any real use.
+It has had an internal security review and a code review, with tests ([SECURITY_REVIEW.md](SECURITY_REVIEW.md), [CODE_REVIEW.md](CODE_REVIEW.md)), not an independent audit. An audit is listed as required before any real use.
 
 ## Presenting in French
 

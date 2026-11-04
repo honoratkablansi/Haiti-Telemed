@@ -130,7 +130,7 @@ These come from the contract's design and the security review ([SECURITY_REVIEW.
 
 The clinical mind map gives the order: **nurse → triage → doctor**. Suggested screens:
 
-1. **Identify the patient.** The patient shows their **visit pseudonym**, for example a QR code on a card or phone. The clinic scans or pastes it (64 hexadecimal characters). The clinic never learns the patient's secret.
+1. **Identify the patient.** The patient shows their **visit pseudonym for this clinic**, for example a QR code on a card or phone. Each clinic sees a different pseudonym, so clinics can't link a patient's records. The clinic scans or pastes it (64 hexadecimal characters). The clinic never learns the patient's secret.
 2. **Patient details** (kept off-chain, in the encrypted record):
    - a local ID;
    - age, sex;
@@ -161,7 +161,7 @@ This interface must work for people with low digital literacy, on a shared or ba
 
 **Screens**
 
-1. **My card:** the visit pseudonym as a QR code and as text, to show at a clinic. Explain that it doesn't reveal their name.
+1. **My card:** the visit pseudonym for one clinic, as a QR code and as text, to show at that clinic. The patient chooses the clinic, or enters or scans the ID it shows. Explain that it doesn't reveal their name, and that each clinic gets a different one.
 2. **My visits:** the visits whose copies the patient holds, with the date, the clinic and the main values in plain words ("Glucose: 152 mg/dL"). It's the patient's own data, so they see all of it.
 3. **My consents:** one card per study, with its rule in plain words.
    - **Give consent** or **Withdraw consent**.
@@ -265,7 +265,7 @@ There are also two reading endpoints: `GET /api/status` and `GET /api/view`. All
 | `POST /api/clinic/:clinic/visits` with the visit (JSON body) | Clinic | Validates with `toRecord`, stores the encrypted bundle, calls `recordVisit` |
 | `GET /api/clinic/:clinic/visits` | Clinic | The clinic's own visits, decrypted with its key |
 | `GET /api/clinic/example` and `GET /api/visit-fields` | Clinic | An example visit, and the fields' units and limits the form is drawn from |
-| `GET /api/patient/:patient/card` | Patient | The visit pseudonym |
+| `GET /api/patient/:patient/card?clinic=` | Patient | The visit pseudonym for that clinic |
 | `GET /api/patient/:patient/visits` | Patient | The patient's own copies |
 | `GET /api/patient/:patient/consents` | Patient | Each study, and whether the patient's consent is active |
 | `POST /api/patient/:patient/consents/:study` and `DELETE` on the same path | Patient | `grantConsent` and `revokeConsent` |

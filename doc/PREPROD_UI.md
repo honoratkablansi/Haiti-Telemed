@@ -254,7 +254,7 @@ The patient needs no wallet. Their secret is made in the browser the first time 
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| The patient's page | `ui/src/prod/pages/PatientPage.tsx` | Their card (the pseudonym as a QR code), receiving a visit (camera or file; a copy for another patient is refused), their visits with whether each is on the ledger, consenting and withdrawing per study, and answering a request code (typed or scanned), choosing the visit |
+| The patient's page | `ui/src/prod/pages/PatientPage.tsx` | Their card (the pseudonym for the clinic whose ID is entered or scanned, as a QR code), receiving a visit (camera or file; a copy for another patient is refused), their visits with whether each is on the ledger, consenting and withdrawing per study, and answering a request code (typed or scanned), choosing the visit the first time (later answers for the study use the same visit) |
 | Camera | `ui/src/prod/components/QrScanner.tsx` | The back camera, read frame by frame with jsQR in the page. Nothing from the camera leaves the device |
 | Who pays | `ui/src/prod/PayerChoice.tsx`, `action.ts` | Only the build's `VITE_PAYERS`, HRDF suggested. The researcher is offered for answers only. "My own wallet" shows the warning that it links the patient's pseudonyms, and asks for the wallet |
 | HRDF pays | `ui/src/prod/chain/hrdf.ts` | Sends the proven transaction to HRDF's service |

@@ -51,7 +51,7 @@ flowchart TB
     C3["Check, then record"]
   end
   subgraph PatientPage["Patient #/patient"]
-    P0["My card: the pseudonym as a QR code"]
+    P0["My card: the pseudonym for one clinic, as a QR code"]
     P1["My visits: the copy from the clinic"]
     P2["My consents: I agree"]
     P3["Paste the request code, choose a visit, answer"]
@@ -155,7 +155,7 @@ flowchart TB
   Start(["Open #/patient"]) --> Who["Who are you?<br/>Patient SYN-0001 or SYN-0002"]
   Who --> Card & Visits & Consents & Answer
 
-  Card["My card:<br/>the pseudonym as a QR code and text, Copy"]
+  Card["My card:<br/>the clinic, then the pseudonym for it<br/>as a QR code and text, Copy"]
   Visits["My visits:<br/>each visit's copy in plain words"]
 
   subgraph ConsentsBox["My consents: one card per study"]
