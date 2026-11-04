@@ -87,17 +87,33 @@ describe("the proof file", () => {
 });
 
 describe("the patient's page", () => {
-  it("makes the patient's secret and shows their card, with no wallet", async () => {
+  /** Shows the card for the clinic whose ID is `clinicHex`, and returns the pseudonym on it. */
+  const cardFor = async (clinicHex: string, label = "The clinic's ID") => {
+    fireEvent.change(await screen.findByLabelText(label), { target: { value: clinicHex } });
+    return (await screen.findByTestId("patient-ref")).textContent ?? "";
+  };
+
+  it("makes the patient's secret and shows their card for a clinic, with no wallet", async () => {
     render(<PatientPage settings={settings} />);
-    const ref = await screen.findByTestId("patient-ref");
-    expect(ref.textContent).toMatch(/^[0-9a-f]{64}$/);
+    await screen.findByLabelText("The clinic's ID");
+    expect(screen.queryByTestId("patient-ref")).toBeNull();
+    const ref = await cardFor("09".repeat(32));
+    expect(ref).toMatch(/^[0-9a-f]{64}$/);
     expect(screen.getByRole("img", { name: "QR code of my pseudonym" })).toBeTruthy();
+    // Another clinic sees another pseudonym.
+    expect(await cardFor("0a".repeat(32))).not.toBe(ref);
+    fireEvent.change(screen.getByLabelText("The clinic's ID"), { target: { value: "nope" } });
+    expect(screen.getByText("A clinic ID is 64 hexadecimal characters.").getAttribute("role")).toBe(
+      "alert",
+    );
+    expect(screen.queryByTestId("patient-ref")).toBeNull();
   });
 
   it("keeps a copy for this patient only, from a file, in French", async () => {
     act(() => setLang("fr"));
     render(<PatientPage settings={settings} />);
-    const ref = (await screen.findByTestId("patient-ref")).textContent ?? "";
+    // The copy below was recorded by the clinic whose ID is 09…09.
+    const ref = await cardFor("09".repeat(32), "L'identifiant de la clinique");
     const input = screen.getByLabelText("Ouvrir un fichier") as HTMLInputElement;
     const open = async (text: string, expected: string) => {
       fireEvent.change(input, { target: { files: [new File([text], "visit.json")] } });
@@ -121,7 +137,7 @@ describe("the patient's page", () => {
 
   it("reads a request, says why the answer would be refused, and warns before the own wallet", async () => {
     render(<PatientPage settings={settings} />);
-    await screen.findByTestId("patient-ref");
+    await screen.findByLabelText("The clinic's ID");
     fireEvent.change(screen.getByLabelText("Request code"), { target: { value: code } });
     expect(screen.getByTestId("asked").textContent).toContain("FIU diabetes 2026");
     // The footer says what is missing; the button waits for a visit.
@@ -145,7 +161,7 @@ describe("the patient's page", () => {
   it("refuses what isn't a request code, in French", async () => {
     act(() => setLang("fr"));
     render(<PatientPage settings={settings} />);
-    await screen.findByTestId("patient-ref");
+    await screen.findByLabelText("L'identifiant de la clinique");
     fireEvent.change(screen.getByLabelText("Code de demande"), { target: { value: "bonjour" } });
     expect(screen.getByText("Ce n'est pas un code de demande.").getAttribute("role")).toBe("alert");
     fireEvent.change(screen.getByLabelText("Code de demande"), { target: { value: code } });

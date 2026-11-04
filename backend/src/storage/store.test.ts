@@ -14,7 +14,7 @@ describe("encrypted off-chain storage", () => {
   const clinicSecret = randomBytes(32);
   const patientSecret = randomBytes(32);
   const clinicId = pureCircuits.clinicId(clinicSecret);
-  const patientRef = pureCircuits.patientRef(patientSecret);
+  const patientRef = pureCircuits.patientRef(patientSecret, clinicId);
   let dir: string;
   let store: FolderStore;
 

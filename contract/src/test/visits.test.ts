@@ -43,29 +43,68 @@ describe("clinics and visit commitments", () => {
     by(sim, admin, "registerClinic", clinic.clinicId);
     const record = visit(140n);
     const salt = random(32);
-    by(sim, clinic, "recordVisit", patient.patientRef, record, salt);
-    const leaf = pureCircuits.visitLeaf(clinic.clinicId, patient.patientRef, record, salt);
+    by(sim, clinic, "recordVisit", patient.patientRefAt(clinic.clinicId), record, salt);
+    const leaf = pureCircuits.visitLeaf(
+      clinic.clinicId,
+      patient.patientRefAt(clinic.clinicId),
+      record,
+      salt,
+    );
     expect(ledger(sim.state).visits.findPathForLeaf(leaf)).toBeDefined();
   });
 
   it("refuses a visit from a clinic that is not registered", () => {
     const unregistered = new Party("Unregistered clinic");
     expect(() =>
-      by(sim, unregistered, "recordVisit", patient.patientRef, visit(140n), random(32)),
+      by(
+        sim,
+        unregistered,
+        "recordVisit",
+        patient.patientRefAt(clinic.clinicId),
+        visit(140n),
+        random(32),
+      ),
     ).toThrow("not a registered clinic");
+  });
+
+  it("gives the same patient a different pseudonym at each clinic", () => {
+    const satellite = new Party("Satellite clinic");
+    expect(patient.patientRefAt(clinic.clinicId)).not.toEqual(
+      patient.patientRefAt(satellite.clinicId),
+    );
   });
 
   it("gives the same record a different commitment with a different salt", () => {
     const record = visit(140n);
-    const a = pureCircuits.visitLeaf(clinic.clinicId, patient.patientRef, record, random(32));
-    const b = pureCircuits.visitLeaf(clinic.clinicId, patient.patientRef, record, random(32));
+    const a = pureCircuits.visitLeaf(
+      clinic.clinicId,
+      patient.patientRefAt(clinic.clinicId),
+      record,
+      random(32),
+    );
+    const b = pureCircuits.visitLeaf(
+      clinic.clinicId,
+      patient.patientRefAt(clinic.clinicId),
+      record,
+      random(32),
+    );
     expect(a).not.toEqual(b);
   });
 
   it("gives a different commitment when any value of the record changes", () => {
     const salt = random(32);
-    const a = pureCircuits.visitLeaf(clinic.clinicId, patient.patientRef, visit(140n), salt);
-    const b = pureCircuits.visitLeaf(clinic.clinicId, patient.patientRef, visit(141n), salt);
+    const a = pureCircuits.visitLeaf(
+      clinic.clinicId,
+      patient.patientRefAt(clinic.clinicId),
+      visit(140n),
+      salt,
+    );
+    const b = pureCircuits.visitLeaf(
+      clinic.clinicId,
+      patient.patientRefAt(clinic.clinicId),
+      visit(141n),
+      salt,
+    );
     expect(a).not.toEqual(b);
   });
 });

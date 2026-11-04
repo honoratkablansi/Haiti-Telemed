@@ -318,10 +318,10 @@ export class DemoSession {
     return this.visitsOf(patient).at(-1);
   }
 
-  /** The demo patient whose visit pseudonym is `refHex`, if any. */
-  patientByRef(refHex: string): PatientKey | null {
+  /** The demo patient whose visit pseudonym at `clinic` is `refHex`, if any. */
+  patientByRef(refHex: string, clinic: ClinicKey): PatientKey | null {
     const ref = refHex.toLowerCase();
-    return PATIENT_KEYS.find((p) => hex(this.id(p, "patient")) === ref) ?? null;
+    return PATIENT_KEYS.find((p) => hex(this.ref(p, clinic)) === ref) ?? null;
   }
 
   /** A party's public identifier: a clinic's ID, or a patient's visit pseudonym (hex). */
@@ -329,8 +329,9 @@ export class DemoSession {
     return hex(this.id(clinic, "clinic"));
   }
 
-  patientRef(patient: PatientKey): string {
-    return hex(this.id(patient, "patient"));
+  /** The patient's visit pseudonym at `clinic`: each clinic sees a different one. */
+  patientRef(patient: PatientKey, clinic: ClinicKey): string {
+    return hex(this.ref(patient, clinic));
   }
 
   get requests(): readonly EligibilityRequest[] {
@@ -347,13 +348,13 @@ export class DemoSession {
     return state;
   }
 
-  private id(party: PartyKey, kind: "admin" | "clinic" | "patient"): Uint8Array {
+  private id(party: PartyKey, kind: "admin" | "clinic"): Uint8Array {
     const sk = this.state(party).secretKey;
-    return kind === "admin"
-      ? pureCircuits.adminId(sk)
-      : kind === "clinic"
-        ? pureCircuits.clinicId(sk)
-        : pureCircuits.patientRef(sk);
+    return kind === "admin" ? pureCircuits.adminId(sk) : pureCircuits.clinicId(sk);
+  }
+
+  private ref(patient: PatientKey, clinic: ClinicKey): Uint8Array {
+    return pureCircuits.patientRef(this.state(patient).secretKey, this.id(clinic, "clinic"));
   }
 
   /** The guided demo's study (hex study ID). */
@@ -645,7 +646,7 @@ export class DemoSession {
       opening.record,
       opening.salt,
     );
-    const patient = this.patientByRef(hex(patientRef));
+    const patient = this.patientByRef(hex(patientRef), clinic);
     const entry: VisitEntry = {
       id,
       clinic,
@@ -714,8 +715,8 @@ export class DemoSession {
       };
     }
     const visit = this.syntheticVisit(patient);
-    // The patient shows the clinic their visit pseudonym (for example on a card or a phone).
-    const { entry, txId } = await this.recordBundle(clinic, this.id(patient, "patient"), visit);
+    // The patient shows the clinic their visit pseudonym for it (for example on a phone).
+    const { entry, txId } = await this.recordBundle(clinic, this.ref(patient, clinic), visit);
     const summary = msg("visit.synthetic", {
       glucose: visit.labs.glucose,
       systolic: visit.triage.systolic,
@@ -963,7 +964,11 @@ export class DemoSession {
       secrets[`secret of ${PARTY_LABELS[key]}`] = this.data.secrets[key];
     }
     for (const patient of ["patient1", "patient2"] as const) {
-      secrets[`visit pseudonym of ${PARTY_LABELS[patient]}`] = hex(this.id(patient, "patient"));
+      for (const clinic of CLINIC_KEYS) {
+        secrets[`visit pseudonym of ${PARTY_LABELS[patient]} at ${PARTY_LABELS[clinic]}`] = hex(
+          this.ref(patient, clinic),
+        );
+      }
       const bundle = this.clinicBundle(patient);
       if (bundle) {
         secrets[`visit salt of ${PARTY_LABELS[patient]}`] = bundle.salt;

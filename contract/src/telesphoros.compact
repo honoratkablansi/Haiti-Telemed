@@ -118,9 +118,12 @@ export pure circuit clinicId(sk: Bytes<32>): Bytes<32> {
   return persistentHash<Vector<2, Bytes<32>>>([pad(32, "telesphoros:clinic"), sk]);
 }
 
-/** The patient's pseudonym in visit records. The clinic learns it; it never goes on-chain. */
-export pure circuit patientRef(sk: Bytes<32>): Bytes<32> {
-  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "telesphoros:patient"), sk]);
+/**
+ * The patient's pseudonym in one clinic's visit records. The clinic learns it; it never goes
+ * on-chain. Each clinic sees a different pseudonym, so clinics can't link a patient's records.
+ */
+export pure circuit patientRef(sk: Bytes<32>, clinic: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<3, Bytes<32>>>([pad(32, "telesphoros:patient"), sk, clinic]);
 }
 
 /** The patient's pseudonym for one study. Only the patient can compute it. */
@@ -244,7 +247,7 @@ export circuit proveEligibility(requestSecret: Bytes<32>, study: Bytes<32>): [] 
   // The values come from the patient's device, so they are only trusted once they match a
   // commitment a registered clinic recorded.
   const visit = visitOpening();
-  const leaf = visitLeaf(visit.clinic, patientRef(sk), visit.record, visit.salt);
+  const leaf = visitLeaf(visit.clinic, patientRef(sk, visit.clinic), visit.record, visit.salt);
   const path = visitPath(leaf);
   assert(path.leaf == leaf, "the record does not match a recorded visit");
   assert(visits.checkRoot(disclose(merkleTreePathRoot<20, Bytes<32>>(path))),

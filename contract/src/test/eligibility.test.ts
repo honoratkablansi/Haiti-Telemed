@@ -12,7 +12,7 @@ describe("eligibility proof with selective disclosure", () => {
   /** The clinic records a visit for `p` and hands them their private copy of it. */
   const recordFor = (p: Party, glucose: bigint): VisitOpening => {
     const opening = { clinic: clinic.clinicId, record: visit(glucose), salt: random(32) };
-    by(sim, clinic, "recordVisit", p.patientRef, opening.record, opening.salt);
+    by(sim, clinic, "recordVisit", p.patientRefAt(clinic.clinicId), opening.record, opening.salt);
     p.state = { ...p.state, visit: opening };
     return opening;
   };
@@ -100,6 +100,26 @@ describe("eligibility proof with selective disclosure", () => {
     by(sim, other, "grantConsent", study);
     other.state = { ...other.state, visit: opening };
     expect(() => by(sim, other, "proveEligibility", random(32), study)).toThrow(
+      "the record does not match a recorded visit",
+    );
+  });
+
+  it("refuses a visit recorded under the patient's pseudonym for another clinic", () => {
+    const satellite = new Party("Satellite clinic");
+    by(sim, admin, "registerClinic", satellite.clinicId);
+    // The satellite clinic records the visit under the pseudonym the patient uses at the hospital.
+    const opening = { clinic: satellite.clinicId, record: visit(140n), salt: random(32) };
+    by(
+      sim,
+      satellite,
+      "recordVisit",
+      patient.patientRefAt(clinic.clinicId),
+      opening.record,
+      opening.salt,
+    );
+    patient.state = { ...patient.state, visit: opening };
+    by(sim, patient, "grantConsent", study);
+    expect(() => by(sim, patient, "proveEligibility", random(32), study)).toThrow(
       "the record does not match a recorded visit",
     );
   });

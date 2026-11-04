@@ -57,7 +57,8 @@ export default function PatientPage({ settings }: { settings: Settings }) {
   const [last, setLast] = useState<"consent" | "answer" | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  const [scanning, setScanning] = useState<"visit" | "request" | null>(null);
+  const [scanning, setScanning] = useState<"clinic" | "visit" | "request" | null>(null);
+  const [cardClinic, setCardClinic] = useState("");
   const [received, setReceived] = useState<Received | null>(null);
   const [code, setCode] = useState("");
   const [visitId, setVisitId] = useState<string | null>(null);
@@ -67,13 +68,20 @@ export default function PatientPage({ settings }: { settings: Settings }) {
     if (secret === null) void setSecret(crypto.getRandomValues(new Uint8Array(32)));
   }, [secret, setSecret]);
 
-  const patientRef = secret ? toHex(pureCircuits.patientRef(secret)) : null;
+  // Each clinic sees a different pseudonym: the card shows the one for the clinic entered.
+  const clinicIdHex = cardClinic.trim().toLowerCase();
+  const clinicValid = /^[0-9a-f]{64}$/.test(clinicIdHex);
+  const patientRef =
+    secret && clinicValid ? toHex(pureCircuits.patientRef(secret, fromHex(clinicIdHex))) : null;
+  const clinicRegistered = clinicValid && !!ledger?.clinicIds.member(fromHex(clinicIdHex));
 
   const receive = async (text: string) => {
     setScanning(null);
     const bundle = decodeCopy(text.trim());
     if (!bundle) return setReceived("not a copy");
-    if (bundle.patientRef !== patientRef) return setReceived("other patient");
+    // A copy is this patient's if its pseudonym is theirs at the clinic that recorded it.
+    const mine = secret && toHex(pureCircuits.patientRef(secret, fromHex(bundle.clinicId)));
+    if (bundle.patientRef !== mine) return setReceived("other patient");
     const id = commitmentHex(bundle);
     if ((visits ?? []).some((v) => commitmentHex(v) === id)) return setReceived("known");
     await setVisits([...(visits ?? []), bundle]);
@@ -172,17 +180,56 @@ export default function PatientPage({ settings }: { settings: Settings }) {
 
       <div className="workspace">
         <div className="workspace__compose">
-          {patientRef && (
+          {secret && (
             <section className="section" aria-labelledby="card-heading">
               <h2 id="card-heading" className="heading">
                 {t("patient.card.title")}
               </h2>
-              <QrTile
-                value={patientRef}
-                label={t("patient.card.qrLabel")}
-                caption={t("patient.card.hint")}
-                textTestId="patient-ref"
-              />
+              <p className="hint">{t("patient.card.clinicHint")}</p>
+              {scanning === "clinic" ? (
+                <QrScanner
+                  onText={(text) => {
+                    setScanning(null);
+                    setCardClinic(text.trim());
+                  }}
+                  onCancel={() => setScanning(null)}
+                />
+              ) : (
+                <>
+                  <div className="field">
+                    <label htmlFor="card-clinic">{t("patient.card.clinic")}</label>
+                    <input
+                      id="card-clinic"
+                      className="input--wide"
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={cardClinic}
+                      onChange={(e) => setCardClinic(e.target.value)}
+                    />
+                  </div>
+                  <button type="button" className="bracketed" onClick={() => setScanning("clinic")}>
+                    {t("patient.card.scanClinic")}
+                  </button>
+                </>
+              )}
+              {clinicIdHex !== "" && !clinicValid && (
+                <p className="status status--error" role="alert">
+                  {t("patient.card.clinicInvalid")}
+                </p>
+              )}
+              {clinicValid && ledger && !clinicRegistered && (
+                <p className="status status--error" role="alert">
+                  {t("patient.card.notRegistered")}
+                </p>
+              )}
+              {patientRef && (
+                <QrTile
+                  value={patientRef}
+                  label={t("patient.card.qrLabel")}
+                  caption={t("patient.card.hint")}
+                  textTestId="patient-ref"
+                />
+              )}
             </section>
           )}
 

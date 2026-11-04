@@ -215,9 +215,9 @@ export const api = {
       `/api/clinic/${clinic}/visits?lang=${lang}`,
       json("POST", { patientRef, visit }),
     ),
-  patientCard: (patient: PatientKey, lang: Lang) =>
-    request<{ patient: PatientKey; label: string; patientRef: string }>(
-      `/api/patient/${patient}/card?lang=${lang}`,
+  patientCard: (patient: PatientKey, clinic: ClinicKey, lang: Lang) =>
+    request<{ patient: PatientKey; clinic: ClinicKey; label: string; patientRef: string }>(
+      `/api/patient/${patient}/card?clinic=${clinic}&lang=${lang}`,
     ),
   patientVisits: (patient: PatientKey, lang: Lang) =>
     request<{ visits: PatientVisit[] }>(`/api/patient/${patient}/visits?lang=${lang}`),

@@ -154,21 +154,24 @@ test.describe("the patient's page on the devnet", () => {
     };
 
     try {
-      // 1. The patient opens the page: no wallet, a new secret, their card.
+      // 1. The clinic makes its secret; the patient opens the page: no wallet, a new secret, and
+      // their card for that clinic, from the ID the clinic shows.
+      const clinic = await partyPage(browser, wallet, "/#/clinic");
+      await clinic.getByRole("button", { name: "Connect", exact: true }).click();
+      await clinic.getByLabel("Which site is this?").selectOption("Satellite clinic 4");
+      await clinic.getByRole("button", { name: "Create the clinic's secret" }).click();
+      const clinicId = (await clinic.getByTestId("clinic-id").textContent()) ?? "";
+
       let p = await openPatient(null);
       patient = p.context;
+      await p.page.getByLabel("L'identifiant de la clinique").fill(clinicId);
       const patientRef = (await p.page.getByTestId("patient-ref").textContent()) ?? "";
       expect(patientRef).toMatch(/^[0-9a-f]{64}$/);
       await expect(p.page.getByText("Sans portefeuille.", { exact: false })).toBeVisible();
       await p.context.close();
       patient = null;
 
-      // 2. The administrator registers a clinic and opens a study.
-      const clinic = await partyPage(browser, wallet, "/#/clinic");
-      await clinic.getByRole("button", { name: "Connect", exact: true }).click();
-      await clinic.getByLabel("Which site is this?").selectOption("Satellite clinic 4");
-      await clinic.getByRole("button", { name: "Create the clinic's secret" }).click();
-      const clinicId = (await clinic.getByTestId("clinic-id").textContent()) ?? "";
+      // 2. The administrator registers the clinic and opens a study.
 
       const admin = await partyPage(browser, wallet, "/#/admin");
       await admin.getByRole("button", { name: "Connect", exact: true }).click();
@@ -208,6 +211,8 @@ test.describe("the patient's page on the devnet", () => {
       p = await openPatient(video);
       patient = p.context;
       const page = p.page;
+      // The same secret was kept: the same pseudonym for the clinic.
+      await page.getByLabel("L'identifiant de la clinique").fill(clinicId);
       await expect(page.getByTestId("patient-ref")).toHaveText(patientRef);
       await page.getByRole("button", { name: "Scanner le code QR", exact: true }).click();
       await expect(page.getByTestId("received")).toHaveText(

@@ -405,13 +405,20 @@ export function createApp(state: AppState, dist: string) {
       return [200, rendered(report, lang)];
     }
 
+    // The patient's card for one clinic: each clinic sees a different visit pseudonym.
     m = path.match(/^\/api\/patient\/([^/]+)\/card$/);
     if (get && m) {
       const patient = patientOf(m[1]);
+      const clinic = clinicOf(url.searchParams.get("clinic") ?? "hospital");
       const session = ready();
       return [
         200,
-        { patient, label: partyLabel(patient, lang), patientRef: session.patientRef(patient) },
+        {
+          patient,
+          clinic,
+          label: partyLabel(patient, lang),
+          patientRef: session.patientRef(patient, clinic),
+        },
       ];
     }
 
