@@ -71,6 +71,15 @@ describe("privacy of the public ledger", () => {
     expect(contains(bytes, patient.patientRefAt(clinic.clinicId))).toBe(false);
   });
 
+  it("doesn't contain the clinic's ID, only hashes of it", () => {
+    const bytes = publicBytes(sim);
+    expect(contains(bytes, clinic.clinicId)).toBe(false);
+    // Anyone who knows the ID can still check that it's registered.
+    expect(ledger(sim.state).registered.member(pureCircuits.registeredTag(clinic.clinicId))).toBe(
+      true,
+    );
+  });
+
   it("does not contain the request secret, only its key", () => {
     expect(contains(publicBytes(sim), requestSecret)).toBe(false);
   });
