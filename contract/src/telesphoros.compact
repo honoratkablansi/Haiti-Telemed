@@ -57,8 +57,8 @@ export struct Answer {
 
 // ---------- Ledger ----------
 
-/** Hash of the administrator's secret, set at deployment. The administrator registers clinics. */
-export ledger admin: Bytes<32>;
+/** Hash of the administrator's secret, set at deployment and sealed: no circuit can change it. */
+export sealed ledger admin: Bytes<32>;
 
 /**
  * Registered clinics, as clinic IDs. A Merkle tree, so a clinic proves it is registered without
