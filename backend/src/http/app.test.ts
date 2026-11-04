@@ -249,10 +249,23 @@ describe("the patient's API", () => {
 
     const low = requestCodeOf(session().createRequest(study));
     await call("POST", "/api/patient/patient2/answers", { code: low, visitId: list[0]?.id });
+    // The first answer pins its visit for the study: another visit is refused...
     const high = requestCodeOf(session().createRequest(study));
-    await call("POST", "/api/patient/patient2/answers", { code: high, visitId: list[1]?.id });
+    const other = await call("POST", "/api/patient/patient2/answers", {
+      code: high,
+      visitId: list[1]?.id,
+    });
+    expect(other.json).toMatchObject({
+      ok: false,
+      refusal: "answers for this study must use the same visit",
+    });
+    // ...and without a choice, the device uses the pinned visit, not the latest.
+    const again = requestCodeOf(session().createRequest(study));
+    expect(
+      (await call("POST", "/api/patient/patient2/answers", { code: again })).json,
+    ).toMatchObject({ ok: true });
     const answers = session().requests.map((r) => r.answer?.eligible);
-    expect(answers).toEqual([false, true]);
+    expect(answers).toEqual([false, undefined, false]);
   });
 
   it("names the field when the request code or the visit is wrong", async () => {

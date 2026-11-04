@@ -5,6 +5,7 @@ import { parseRequestCode } from "../../lib/requestCode";
 import { type ActionRequest, useAction } from "../action";
 import { stepsOf } from "../actionSteps";
 import { activityOf } from "../activity";
+import { answeredVisit } from "../answers";
 import { readUrlOf } from "../chain/read";
 import ActionStatus from "../components/ActionStatus";
 import QrScanner from "../components/QrScanner";
@@ -114,8 +115,11 @@ export default function PatientPage({ settings }: { settings: Settings }) {
     ledger?.consents.member(pureCircuits.consentTag(secret, askedStudy))
   );
   const myVisits = visits ?? [];
+  // Once the patient answered for the study, every answer for it must use the same visit.
+  const pinned =
+    secret && askedStudy ? answeredVisit(ledger, secret, askedStudy, myVisits) : undefined;
   const chosen =
-    myVisits.find((v) => commitmentHex(v) === visitId) ?? myVisits[myVisits.length - 1];
+    pinned ?? myVisits.find((v) => commitmentHex(v) === visitId) ?? myVisits[myVisits.length - 1];
 
   const sendAnswer = async () => {
     const c = ctx(answerPayer);
@@ -369,7 +373,15 @@ export default function PatientPage({ settings }: { settings: Settings }) {
                   <p className="notice" role="note">
                     {t("patient.answer.learns")}
                   </p>
-                  {myVisits.length > 1 && (
+                  {pinned && (
+                    <p className="notice" role="note" data-testid="pinned-visit">
+                      {t("patient.answer.pinned", {
+                        date: pinned.visit.visitDate,
+                        clinic: pinned.visit.clinic,
+                      })}
+                    </p>
+                  )}
+                  {!pinned && myVisits.length > 1 && (
                     <Segmented
                       name="answer-visit"
                       label={t("patient.answer.whichVisit")}

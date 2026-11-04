@@ -117,6 +117,8 @@ const en = {
   "reason.consent already given": "consent already given",
   "reason.the record does not match a recorded visit": "the record does not match a recorded visit",
   "reason.request already answered": "request already answered",
+  "reason.answers for this study must use the same visit":
+    "answers for this study must use the same visit",
   "reason.no such study": "no such study",
   "reason.no visit on this device": "no visit on this device",
 
@@ -279,6 +281,8 @@ const fr: Record<MessageKey, string> = {
   "reason.the record does not match a recorded visit":
     "le dossier ne correspond à aucune consultation enregistrée",
   "reason.request already answered": "demande déjà traitée",
+  "reason.answers for this study must use the same visit":
+    "les réponses pour cette étude doivent utiliser la même consultation",
   "reason.no such study": "étude inconnue",
   "reason.no visit on this device": "aucune consultation sur cet appareil",
   "view.public.heading": "CE QUE TOUT LE MONDE PEUT LIRE DANS LE REGISTRE PUBLIC",
