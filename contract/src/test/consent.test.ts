@@ -31,8 +31,7 @@ describe("studies and consent", () => {
     expect(() => by(sim, admin, "createStudy", study, 1n)).toThrow("study already exists");
   });
 
-  // Finding 6 of doc/CODE_REVIEW.md, fixed by #47.
-  it.fails("refuses a study with a threshold of 0", () => {
+  it("refuses a study with a threshold of 0", () => {
     expect(() => by(sim, admin, "createStudy", random(32), 0n)).toThrow(
       "the threshold must be above 0",
     );

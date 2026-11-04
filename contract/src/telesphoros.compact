@@ -191,10 +191,14 @@ export circuit recordVisit(patient: Bytes<32>, record: VisitRecord, salt: Bytes<
 
 // ---------- Studies and consent ----------
 
-/** The administrator opens a study with its public eligibility rule. */
+/**
+ * The administrator opens a study with its public eligibility rule. A threshold of 0 would make
+ * every consenting patient eligible, so it's refused.
+ */
 export circuit createStudy(study: Bytes<32>, glucoseThreshold: Uint<16>): [] {
   assert(adminId(secretKey()) == admin, "not the administrator");
   assert(!studies.member(disclose(study)), "study already exists");
+  assert(disclose(glucoseThreshold) > 0, "the threshold must be above 0");
   studies.insert(disclose(study), Study { glucoseThreshold: disclose(glucoseThreshold) });
 }
 

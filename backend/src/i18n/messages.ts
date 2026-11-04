@@ -116,6 +116,7 @@ const en = {
   "admin.study.title": "The administrator opens a study",
   "reason.consent already given": "consent already given",
   "reason.clinic already registered": "clinic already registered",
+  "reason.the threshold must be above 0": "the threshold must be above 0",
   "reason.the record does not match a recorded visit": "the record does not match a recorded visit",
   "reason.request already answered": "request already answered",
   "reason.answers for this study must use the same visit":
@@ -280,6 +281,7 @@ const fr: Record<MessageKey, string> = {
   "admin.study.title": "L'administration ouvre une étude",
   "reason.consent already given": "consentement déjà donné",
   "reason.clinic already registered": "clinique déjà enregistrée",
+  "reason.the threshold must be above 0": "le seuil doit être supérieur à 0",
   "reason.the record does not match a recorded visit":
     "le dossier ne correspond à aucune consultation enregistrée",
   "reason.request already answered": "demande déjà traitée",

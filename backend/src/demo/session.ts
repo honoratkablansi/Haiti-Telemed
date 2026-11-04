@@ -110,6 +110,7 @@ const REASONS = [
   "not the administrator",
   "clinic already registered",
   "study already exists",
+  "the threshold must be above 0",
   "not a registered clinic",
   "no active consent for this study",
   "consent already given",
