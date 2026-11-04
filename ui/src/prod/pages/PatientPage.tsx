@@ -73,7 +73,8 @@ export default function PatientPage({ settings }: { settings: Settings }) {
   const clinicValid = /^[0-9a-f]{64}$/.test(clinicIdHex);
   const patientRef =
     secret && clinicValid ? toHex(pureCircuits.patientRef(secret, fromHex(clinicIdHex))) : null;
-  const clinicRegistered = clinicValid && !!ledger?.clinicIds.member(fromHex(clinicIdHex));
+  const clinicRegistered =
+    clinicValid && !!ledger?.registered.member(pureCircuits.registeredTag(fromHex(clinicIdHex)));
 
   const receive = async (text: string) => {
     setScanning(null);

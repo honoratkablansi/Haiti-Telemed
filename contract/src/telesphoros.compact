@@ -67,10 +67,11 @@ export sealed ledger admin: Bytes<32>;
 export ledger clinics: HistoricMerkleTree<10, Bytes<32>>;
 
 /**
- * The same clinic IDs as a set, so a clinic can't be registered twice. They're public anyway:
- * registering a clinic discloses its ID.
+ * A hash of each registered clinic ID, so a clinic can't be registered twice. Like the tree, it
+ * doesn't hold the ID itself: anyone who knows an ID can check it's registered, but the ledger
+ * doesn't list the IDs.
  */
-export ledger clinicIds: Set<Bytes<32>>;
+export ledger registered: Set<Bytes<32>>;
 
 /** Visit commitments. Each leaf hides the clinic, the patient and the record behind a salt. */
 export ledger visits: HistoricMerkleTree<20, Bytes<32>>;
@@ -116,6 +117,11 @@ export pure circuit adminId(sk: Bytes<32>): Bytes<32> {
 
 export pure circuit clinicId(sk: Bytes<32>): Bytes<32> {
   return persistentHash<Vector<2, Bytes<32>>>([pad(32, "telesphoros:clinic"), sk]);
+}
+
+/** What `registered` holds for a clinic: a hash of its ID, not the ID. */
+export pure circuit registeredTag(clinic: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "telesphoros:registered"), clinic]);
 }
 
 /**
@@ -168,8 +174,9 @@ constructor(adminHash: Bytes<32>) {
 /** The administrator registers a clinic by its clinic ID, which the clinic shares off-chain. */
 export circuit registerClinic(clinic: Bytes<32>): [] {
   assert(adminId(secretKey()) == admin, "not the administrator");
-  assert(!clinicIds.member(disclose(clinic)), "clinic already registered");
-  clinicIds.insert(disclose(clinic));
+  const tag = registeredTag(clinic);
+  assert(!registered.member(disclose(tag)), "clinic already registered");
+  registered.insert(disclose(tag));
   clinics.insert(disclose(clinic));
 }
 
