@@ -253,7 +253,9 @@ test.describe("the patient's page on the devnet", () => {
       await page.getByRole("button", { name: "Répondre", exact: true }).click();
       await expect(answerRegion.getByTestId("action-done")).toBeVisible(PROOF);
       let ledger = await ledgerNow(d.indexer, d.contractAddress);
-      const answer1 = ledger.answers.lookup(pureCircuits.requestKey(secret1));
+      const answer1 = ledger.answers.lookup(
+        pureCircuits.requestKey(secret1, Buffer.from(studyHex(study), "hex")),
+      );
       expect(answer1.eligible).toBe(true);
       expect(hex(answer1.study)).toBe(studyHex(study));
 
@@ -273,7 +275,11 @@ test.describe("the patient's page on the devnet", () => {
         contract: d.contractAddress,
       });
       ledger = await ledgerNow(d.indexer, d.contractAddress);
-      expect(ledger.answers.member(pureCircuits.requestKey(secret2))).toBe(false);
+      expect(
+        ledger.answers.member(
+          pureCircuits.requestKey(secret2, Buffer.from(studyHex(study), "hex")),
+        ),
+      ).toBe(false);
       await wallet.handle("connect", ["undeployed"]);
       const balanced = (await wallet.handle("balanceUnsealedTransaction", [file.tx])) as {
         value: { tx: string };
@@ -286,7 +292,7 @@ test.describe("the patient's page on the devnet", () => {
         .poll(
           async () =>
             (await ledgerNow(d.indexer, d.contractAddress)).answers.member(
-              pureCircuits.requestKey(secret2),
+              pureCircuits.requestKey(secret2, Buffer.from(studyHex(study), "hex")),
             ),
           {
             timeout: 120_000,

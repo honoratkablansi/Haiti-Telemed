@@ -56,7 +56,10 @@ describe("when an action has landed", () => {
     expect(hasLanded({ kind: "consent", tag: toHex(tag), present: true }, w.l)).toBe(true);
     expect(hasLanded({ kind: "consent", tag: toHex(tag), present: false }, w.l)).toBe(false);
     expect(
-      hasLanded({ kind: "answer", key: toHex(pureCircuits.requestKey(w.requestSecret)) }, w.l),
+      hasLanded(
+        { kind: "answer", key: toHex(pureCircuits.requestKey(w.requestSecret, study)) },
+        w.l,
+      ),
     ).toBe(true);
   });
 });
@@ -87,7 +90,9 @@ describe("what an action made public, and what stayed private", () => {
     const w = world();
     const d = disclosureOf("proveEligibility", [w.requestSecret, study], w.patient.state, w.l);
     const value = (label: string) => d.public.find((i) => i.label === label)?.value;
-    expect(value("disclosure.requestKey")).toBe(toHex(pureCircuits.requestKey(w.requestSecret)));
+    expect(value("disclosure.requestKey")).toBe(
+      toHex(pureCircuits.requestKey(w.requestSecret, study)),
+    );
     expect(value("disclosure.study")).toBe("FIU diabetes 2026");
     const tag = value("disclosure.pseudonym") ?? "";
     expect(w.l.consents.member(Buffer.from(tag, "hex"))).toBe(true);

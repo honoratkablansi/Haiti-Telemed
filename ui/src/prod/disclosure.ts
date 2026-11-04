@@ -97,7 +97,7 @@ export function disclosureOf(
     }
     case "proveEligibility": {
       const [requestSecret, study] = args as [Uint8Array, Uint8Array];
-      const key = pureCircuits.requestKey(requestSecret);
+      const key = pureCircuits.requestKey(requestSecret, study);
       const found = ledger?.answers.member(key) ? ledger.answers.lookup(key) : null;
       // An answer under this key proved for another study isn't this patient's answer.
       const answer = found && toHex(found.study) === toHex(study) ? found : null;

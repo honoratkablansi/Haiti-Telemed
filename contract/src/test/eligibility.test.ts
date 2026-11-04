@@ -19,7 +19,7 @@ describe("eligibility proof with selective disclosure", () => {
 
   /** What the researcher reads for the request whose secret they handed to the patient. */
   const answer = (requestSecret: Uint8Array) =>
-    ledger(sim.state).answers.lookup(pureCircuits.requestKey(requestSecret));
+    ledger(sim.state).answers.lookup(pureCircuits.requestKey(requestSecret, study));
 
   beforeEach(() => {
     admin = new Party("HRDF administrator");
@@ -133,8 +133,7 @@ describe("eligibility proof with selective disclosure", () => {
     );
   });
 
-  // Finding 1 of doc/CODE_REVIEW.md, fixed by #43.
-  it.fails("doesn't answer a request for one study through another study", () => {
+  it("doesn't answer a request for one study through another study", () => {
     const other = random(32);
     by(sim, admin, "createStudy", other, 100n);
     recordFor(patient, 110n);
@@ -142,7 +141,7 @@ describe("eligibility proof with selective disclosure", () => {
     const request = random(32);
     by(sim, patient, "proveEligibility", request, other);
     // The researcher asked about `study`: nothing may be stored under that request's key.
-    expect(ledger(sim.state).answers.member(pureCircuits.requestKey(request))).toBe(false);
+    expect(ledger(sim.state).answers.member(pureCircuits.requestKey(request, study))).toBe(false);
   });
 
   // Finding 2 of doc/CODE_REVIEW.md, fixed by #44.

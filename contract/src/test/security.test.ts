@@ -47,7 +47,7 @@ describe("privacy of the public ledger", () => {
     const bytes = publicBytes(sim);
     expect(contains(bytes, pureCircuits.consentTag(patient.state.secretKey, study))).toBe(true);
     expect(contains(bytes, study)).toBe(true);
-    expect(contains(bytes, pureCircuits.requestKey(requestSecret))).toBe(true);
+    expect(contains(bytes, pureCircuits.requestKey(requestSecret, study))).toBe(true);
   });
 
   it("contains no secret of any party", () => {
@@ -69,7 +69,7 @@ describe("privacy of the public ledger", () => {
   });
 
   it("stores only yes or no about the record", () => {
-    const answer = ledger(sim.state).answers.lookup(pureCircuits.requestKey(requestSecret));
+    const answer = ledger(sim.state).answers.lookup(pureCircuits.requestKey(requestSecret, study));
     expect(Object.keys(answer).sort()).toEqual(["eligible", "participant", "study"]);
     expect(typeof answer.eligible).toBe("boolean");
   });

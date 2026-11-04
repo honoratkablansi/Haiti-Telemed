@@ -10,7 +10,7 @@ const request = { study: studyA, requestSecret: "11".repeat(32) };
 
 /** A ledger holding one answer, for `study`, under the key of `request`. */
 const ledgerWith = (study: string, eligible: boolean) => {
-  const key = toHex(pureCircuits.requestKey(fromHex(request.requestSecret)));
+  const key = toHex(pureCircuits.requestKey(fromHex(request.requestSecret), fromHex(studyA)));
   const answer = { study: fromHex(study), participant: fromHex(participant), eligible };
   return {
     answers: {
