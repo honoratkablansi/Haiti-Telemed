@@ -1,52 +1,161 @@
 /*
-  React hooks over the browser vault and the ledger, shared by the party pages.
+  React hooks over the role vaults and the ledger, shared by the party pages.
 */
 
 import type { Ledger } from "@telesphoros/contract/managed/telesphoros/contract/index.js";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { readLedger } from "./chain/indexer";
-import { openVault, type Vault } from "./vault";
+import {
+  type Backup,
+  createRoleVault,
+  deleteRoleVault,
+  hasRoleVault,
+  type Role,
+  restoreBackup,
+  unlockRoleVault,
+  type Vault,
+  type VaultPlace,
+} from "./vault";
 
-let opened: Promise<Vault> | null = null;
-
-/** This browser's vault, opened once for the page. */
-export const vault = (): Promise<Vault> => {
-  opened ??= openVault();
-  return opened;
+/*
+  The role vaults unlocked in this tab. A vault stays unlocked until the person locks it or the
+  tab closes: its key lives only in this page's memory.
+*/
+const unlocked = new Map<Role, Vault>();
+const listeners = new Set<() => void>();
+let version = 0;
+const changed = () => {
+  version++;
+  for (const f of listeners) f();
 };
 
-/** For tests: forget the opened vault, so the next call opens it again. */
-export const forgetVault = () => {
-  opened = null;
+/** For tests: where the vaults live, instead of the browser's IndexedDB and WebCrypto. */
+let where: VaultPlace | undefined;
+export const setVaultPlace = (p: VaultPlace | undefined) => {
+  where = p;
+};
+
+export function subscribeVaults(f: () => void): () => void {
+  listeners.add(f);
+  return () => listeners.delete(f);
+}
+const vaultsVersion = () => version;
+
+/** The role's unlocked vault, or null. */
+export const unlockedVault = (role: Role): Vault | null => unlocked.get(role) ?? null;
+
+/** The role's vault, waiting until it is unlocked. */
+export function vault(role: Role): Promise<Vault> {
+  const open = unlocked.get(role);
+  if (open) return Promise.resolve(open);
+  return new Promise((resolve) => {
+    const stop = subscribeVaults(() => {
+      const v = unlocked.get(role);
+      if (v) {
+        stop();
+        resolve(v);
+      }
+    });
+  });
+}
+
+export async function unlockRole(role: Role, passphrase: string): Promise<void> {
+  unlocked.set(role, await unlockRoleVault(role, passphrase, where));
+  changed();
+}
+
+export async function createRole(role: Role, passphrase: string): Promise<void> {
+  unlocked.set(role, await createRoleVault(role, passphrase, where));
+  changed();
+}
+
+export async function restoreRole(backup: Backup, passphrase: string): Promise<void> {
+  unlocked.set(backup.role, await restoreBackup(backup, passphrase, where));
+  changed();
+}
+
+/** Locks `role`'s vault, or every vault: its key is forgotten. */
+export function lockRole(role?: Role): void {
+  if (role) unlocked.delete(role);
+  else unlocked.clear();
+  changed();
+}
+
+/** Deletes `role`'s vault for good, unlocked or not: what it held can't be recovered. */
+export async function destroyRole(role: Role): Promise<void> {
+  await deleteRoleVault(role, where);
+  unlocked.delete(role);
+  changed();
+}
+
+export const roleHasVault = (role: Role) => hasRoleVault(role, where);
+
+export type RoleState = "loading" | "none" | "locked" | "open" | "unavailable";
+
+/** Whether `role` has a vault here, and whether it is unlocked. */
+export function useRoleState(role: Role): RoleState {
+  const v = useSyncExternalStore(subscribeVaults, vaultsVersion);
+  const [exists, setExists] = useState<boolean | null | "unavailable">(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `v` reads it again after a change.
+  useEffect(() => {
+    let live = true;
+    roleHasVault(role).then(
+      (e) => live && setExists(e),
+      () => live && setExists("unavailable"),
+    );
+    return () => {
+      live = false;
+    };
+  }, [role, v]);
+  if (unlocked.has(role)) return "open";
+  if (exists === "unavailable") return "unavailable";
+  if (exists === null) return "loading";
+  return exists ? "locked" : "none";
+}
+
+/** For tests: lock every vault and forget where they live. */
+export const forgetVaults = () => {
+  unlocked.clear();
+  where = undefined;
+  changed();
 };
 
 /**
- * One entry of the vault: undefined while it loads, null when there is none. Setting it stores it
- * encrypted; setting null deletes it.
+ * One entry of its role's vault ("clinic/visits" is the clinic's): undefined while it loads or
+ * while the vault is locked, null when there is none. Setting it stores it encrypted; setting
+ * null deletes it.
  */
 export function useVaultEntry<T>(name: string) {
+  const role = name.split("/")[0] as Role;
+  const v = useSyncExternalStore(subscribeVaults, vaultsVersion);
   const [value, setValue] = useState<T | null | undefined>(undefined);
   const [error, setError] = useState<unknown>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `v` reads it again once unlocked.
   useEffect(() => {
+    const open = unlocked.get(role);
+    if (!open) {
+      setValue(undefined);
+      return;
+    }
     let live = true;
-    vault()
-      .then((v) => v.get<T>(name))
-      .then((v) => live && setValue(v ?? null))
+    open
+      .get<T>(name)
+      .then((x) => live && setValue(x ?? null))
       .catch((err) => live && setError(err));
     return () => {
       live = false;
     };
-  }, [name]);
+  }, [name, role, v]);
 
   const set = useCallback(
     async (next: T | null) => {
-      const v = await vault();
-      if (next === null) await v.delete(name);
-      else await v.put(name, next);
+      const open = await vault(role);
+      if (next === null) await open.delete(name);
+      else await open.put(name, next);
       setValue(next);
     },
-    [name],
+    [name, role],
   );
   return [value, set, error] as const;
 }

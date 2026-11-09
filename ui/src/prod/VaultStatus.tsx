@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useProdT } from "./i18n";
-import { openVault, VaultError } from "./vault";
+import { entryNames, VaultError } from "./vault";
 
 type State =
   | { readonly kind: "opening" }
@@ -14,8 +14,7 @@ export default function VaultStatus() {
 
   useEffect(() => {
     let live = true;
-    openVault()
-      .then((vault) => vault.names())
+    entryNames()
       .then((names) => live && setState({ kind: "ready", count: names.length }))
       .catch((err) => {
         const error = err instanceof VaultError ? err : new VaultError("unavailable", String(err));
