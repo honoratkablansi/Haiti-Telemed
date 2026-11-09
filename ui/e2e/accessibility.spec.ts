@@ -40,7 +40,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
       const bg = await page.evaluate(
         () => getComputedStyle(document.documentElement).backgroundColor,
       );
-      expect(bg).toBe(scheme === "dark" ? "rgb(11, 11, 12)" : "rgb(255, 255, 255)");
+      expect(bg).toBe(scheme === "dark" ? "rgb(10, 10, 10)" : "rgb(250, 250, 250)");
     });
   }
 }

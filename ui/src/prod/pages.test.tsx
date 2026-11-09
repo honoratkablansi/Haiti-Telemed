@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setLang } from "../lib/lang";
 import { parseRequestCode } from "../lib/requestCode";
 import { emptyVisit } from "../lib/visitForm";
+import LedgerPanel from "./components/LedgerPanel";
 import { GROUP_FIELDS, sectionState, VisitFormFields } from "./components/VisitForm";
 import AdminPage from "./pages/AdminPage";
 import ClinicPage from "./pages/ClinicPage";
@@ -153,5 +154,18 @@ describe("the clinic's form, in sections", () => {
         age: "required",
       }),
     ).toBe(2);
+  });
+});
+
+describe("the public ledger at a glance", () => {
+  it("says it needs a reader when there is no wallet and no HRDF service", () => {
+    const bare = readSettings({
+      VITE_CONTRACT_ADDRESS: "ab".repeat(32),
+      VITE_NETWORK_ID: "undeployed",
+      VITE_PAYERS: "own",
+    });
+    render(<LedgerPanel settings={(bare.ok ? bare.settings : null) as Settings} />);
+    expect(screen.getByText("Connect a wallet to read the ledger.")).toBeTruthy();
+    expect(screen.queryByTestId("ledger-stats")).toBeNull();
   });
 });
