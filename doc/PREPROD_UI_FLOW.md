@@ -5,6 +5,7 @@ Flowcharts of the web page that runs on **Midnight Preprod**, following the deci
 ## Table of contents
 
 - [1. The parts and how they connect](#1-the-parts-and-how-they-connect)
+- [Connecting as one role](#connecting-as-one-role)
 - [2. One action: who proves, who pays](#2-one-action-who-proves-who-pays)
 - [3. The administrator's page](#3-the-administrators-page)
 - [4. The clinic's page and the visit copy](#4-the-clinics-page-and-the-visit-copy)
@@ -21,18 +22,18 @@ flowchart TB
   Site["Static website<br/>pages, proving keys, compiled circuits, public parameters"]
 
   subgraph AdminB["Administrator's browser"]
-    AdminP["Administrator's page<br/>secret in the browser vault"]
+    AdminP["Administrator's page<br/>secret in its vault"]
     AdminW["Wallet extension<br/>pays, gives the network addresses"]
   end
   subgraph ClinicB["Clinic's browser"]
-    ClinicP["Clinic's page<br/>secret, storage key, records in the vault"]
+    ClinicP["Clinic's page<br/>secret, storage key, records in its vault"]
     ClinicW["Wallet extension"]
   end
   subgraph PatientB["Patient's browser"]
-    PatientP["Patient's page<br/>secret and visit copies in the vault<br/>no wallet needed"]
+    PatientP["Patient's page<br/>secret and visit copies in its vault<br/>no wallet needed"]
   end
   subgraph ResearcherB["Researcher's browser"]
-    ResearcherP["Researcher's page<br/>request secrets in the vault"]
+    ResearcherP["Researcher's page<br/>secret and request secrets in its vault"]
     ResearcherW["Wallet extension"]
   end
 
@@ -50,10 +51,28 @@ flowchart TB
   Indexer --> AdminP & ClinicP & PatientP & ResearcherP
 
   ClinicP -.->|"clinic ID"| AdminP
+  ResearcherP -.->|"researcher ID"| AdminP
   PatientP -.->|"card: pseudonym"| ClinicP
   ClinicP -.->|"visit copy: QR code, file, Iagon later"| PatientP
   ResearcherP -.->|"request code"| PatientP
   PatientP -.->|"proof file, the researcher pays"| ResearcherP
+```
+
+## Connecting as one role
+
+Each role's page is behind its own vault, locked with its own passphrase; a tab is connected as one role at a time ([PREPROD_WEB_APP_DESIGN.md](PREPROD_WEB_APP_DESIGN.md), "Role access").
+
+```mermaid
+flowchart TB
+  Home(["Home: the connect screen"]) --> Choose["Connect as: administrator, clinic,<br/>patient or researcher"]
+  Choose --> Other{"Another role connected<br/>in this tab?"}
+  Other -->|"yes"| Notice["The connect screen says so:<br/>disconnect first"]
+  Other -->|"no"| Vault{"The role's vault<br/>in this browser?"}
+  Vault -->|"no"| Create["Create it: a passphrase, twice<br/>or restore a backup file"]
+  Vault -->|"yes"| Unlock["Unlock it with its passphrase"]
+  Create & Unlock --> Page["The role's page only<br/>every other role's vault locked"]
+  Page --> Disconnect["Disconnect, reload or close the tab:<br/>the vault is locked again"]
+  Disconnect --> Home
 ```
 
 ## 2. One action: who proves, who pays
@@ -90,11 +109,12 @@ flowchart TB
   Wallet -->|"no"| Connect["Connect the wallet<br/>the wallet asks for approval"] --> Wallet
   Wallet -->|"yes"| Secret{"Administrator's secret<br/>in the browser vault?"}
   Secret -->|"no"| Import["Import the administrator's secret<br/>the one the contract was deployed with"] --> Secret
-  Secret -->|"yes"| Home["Clinics and studies"]
+  Secret -->|"yes"| Home["Clinics, researchers and studies"]
 
   Home --> Clinic["Register a clinic by its ID"]
+  Home --> Approve["Approve a researcher by its ID"]
   Home --> Study["Open a study: name and threshold"]
-  Clinic & Study --> Action["One action:<br/>prove, the administrator's wallet pays"]
+  Clinic & Approve & Study --> Action["One action:<br/>prove, the administrator's wallet pays"]
   Action --> Home
 ```
 
@@ -146,10 +166,15 @@ flowchart TB
 flowchart TB
   Start(["Open the researcher's page"]) --> Wallet{"Wallet connected?"}
   Wallet -->|"no"| Connect["Connect the wallet<br/>it gives the page the network addresses"] --> Wallet
-  Wallet -->|"yes"| Home["Studies, requests and answers"]
+  Wallet -->|"yes"| Secret{"Researcher's secret in the vault?"}
+  Secret -->|"no"| Make["Make it: show its ID<br/>to give to the administrator"] --> Approved
+  Secret -->|"yes"| Approved{"Approved on the ledger?"}
+  Approved -->|"no"| WaitA["Wait until the administrator approves it"] --> Approved
+  Approved -->|"yes"| Home["Studies, requests and answers"]
 
   Home --> New["New request: choose a study"]
-  New --> Code["Request code as a QR code and text<br/>request secret kept in the vault"]
+  New --> Open["Open it on the ledger: prove that an approved<br/>researcher asks, the researcher's wallet pays<br/>only the request's key is public"]
+  Open --> Code["Request code as a QR code and text<br/>request secret kept in the vault"]
   Code -.->|"handed to the patient"| PatientSide["The patient answers"]
 
   Home --> Load["Pay for a patient's proof file"]

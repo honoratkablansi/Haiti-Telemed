@@ -10,6 +10,7 @@ A redesign of the production page ([PREPROD_UI.md](PREPROD_UI.md)) as a web app,
 - [Principles](#principles)
 - [The design system](#the-design-system)
 - [The shell](#the-shell)
+- [Role access](#role-access)
 - [The core pattern: compose, then see what happened](#the-core-pattern-compose-then-see-what-happened)
 - [The components](#the-components)
 - [Page by page](#page-by-page)
@@ -37,21 +38,22 @@ It fits Telesphoros closely: every action on the production page is already a pi
 
 ## The design system
 
-In its own stylesheet, `ui/src/prod/theme.css`, so the demo is untouched.
+In its own stylesheet, `ui/src/prod/theme.css`, so the demo is untouched. Since #58 it reads like a data product, after [Token Terminal](https://tokenterminal.com/): dense, greyscale, thin borders, figures in a monospace. Only the inspiration is taken, not its logo, words or layouts.
 
 | Token | Night (default) | Light |
 | --- | --- | --- |
-| Background | near-black | white |
-| Surface (cards) | slightly lighter than the background | very light grey |
-| Border | 1px, low contrast | 1px, light grey |
-| Text, muted text | near-white, grey | near-black, grey |
-| Success, failure, progress | green, red, blue | the same, darker for contrast |
-| Brand | one colour, for the logo and the selected tab | the same |
+| Background | `#0a0a0a` | `#fafafa` |
+| Surface (cards, panels) | `#0f0f10` | white |
+| Border | 1px, `#202028` | 1px, `#e4e5e2` |
+| Text, muted text | `#fafafa`, `#9ba1ae` | `#0b0b0f`, `#5f6676` |
+| Success, failure, progress | emerald, red, blue | the same, darker for contrast |
+| Brand | **none:** the logo and the main buttons are white on black (black on white in light mode). Green stays the colour of "done" only | the same |
 
-- **Type:** a sans-serif for the interface (Inter) and a monospace for data (Anonymous Pro, already used), both bundled with `@fontsource`: no font or script is loaded from another site.
-- **Shape:** large rounded corners on cards, pills for statuses and badges, generous spacing.
+- **Type:** Geist Sans for the interface and Geist Mono for data, both bundled with `@fontsource`: no font or script is loaded from another site. Body text is 14px; figures have equal widths everywhere, so columns of numbers line up.
+- **Shape:** small radii (6–14px), thin borders, status tags rather than round pills, a sticky header that turns see-through and blurred as the page scrolls.
+- **Data:** table headers in small grey capitals, values in the monospace font, numbers aligned right; figures in stat tiles (a small label, a large number). The home page shows the public ledger at a glance: clinics, researchers, visits, consents, requests and answers, and each study's rule. Counts only, never who.
 - **QR codes stay black on white** in night mode, inside a white tile: phone scanners need it.
-- Every text and control meets WCAG AA contrast in both themes.
+- Every text and control meets WCAG AA contrast in both themes (`theme.test.ts`).
 
 ## The shell
 
@@ -60,9 +62,10 @@ The same frame on every page:
 | Part | Shows |
 | --- | --- |
 | Left of the header | The logo, "Telesphoros", and the page's subtitle: "Clinic · Satellite clinic 2", "Patient", … |
-| Right of the header | **A network pill**, Devnet or Preprod (in the reference, "Test mode"), whose tooltip says "synthetic data only"; **a wallet chip** (connected, with a short address, or "Connect"); the FR/EN and light/night switches |
-| Below | The parties as **segmented tabs**: Administrator · Clinic · Patient · Researcher |
+| Right of the header | **A network pill**, Devnet or Preprod (in the reference, "Test mode"), whose tooltip says "synthetic data only"; **a wallet chip** (connected, with a short address, or "Connect"); once connected, **the role chip** (the role, a link to its page, and "Disconnect"); the FR/EN and light/night switches |
 | Footer | The synthetic-data notice |
+
+There are no party tabs: a party reaches only its own page ([Role access](#role-access)). The parties' tabs (#33) were removed in #55.
 
 ```mermaid
 flowchart LR
@@ -70,15 +73,30 @@ flowchart LR
     Logo["Logo · Telesphoros<br/>page subtitle"]
     Pills["Network pill · Wallet chip · FR/EN · light/night"]
   end
-  subgraph Tabs["Segmented tabs"]
-    T["Administrator · Clinic · Patient · Researcher"]
-  end
   subgraph Body["Two columns"]
     L["Compose<br/>field rows, the action's form,<br/>validation, primary button"]
     R["Result<br/>stepper, inspector,<br/>recent activity"]
   end
-  Header --> Tabs --> Body
+  Header --> Body
 ```
+
+## Role access
+
+Each party sees and reaches only its own information (milestone "Role access", #51–#56):
+
+1. **Connect.** The home page is the connect screen: the person chooses a role. Its page asks for the role's **vault passphrase** and connects the tab as that role; the administrator, a clinic and a researcher also connect their wallet there. The patient needs no wallet: HRDF pays by default, which keeps their pseudonyms unlinked.
+2. **One vault per role** (`ui/src/prod/vault.ts`, #54). Each role's entries are encrypted under a key derived from its own passphrase (PBKDF2, SHA-256, 600 000 iterations, non-extractable); one role's passphrase opens nothing of another's. On a clinic tablet the patient also uses, the clinic's records stay locked to the patient, and the patient's to the clinic. A vault can be backed up to an encrypted file and restored; a forgotten passphrase without a backup means starting again.
+3. **One role at a time** (`store.ts`, `components/RoleGate.tsx`, #55). Connecting locks every other role's vault. Connected as one role, any other role's page shows the connect screen, which says so. "Disconnect" locks the vault and forgets its key; so does closing the tab or reloading.
+4. **The contract checks each role** before it can act:
+
+| Role | Checked against the contract | Until then |
+| --- | --- | --- |
+| Administrator | Its secret's `adminId` equals the sealed `admin` on the ledger, when it's imported | The secret isn't kept |
+| Clinic | Its clinic ID is in the tree of registered clinics | Its page shows its ID for HRDF and "Not registered yet"; it can't record a visit |
+| Researcher | Its researcher ID is in the tree of approved researchers (#51, #52) | Its page shows its ID for HRDF and "Not approved yet"; it can't open a request, and a patient can't answer one it didn't open |
+| Patient | Holding their secret: patients are pseudonymous, so there is nothing on the ledger to check | — |
+
+What a page shows is its own role's: the administrator's register of clinics and researchers, a clinic's visits, a patient's visits, consents and answers, a researcher's requests and answers. Public ledger values (studies, counts) stay visible to everyone, as anyone can read the ledger.
 
 ## The core pattern: compose, then see what happened
 
@@ -118,7 +136,7 @@ In `ui/src/prod/components/`, each with unit tests:
 
 | Page | Left: compose | Right: result |
 | --- | --- | --- |
-| **Home** | A minimalist hero (#40): one giant word, one line, one sentence and two overlapping pill buttons, on soft colour blurs. Then the party cards | What this browser holds: the network, the wallet, the vault |
+| **Home, the connect screen** | A large headline (#40, #58): the name, one line, one sentence and two pill buttons, beside the public ledger at a glance. Then "Connect as …" for each role, or, once connected, as whom and "Disconnect" (#55) | What this browser holds: the network, the wallet, the vaults |
 | **Administrator** | Field rows: wallet, secret. An action picker, **Register a clinic** or **Open a study**, then its fields | The stepper and inspector; recent activity: clinics registered, studies opened |
 | **Clinic** | Field rows: wallet, site, the clinic's ID as a `QrTile`. The visit form in collapsible sections (Patient, Triage, Labs, Doctor), each marked done or to correct | Kept in view while the form scrolls: the review (values, warnings, what becomes public), then the stepper, then the patient's copy (QR code or file); recent visits |
 | **Patient** | Their card as a `QrTile`. The actions as cards: **Receive a visit** (scan or file), **Consents** (one row per study), **Answer a request** (code or scan, the study asking, the visit used). Who proves and who pays as `Segmented`, with a privacy hint on each ("HRDF · unlinkable", "Own wallet · links your pseudonyms") | The stepper; the inspector, whose Public tab says what the researcher learns (yes or no); recent activity, with proof files waiting for the researcher |

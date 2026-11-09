@@ -175,14 +175,16 @@ Each step has an issue in the "Preprod UI" milestones, with the problems met and
 
 **The web-app redesign** ("Web app redesign" milestone, #32 to #38, on the `prepod-ui-web-app` branch) changed how every page looks and is laid out, not what it does. Each page puts what the person fills in on the left and what happened on the right: each stage with who did it and how long it took, what went public and what stayed private, and the party's recent activity, with Retry for a failed payment. On a phone the patient's stages slide up from the bottom during a proof. The design, its progress and its tests are in [PREPROD_WEB_APP_DESIGN.md](PREPROD_WEB_APP_DESIGN.md). After it, on 3 November 2026: `npm run check` passes 44 contract, 89 backend and 152 UI tests. The browser tests on a fresh devnet contract, now including accessibility checks on every page, passed 31, with 2 opt-in tests skipped. The researcher's test stalled once and passed when run again (#39).
 
+**Role access** ("Role access" milestone, #51 to #58, on the same branch): each party sees and reaches only its own information. Researchers are approved by the administrator, as clinics are registered, and a patient can only answer a request an approved researcher opened on the ledger (#51, #52). Each role has its own vault, locked with its own passphrase (#54). The home page is the connect screen: a person connects as one role, and only that role's page opens in the tab until they disconnect (#55). The wallet stays optional for the patient. How it works: [PREPROD_WEB_APP_DESIGN.md](PREPROD_WEB_APP_DESIGN.md), "Role access". The page also took a denser, greyscale look after Token Terminal (#58). After it, on 9 November 2026: `npm run check` passes 66 contract, 92 backend and 170 UI tests; the browser tests on a fresh devnet contract passed 32, with 2 opt-in tests skipped, each party in its own browser with its own vault, and the end-to-end privacy check found neither the researcher's secret nor its ID on-chain; `npm run e2e --workspace backend` passed every step and privacy check on the devnet.
+
 **What each page does:**
 
 | Page | Does |
 | --- | --- |
-| Administrator | Imports the deployment secret after checking it against the ledger, registers clinics and opens studies, paid by its own wallet |
+| Administrator | Imports the deployment secret after checking it against the ledger, registers clinics, approves researchers and opens studies, paid by its own wallet |
 | Clinic | Makes its secret in the browser and shows its ID. Records visits with the demo's checks, paid by its own wallet. Hands the patient their copy as a QR code by default or a file; Iagon is shown as not available yet |
 | Patient, with no wallet | Receives visits by camera or by file, consents and withdraws, and answers requests, choosing who pays: HRDF (suggested), the researcher through a proof file, or their own wallet, after a warning that it links their pseudonyms |
-| Researcher | Makes requests, reads the answers and totals through their wallet, and pays for a patient's proof file only after checking that it holds exactly one answer for this contract. A file that isn't an answer is refused before the wallet is asked anything |
+| Researcher | Makes its secret in the browser and shows its ID for HRDF to approve. Once approved, opens requests on the ledger, paid by its own wallet, reads the answers and totals through their wallet, and pays for a patient's proof file only after checking that it holds exactly one answer for this contract. A file that isn't an answer is refused before the wallet is asked anything |
 | HRDF's service | Built in steps 4 and 6 ([HRDF_SERVICE.md](HRDF_SERVICE.md)). It pays only for a patient's action on this contract, up to a daily limit, and passes the patient's ledger reads and proving requests on. Every refusal is tested on real transactions |
 
 **Problems worth knowing about.** The details are on each step's issue.
@@ -277,7 +279,7 @@ The researcher connects their wallet; the page reads the ledger through it.
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| Requests | `ui/src/prod/pages/ResearcherPage.tsx` | A new request for a chosen study: a random request secret, kept in the vault, and its code (`tsr1.<study>.<secret>`) as a QR code and text for the patient |
+| Requests | `ui/src/prod/pages/ResearcherPage.tsx` | The researcher's secret, made in the browser; its ID, as a QR code and text, for HRDF to approve (#52). Once approved, a new request for a chosen study: a random request secret, kept in the vault, opened on the ledger (`openRequest`: only its key is public, and not which researcher opened it), then its code (`tsr1.<study>.<secret>`) as a QR code and text for the patient. A request whose opening failed shows "not opened" and can be opened again |
 | Answers | same | Each request with its answer from the ledger: waiting, yes or no, and the participant's pseudonym for that study. An answer stored under the request but for another study is shown as such. Totals per study: yes, no, waiting, distinct participants |
 | Paying for a proof file | same, with `backend/src/hrdf/refuse.ts` | The file is checked before anything is paid: a proof file, for this network and contract, holding exactly one `proveEligibility` call on this contract and nothing else (the same check as HRDF's service). Then the wallet pays and submits it, and the page waits for the answer on the ledger |
 
@@ -306,7 +308,7 @@ Its first part came with step 4. Step 6 adds the rest; [HRDF_SERVICE.md](HRDF_SE
   1. the administrator registers the clinic (proved on the device, the default) and opens a study;
   2. the clinic records a visit and shows its copy as a QR code;
   3. the patient scans it with the camera and consents, paid by HRDF;
-  4. the researcher makes three requests;
+  4. the administrator approves the researcher, who opens three requests on the ledger;
   5. the patient answers them, paid once by HRDF, once by the researcher (a proof file) and once by their own wallet;
   6. the researcher pays the file and reads "3 yes, 0 no, 0 waiting, 1 distinct participants".
 
