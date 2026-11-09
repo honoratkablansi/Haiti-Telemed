@@ -29,7 +29,7 @@ It fits Telesphoros closely: every action on the production page is already a pi
 
 ## Principles
 
-1. **One screen per party, two columns:** what the person does on the left, what happened on the right.
+1. **One screen per party, two columns:** what the person does on the left, what happened on the right. Wherever there are two columns, the left one is 60% wider than the right (1.6 : 1, #59); on a phone they stack.
 2. **Every action shows its stages,** with who did each one and how long it took: a proof on a phone takes minutes.
 3. **Everything can be inspected:** for each action, what went on the ledger and what stayed on the device.
 4. **History stays in view,** with a way to recover from a failure.
