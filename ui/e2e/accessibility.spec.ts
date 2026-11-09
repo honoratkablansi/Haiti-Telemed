@@ -72,6 +72,8 @@ for (const path of PAGES) {
   }) => {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    // On a party's page, its vault's form: the title shows while the vault's state loads.
+    if (path !== "/") await expect(page.locator("#gate-pass")).toBeVisible();
     const seen = new Set<string>();
     for (let i = 0; i < 30; i++) {
       await page.keyboard.press("Tab");
@@ -119,4 +121,44 @@ test("for less motion, nothing moves", async ({ page }) => {
   expect(await motion()).toBe(160);
   await page.emulateMedia({ reducedMotion: "reduce" });
   expect(await motion()).toBe(0);
+});
+
+test("two columns: the left one 60% wider than the right, and stacked on a phone", async ({
+  browser,
+}) => {
+  const ratio = (page: Page, left: string, right: string) =>
+    page.evaluate(
+      ([l, r]) => {
+        const a = document.querySelector(l as string)?.getBoundingClientRect();
+        const b = document.querySelector(r as string)?.getBoundingClientRect();
+        return a && b ? { ratio: a.width / b.width, side: b.left >= a.right } : null;
+      },
+      [left, right],
+    );
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  await installStandin(page);
+  await page.goto("/");
+  await page.locator(".ledger-panel").waitFor();
+  await page.locator(".home-grid > :last-child").waitFor();
+  for (const [left, right] of [
+    [".hero", ".ledger-panel"],
+    [".home-grid > :first-child", ".home-grid > :last-child"],
+  ] as const) {
+    const r = await ratio(page, left, right);
+    expect(r?.side, left).toBe(true);
+    expect(r?.ratio ?? 0, left).toBeCloseTo(1.6, 1);
+  }
+  await page.goto("/#/researcher");
+  await openVault(page);
+  // The two columns show once a wallet is connected.
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await page.locator(".workspace__result").waitFor();
+  const r = await ratio(page, ".workspace__compose", ".workspace__result");
+  expect(r?.side).toBe(true);
+  expect(r?.ratio ?? 0).toBeCloseTo(1.6, 1);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await ratio(page, ".workspace__compose", ".workspace__result"))?.side).toBe(false);
+  await context.close();
 });
