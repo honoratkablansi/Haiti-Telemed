@@ -38,14 +38,17 @@ const en = {
   "setup.title": "Set up: deploy, register two clinics, open the study",
   "setup.deployed": "Deployed the contract at {address} ({network}).",
   "setup.registered": "The administrator registered {clinic} by its clinic ID.",
+  "setup.approved": "The administrator approved {researcher} by its researcher ID.",
   "setup.opened":
     'The administrator opened the "{study}": eligible if glucose ≥ {threshold} mg/dL.',
   "setup.already": "Already set up.",
   "setup.knows.ownSecret": "Their own secret",
   "setup.knows.clinicIds": "Both clinic IDs",
+  "setup.knows.researcherId": "The researcher's ID",
   "setup.public.admin": "The administrator's ID (a hash of their secret)",
   "setup.public.clinics": "Two clinic IDs (hashes of the clinics' secrets)",
   "setup.public.study": "The study and its rule: glucose ≥ {threshold} mg/dL",
+  "setup.public.researcher": "That a researcher was approved, not which one",
 
   // Step 1: record a visit
   "visit.title": "1. {clinic} records a visit for {patient}",
@@ -86,7 +89,7 @@ const en = {
   // Step 3: eligibility
   "eligibility.title": "3. {researcher^} asks whether {patient} qualifies",
   "eligibility.request":
-    "The researcher sent the patient a random request secret; only its key, {key}, will be public.",
+    "The approved researcher opened a request on-chain and sent the patient its random secret; only its key, {key}, is public.",
   "eligibility.proved":
     "The patient's device proved: active consent, a visit recorded by a registered clinic that matches their copy, and the glucose comparison.",
   "eligibility.read": "The researcher read the answer from the ledger: {answer}.",
@@ -123,6 +126,10 @@ const en = {
     "answers for this study must use the same visit",
   "reason.no such study": "no such study",
   "reason.no visit on this device": "no visit on this device",
+  "reason.not an approved researcher": "not an approved researcher",
+  "reason.researcher already approved": "researcher already approved",
+  "reason.request already opened": "request already opened",
+  "reason.no request from an approved researcher": "no request from an approved researcher",
 
   // The terminal's "what an attacker sees" view
   "view.public.heading": "ANYONE READING THE PUBLIC LEDGER",
@@ -203,14 +210,17 @@ const fr: Record<MessageKey, string> = {
     "Mise en place : déploiement, enregistrement de deux cliniques, ouverture de l'étude",
   "setup.deployed": "Contrat déployé à l'adresse {address} ({network}).",
   "setup.registered": "L'administration a enregistré {clinic} par son identifiant de clinique.",
+  "setup.approved": "L'administration a approuvé {researcher} par son identifiant de chercheur.",
   "setup.opened":
     "L'administration a ouvert l'{study} : admissible si la glycémie est ≥ {threshold} mg/dL.",
   "setup.already": "Déjà mis en place.",
   "setup.knows.ownSecret": "Son propre secret",
   "setup.knows.clinicIds": "Les identifiants des deux cliniques",
+  "setup.knows.researcherId": "L'identifiant de l'équipe de recherche",
   "setup.public.admin": "L'identifiant de l'administration (un hachage de son secret)",
   "setup.public.clinics": "Deux identifiants de clinique (des hachages des secrets des cliniques)",
   "setup.public.study": "L'étude et sa règle : glycémie ≥ {threshold} mg/dL",
+  "setup.public.researcher": "Qu'une équipe de recherche a été approuvée, pas laquelle",
 
   "visit.title": "1. {clinic^} enregistre une consultation pour {patient}",
   "visit.already":
@@ -250,7 +260,7 @@ const fr: Record<MessageKey, string> = {
 
   "eligibility.title": "3. {researcher^} demande si {patient} remplit les critères",
   "eligibility.request":
-    "L'équipe de recherche a envoyé au patient un secret de demande aléatoire ; seule sa clé, {key}, sera publique.",
+    "L'équipe de recherche approuvée a ouvert une demande sur la chaîne et envoyé au patient son secret aléatoire ; seule sa clé, {key}, est publique.",
   "eligibility.proved":
     "L'appareil du patient a prouvé : un consentement actif, une consultation enregistrée par une clinique enregistrée qui correspond à sa copie, et la comparaison de la glycémie.",
   "eligibility.read": "L'équipe de recherche a lu la réponse dans le registre : {answer}.",
@@ -289,6 +299,11 @@ const fr: Record<MessageKey, string> = {
     "les réponses pour cette étude doivent utiliser la même consultation",
   "reason.no such study": "étude inconnue",
   "reason.no visit on this device": "aucune consultation sur cet appareil",
+  "reason.not an approved researcher": "ce n'est pas une équipe de recherche approuvée",
+  "reason.researcher already approved": "équipe de recherche déjà approuvée",
+  "reason.request already opened": "demande déjà ouverte",
+  "reason.no request from an approved researcher":
+    "aucune demande d'une équipe de recherche approuvée",
   "view.public.heading": "CE QUE TOUT LE MONDE PEUT LIRE DANS LE REGISTRE PUBLIC",
   "view.public.network": "Réseau {network}, contrat {contract}",
   "view.public.size": "État public complet : {bytes} octets. Tout ce qu'il contient :",

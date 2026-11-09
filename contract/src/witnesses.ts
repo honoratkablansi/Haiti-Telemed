@@ -2,7 +2,7 @@ import type { MerkleTreePath, WitnessContext } from "@midnight-ntwrk/compact-run
 import type { Ledger, VisitOpening } from "./managed/telesphoros/contract/index.js";
 
 /**
- * What one party keeps on their own device: the administrator, a clinic or a patient. It never
+ * What one party keeps on their own device: the administrator, a clinic, a researcher or a patient. It never
  * goes on-chain; the witnesses below hand parts of it to the proof.
  */
 export type PrivateState = {
@@ -28,6 +28,15 @@ export const witnesses = {
   ): [PrivateState, MerkleTreePath<Uint8Array>] => {
     const path = ledger.clinics.findPathForLeaf(clinic);
     if (!path) throw new Error("not a registered clinic");
+    return [privateState, path];
+  },
+
+  researcherPath: (
+    { ledger, privateState }: Ctx,
+    researcher: Uint8Array,
+  ): [PrivateState, MerkleTreePath<Uint8Array>] => {
+    const path = ledger.researchers.findPathForLeaf(researcher);
+    if (!path) throw new Error("not an approved researcher");
     return [privateState, path];
   },
 

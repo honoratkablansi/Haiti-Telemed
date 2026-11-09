@@ -4,7 +4,7 @@ import "fake-indexeddb/auto";
 import { ledger, pureCircuits } from "@telesphoros/contract/managed/telesphoros/contract/index.js";
 import { IDBFactory } from "fake-indexeddb";
 import { beforeEach, describe, expect, it } from "vitest";
-import { by, deploy, Party, random, visit } from "../../../contract/src/test/parties";
+import { ask, by, deploy, Party, random, visit } from "../../../contract/src/test/parties";
 import { failureOf, PaymentFailed, storedFailure } from "./action";
 import { ServiceError } from "./chain/hrdf";
 import { disclosureOf } from "./disclosure";
@@ -27,8 +27,10 @@ function world() {
   const admin = new Party("admin");
   const clinic = new Party("clinic");
   const patient = new Party("patient");
+  const researcher = new Party("researcher");
   const sim = deploy(admin);
   by(sim, admin, "registerClinic", clinic.clinicId);
+  by(sim, admin, "approveResearcher", researcher.researcherId);
   by(sim, admin, "createStudy", study, 150n);
   const opening = { clinic: clinic.clinicId, record: visit(163n), salt: random(32) };
   by(
@@ -41,7 +43,7 @@ function world() {
   );
   patient.state = { ...patient.state, visit: opening };
   by(sim, patient, "grantConsent", study);
-  const requestSecret = random(32);
+  const requestSecret = ask(sim, researcher, study);
   by(sim, patient, "proveEligibility", requestSecret, study);
   return { admin, clinic, patient, opening, requestSecret, l: ledger(sim.state) };
 }

@@ -5,7 +5,7 @@ import { newPrivateState, type PrivateState, witnesses } from "../witnesses.js";
 
 export const random = (n: number) => new Uint8Array(randomBytes(n));
 
-/** Someone with their own device: the administrator, a clinic or a patient. */
+/** Someone with their own device: the administrator, a clinic, a researcher or a patient. */
 export class Party {
   state: PrivateState;
   readonly coinKey = randomBytes(32).toString("hex");
@@ -20,6 +20,10 @@ export class Party {
 
   get clinicId() {
     return pureCircuits.clinicId(this.state.secretKey);
+  }
+
+  get researcherId() {
+    return pureCircuits.researcherId(this.state.secretKey);
   }
 
   /** The patient's visit pseudonym at the clinic whose ID is `clinicId`. */
@@ -46,6 +50,16 @@ export function by<K extends keyof Contract<PrivateState>["circuits"] & string>(
   const result = sim.call(circuit, ...args);
   party.state = sim.privateState;
   return result;
+}
+
+/**
+ * `researcher` opens an eligibility request for `study` and returns its secret, which it would
+ * hand to the patient off-chain.
+ */
+export function ask(sim: Sim, researcher: Party, study: Uint8Array): Uint8Array {
+  const secret = random(32);
+  by(sim, researcher, "openRequest", pureCircuits.requestKey(secret, study));
+  return secret;
 }
 
 /** A synthetic visit with a glucose value of `glucose` mg/dL; the other values are normal. */

@@ -95,9 +95,24 @@ export ledger answers: Map<Bytes<32>, Answer>;
  */
 export ledger answerVisits: Map<Bytes<32>, Bytes<32>>;
 
+/**
+ * Researchers the administrator approved, as researcher IDs. A Merkle tree, like the clinics: a
+ * researcher proves it is approved without saying which researcher it is.
+ */
+export ledger researchers: HistoricMerkleTree<10, Bytes<32>>;
+
+/** A hash of each approved researcher ID, so a researcher can't be approved twice. */
+export ledger approved: Set<Bytes<32>>;
+
+/**
+ * Eligibility requests opened by approved researchers, by request key. A patient can only answer
+ * a request that is here, so only approved researchers can ask.
+ */
+export ledger requests: Set<Bytes<32>>;
+
 // ---------- Witnesses: private data that never leaves the device ----------
 
-/** The caller's secret: the administrator's, a clinic's or a patient's, on their own device. */
+/** The caller's secret: the administrator's, a clinic's, a researcher's or a patient's, on their own device. */
 witness secretKey(): Bytes<32>;
 
 /** The path to `clinic` in the clinics tree. */
@@ -105,6 +120,9 @@ witness clinicPath(clinic: Bytes<32>): MerkleTreePath<10, Bytes<32>>;
 
 /** The patient's private copy of the visit used for eligibility. */
 witness visitOpening(): VisitOpening;
+
+/** The path proving a researcher ID is in the approved researchers' tree. */
+witness researcherPath(researcher: Bytes<32>): MerkleTreePath<10, Bytes<32>>;
 
 /** The path to `leaf` in the visits tree. */
 witness visitPath(leaf: Bytes<32>): MerkleTreePath<20, Bytes<32>>;
@@ -122,6 +140,15 @@ export pure circuit clinicId(sk: Bytes<32>): Bytes<32> {
 /** What `registered` holds for a clinic: a hash of its ID, not the ID. */
 export pure circuit registeredTag(clinic: Bytes<32>): Bytes<32> {
   return persistentHash<Vector<2, Bytes<32>>>([pad(32, "telesphoros:registered"), clinic]);
+}
+
+export pure circuit researcherId(sk: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "telesphoros:researcher"), sk]);
+}
+
+/** What `approved` holds for a researcher: a hash of its ID, not the ID. */
+export pure circuit approvedTag(researcher: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "telesphoros:approved"), researcher]);
 }
 
 /**
@@ -227,11 +254,42 @@ export circuit revokeConsent(study: Bytes<32>): [] {
   consents.remove(disclose(tag));
 }
 
+// ---------- Researchers and requests ----------
+
+/** The administrator approves a researcher by its researcher ID, which it shares off-chain. */
+export circuit approveResearcher(researcher: Bytes<32>): [] {
+  assert(adminId(secretKey()) == admin, "not the administrator");
+  const tag = approvedTag(researcher);
+  assert(!approved.member(disclose(tag)), "researcher already approved");
+  approved.insert(disclose(tag));
+  researchers.insert(disclose(researcher));
+}
+
+/** Proves the caller is an approved researcher, without disclosing which one. */
+circuit proveResearcher(): [] {
+  const researcher = researcherId(secretKey());
+  const path = researcherPath(researcher);
+  assert(path.leaf == researcher, "not an approved researcher");
+  assert(researchers.checkRoot(disclose(merkleTreePathRoot<10, Bytes<32>>(path))),
+         "not an approved researcher");
+}
+
+/**
+ * An approved researcher opens an eligibility request. Only the request key is disclosed: the
+ * request secret, which the researcher hands to the patient off-chain, and the study stay private.
+ */
+export circuit openRequest(request: Bytes<32>): [] {
+  proveResearcher();
+  assert(!requests.member(disclose(request)), "request already opened");
+  requests.insert(disclose(request));
+}
+
 // ---------- Eligibility: selective disclosure ----------
 
 /**
  * The patient answers the researcher's request for `study`. The proof shows, together:
  *
+ *   0. an approved researcher opened the request,
  *   1. the patient has active consent for the study,
  *   2. a registered clinic recorded a visit matching the patient's private copy of it,
  *   3. it is the visit the patient's earlier answers for the study used, if any,
@@ -244,6 +302,7 @@ export circuit revokeConsent(study: Bytes<32>): [] {
  */
 export circuit proveEligibility(requestSecret: Bytes<32>, study: Bytes<32>): [] {
   const request = requestKey(requestSecret, study);
+  assert(requests.member(disclose(request)), "no request from an approved researcher");
   assert(!answers.member(disclose(request)), "request already answered");
   assert(studies.member(disclose(study)), "no such study");
 

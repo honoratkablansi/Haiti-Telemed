@@ -63,10 +63,10 @@ npm run e2e:parties --workspace backend
 
 | Interface | Who | Enters | Contract circuits | Never sees |
 | --- | --- | --- | --- | --- |
-| Administrator | HRDF | Clinic IDs, studies and their rule | `registerClinic`, `createStudy` | Any visit, any patient |
+| Administrator | HRDF | Clinic IDs, researcher IDs, studies and their rule | `registerClinic`, `approveResearcher`, `createStudy` | Any visit, any patient |
 | Clinic | Nurse, triage, doctor at a clinic | The visit: vitals, labs, notes | `recordVisit` | Other clinics' visits, consents, study answers |
 | Patient | The patient, on their own device or a clinic tablet with their card | Consent; their answer to a researcher's request | `grantConsent`, `revokeConsent`, `proveEligibility` | Other patients' data |
-| Researcher | FIU | A request for a study | None (reads the ledger) | The record, the values, the clinic, the patient's identity |
+| Researcher | FIU | A request for a study | `openRequest`, once approved | The record, the values, the clinic, the patient's identity |
 | Public view | Anyone | Nothing | None (reads the ledger) | Anything private: that's the point |
 
 Today the web page runs all of these at once with fixed synthetic visits ([RUNNING.md](RUNNING.md)). The new interfaces split it by role, as it would work in the field.

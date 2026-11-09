@@ -318,7 +318,7 @@ export function createApp(state: AppState, dist: string) {
       if (post) {
         const input = await body(req);
         const study = typeof input.study === "string" ? input.study : session.demoStudy;
-        const request = session.createRequest(study);
+        const request = await session.createRequest(study);
         return [
           200,
           { code: requestCodeOf(request), requestKey: request.requestKey, at: request.at },

@@ -26,10 +26,10 @@ A portal works when everyone logs in to one hospital's system, and everyone trus
 
 | Party | In the demo | Holds |
 | --- | --- | --- |
-| Administrator | HRDF | A secret; registers clinics and opens studies |
+| Administrator | HRDF | A secret; registers clinics, approves researchers and opens studies |
 | Clinics | Aquin Community Hospital, Satellite clinic 1 | A secret, a storage key, the full records they recorded |
 | Patients | SYN-0001 (glucose 152), SYN-0002 (glucose 94) | A secret, their own copy of their visit |
-| Researcher | FIU | Request secrets; reads answers from the ledger |
+| Researcher | FIU | A secret, request secrets; opens requests once approved, reads answers from the ledger |
 | Midnight | Local devnet or Preprod | Only commitments, pseudonyms and yes/no answers |
 
 ## Data flow
@@ -67,15 +67,16 @@ flowchart TB
 
 1. **Record.** The patient shows the clinic their visit pseudonym **for that clinic**: each clinic sees a different one, so clinics can't link a patient's records. The clinic stores the full visit encrypted, off-chain. It proves, without saying which clinic it is, that it's registered, and puts only the salted commitment on the ledger. It hands the patient a copy of the visit and its salt.
 2. **Consent.** The patient's device computes the patient's pseudonym for the study from their secret and adds it to the study's consents.
-3. **Eligibility.** The researcher sends the patient a random request secret for one study. The patient's device builds a proof that consent is active, that the copy matches a commitment a registered clinic recorded, that it's the same visit as the patient's earlier answers for the study (if any), and whether glucose is at or above the study's threshold. The ledger stores only the request key (a hash of the secret and the study), the pseudonym and yes or no, and, on the first answer, a tag of the visit used, which can't be matched to the visit. The researcher reads the answer under their request's key, so an answer proved for another study is never read as theirs.
+3. **Eligibility.** The researcher, approved by the administrator, opens a request on the ledger: it proves, without saying which researcher it is, that it's approved, and discloses only the request key. It sends the patient the random request secret. A patient can only answer a request an approved researcher opened. The patient's device builds a proof that consent is active, that the copy matches a commitment a registered clinic recorded, that it's the same visit as the patient's earlier answers for the study (if any), and whether glucose is at or above the study's threshold. The ledger stores only the request key (a hash of the secret and the study), the pseudonym and yes or no, and, on the first answer, a tag of the visit used, which can't be matched to the visit. The researcher reads the answer under their request's key, so an answer proved for another study is never read as theirs.
 4. **Withdrawal.** The patient's device removes the pseudonym. The same request now fails: there is no answer.
 
 ## Who holds which secret
 
 | Secret | Held by | Used for | Ever public? |
 | --- | --- | --- | --- |
-| Administrator secret | Administrator | Registering clinics, opening studies | No; only its hash |
+| Administrator secret | Administrator | Registering clinics, approving researchers, opening studies | No; only its hash |
 | Clinic secret | Each clinic | Proving it's registered | No; only its hash, at registration |
+| Researcher secret | Each researcher | Proving it's approved, when opening a request | No; only its hash, at approval |
 | Clinic storage key | Each clinic | Encrypting full records | No |
 | Patient secret | Each patient's device | Visit pseudonyms (one per clinic), study pseudonyms, consent, proofs | No |
 | Visit salt | Clinic (encrypted) and patient | Hiding the record inside its commitment | No |
@@ -94,6 +95,8 @@ In the demo all parties run on one machine, and their secrets are kept in `.demo
 | Which clinic recorded a visit | No | No | Yes | Yes |
 | That some clinic recorded a visit, and when | Yes | Yes | Yes | Yes |
 | Registered clinic IDs (hashes) | Yes | Yes | Yes | Yes |
+| Approved researcher IDs (hashes) | Yes | Yes | Yes | Yes |
+| Which researcher opened a request | No | Yes (own) | No | No |
 | Study and its rule (glucose ≥ 126 mg/dL) | Yes | Yes | Yes | Yes |
 | Study pseudonyms with active consent | Yes | Yes | No link to the patient | Yes (own) |
 | Eligibility answer (yes or no) | Yes | Yes | No link to the patient | Yes (own) |
@@ -107,6 +110,7 @@ The demo is honest about what it does **not** prove:
 - **The proof shows what the clinic recorded, not that the record is medically correct.** A clinic can record wrong values.
 - **Revoking consent blocks new answers but doesn't erase answers already given.** They were true when given.
 - **A patient with several visits chooses which visit to prove, the first time.** After that, every answer for the study must use the same visit, so the answers always agree. A real study would write its rule into the circuit (for example, the visit's date).
+- **An approval can't be withdrawn.** As with clinics, membership is proved against any past state of the approved list, so removing a researcher would need a new contract design.
 - **Within one study, the patient's consent, withdrawal and answers share one pseudonym.** That lets the researcher avoid counting a patient twice. Pseudonyms for different studies can't be linked.
 - **Timing is public.** Anyone can see when a visit was recorded and when consent changed. In a small community, timing could hint at who acted.
 - **Fees must be paid by a shared sponsor.** If a patient paid their own fees, their wallet would link their actions.

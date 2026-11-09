@@ -2,7 +2,7 @@ import { visitFromInput } from "@telesphoros/backend/data/entry";
 import { newBundle, openingOf } from "@telesphoros/backend/storage/bundle";
 import { ledger, pureCircuits } from "@telesphoros/contract/managed/telesphoros/contract/index.js";
 import { describe, expect, it } from "vitest";
-import { by, deploy, Party, random } from "../../../contract/src/test/parties";
+import { ask, by, deploy, Party, random } from "../../../contract/src/test/parties";
 import { answeredVisit, answerStatus } from "./answers";
 import { fromHex, toHex } from "./vault";
 
@@ -75,7 +75,9 @@ describe("the visit a patient's answers for a study use", () => {
     const patient = new Party("patient");
     const sim = deploy(admin);
     const study = random(32);
+    const researcher = new Party("researcher");
     by(sim, admin, "registerClinic", clinic.clinicId);
+    by(sim, admin, "approveResearcher", researcher.researcherId);
     by(sim, admin, "createStudy", study, 126n);
     const visits = [95, 140].map((g) =>
       newBundle(visitWith(g), clinic.clinicId, patient.patientRefAt(clinic.clinicId), random),
@@ -89,7 +91,7 @@ describe("the visit a patient's answers for a study use", () => {
     expect(answeredVisit(ledger(sim.state), secret, study, visits)).toBeUndefined();
 
     patient.state = { ...patient.state, visit: openingOf(visits[0] as (typeof visits)[0]) };
-    by(sim, patient, "proveEligibility", random(32), study);
+    by(sim, patient, "proveEligibility", ask(sim, researcher, study), study);
     expect(answeredVisit(ledger(sim.state), secret, study, visits)).toBe(visits[0]);
     // Another study has no pinned visit yet.
     expect(answeredVisit(ledger(sim.state), secret, random(32), visits)).toBeUndefined();
