@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { installStandin } from "./standin";
+import { openVault } from "./vault";
 
 /*
   Step 7 of doc/PREPROD_WEB_APP_DESIGN.md: every page, on a phone and on a computer, in both
@@ -80,20 +81,31 @@ for (const path of PAGES) {
       expect(f.seen, f.what).toBe(true);
       seen.add(f.what);
     }
-    // At least the parties' tabs, the language, the theme and the wallet.
-    expect(seen.size).toBeGreaterThan(6);
+    // At least the brand, the language, the theme, the wallet and the page's own controls: on a
+    // party's page, its vault's form (the page itself shows once the vault is unlocked).
+    expect(seen.size).toBeGreaterThanOrEqual(6);
   });
 }
 
-test("the parties' tabs are links, with the current page marked", async ({ page }) => {
+test("connected as one role, another role's page is the connect screen", async ({ page }) => {
   await page.goto("/#/clinic");
-  const nav = page.getByRole("navigation", { name: "Pages" });
-  await expect(nav.getByRole("link", { name: "Clinic" })).toHaveAttribute("aria-current", "page");
-  await expect(nav.locator("[aria-current]")).toHaveCount(1);
-  await nav.getByRole("link", { name: "Patient" }).focus();
+  await expect(page.getByRole("navigation", { name: "Pages" })).toHaveCount(0);
+  await openVault(page);
+  const chip = page.getByTestId("role-chip");
+  await expect(chip.getByRole("link")).toHaveText("Clinic");
+
+  await page.goto("/#/patient");
+  await expect(page.getByTestId("other-role")).toContainText("You're connected as Clinic");
+  await expect(page.locator("#gate-pass")).toHaveCount(0);
+
+  // With the keyboard: disconnect, which locks the clinic's vault and goes home.
+  await chip.getByRole("button", { name: "Disconnect" }).focus();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/#\/patient$/);
-  await expect(nav.getByRole("link", { name: "Patient" })).toHaveAttribute("aria-current", "page");
+  await expect(page).toHaveURL(/#\/$/);
+  await expect(chip).toHaveCount(0);
+  await page.goto("/#/clinic");
+  await expect(page.locator("#gate-pass")).toBeVisible();
+  await expect(page.locator("#gate-again")).toHaveCount(0);
 });
 
 test("for less motion, nothing moves", async ({ page }) => {

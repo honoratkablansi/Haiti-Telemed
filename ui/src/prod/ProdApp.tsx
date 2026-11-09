@@ -10,8 +10,9 @@ import ResearcherPage from "./pages/ResearcherPage";
 import { hrefOf, type Route, useRoute } from "./router";
 import type { Settings, SettingsResult } from "./settings";
 import NetworkPill from "./shell/NetworkPill";
-import PartyTabs from "./shell/PartyTabs";
+import RoleChip from "./shell/RoleChip";
 import WalletChip from "./shell/WalletChip";
+import { useConnectedRole } from "./store";
 
 /** The page's subtitle in the header. */
 const SUBTITLE: Record<Route, ProdKey> = {
@@ -44,10 +45,16 @@ const PAGES = {
 
 function Page({ route, settings }: { route: Route; settings: Settings }) {
   const { t } = useProdT();
+  const connected = useConnectedRole();
   if (route === "home") return <HomePage settings={settings} />;
   if (route === "notfound") return <NotFound />;
+  // Connected as one role, any other role's page is the connect screen: a party reaches only its
+  // own page (doc/PREPROD_WEB_APP_DESIGN.md, "Role access").
+  if (connected && connected !== route) {
+    return <HomePage settings={settings} elsewhere={route} />;
+  }
   const RolePage = PAGES[route];
-  // Each party's page is behind its own vault (doc/PREPROD_WEB_APP_DESIGN.md, "Role access").
+  // Each party's page is behind its own vault, which connects the tab as that role.
   return (
     <RoleGate role={route} title={t(`parties.${route}`)}>
       <RolePage settings={settings} />
@@ -99,16 +106,11 @@ export default function ProdApp({ settings }: { settings: SettingsResult }) {
         <div className="app__tools">
           {settings.ok && <NetworkPill networkId={settings.settings.networkId} />}
           {settings.ok && <WalletChip networkId={settings.settings.networkId} />}
+          {settings.ok && <RoleChip />}
           <LangToggle />
           <ThemeToggle />
         </div>
       </header>
-
-      {settings.ok && (
-        <div className="app__tabs">
-          <PartyTabs route={route} />
-        </div>
-      )}
 
       <main className="app__main">
         {settings.ok ? (

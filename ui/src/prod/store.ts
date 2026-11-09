@@ -44,6 +44,18 @@ const vaultsVersion = () => version;
 /** The role's unlocked vault, or null. */
 export const unlockedVault = (role: Role): Vault | null => unlocked.get(role) ?? null;
 
+/**
+ * The role this tab is connected as: the role whose vault is unlocked. The connect screen opens
+ * one role at a time (connectRole), so there is at most one.
+ */
+export const connectedRole = (): Role | null => unlocked.keys().next().value ?? null;
+
+/** The connected role, as it changes. */
+export function useConnectedRole(): Role | null {
+  useSyncExternalStore(subscribeVaults, vaultsVersion);
+  return connectedRole();
+}
+
 /** The role's vault, waiting until it is unlocked. */
 export function vault(role: Role): Promise<Vault> {
   const open = unlocked.get(role);
@@ -57,6 +69,16 @@ export function vault(role: Role): Promise<Vault> {
       }
     });
   });
+}
+
+/**
+ * Connects this tab as `role`: every other role's vault is locked first, then the role's vault is
+ * unlocked, created or restored by `open`.
+ */
+export async function connectRole(role: Role, open: () => Promise<void>): Promise<void> {
+  for (const other of [...unlocked.keys()]) if (other !== role) unlocked.delete(other);
+  changed();
+  await open();
 }
 
 export async function unlockRole(role: Role, passphrase: string): Promise<void> {

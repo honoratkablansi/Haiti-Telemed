@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setLang } from "../../lib/lang";
 import ProdApp from "../ProdApp";
 import { readSettings } from "../settings";
+import { connectedRole, connectRole, createRole, unlockedVault } from "../store";
+import { freshVaults, TEST_PASSPHRASE } from "../testVaults";
 import { setConnection } from "../wallet";
 import { shortAddress } from "./WalletChip";
 
@@ -61,21 +63,45 @@ describe("the shell", () => {
     expect(pill.getAttribute("title")).toContain("Synthetic data only");
   });
 
-  it("has the parties as tabs, the current one marked, and its name as the subtitle", () => {
+  it("has no party tabs: connected as one role, another role's page is the connect screen", async () => {
+    await freshVaults(false);
     window.location.hash = "#/clinic";
     render(<ProdApp settings={settings("undeployed")} />);
-    const tabs = screen.getByRole("navigation", { name: "Pages" });
-    const links = within(tabs).getAllByRole("link");
-    expect(links.map((a) => a.textContent)).toEqual([
-      "Administrator (HRDF)",
-      "Clinic",
-      "Patient",
-      "Researcher (FIU)",
-    ]);
-    expect(within(tabs).getByRole("link", { name: "Clinic" }).getAttribute("aria-current")).toBe(
-      "page",
-    );
+    expect(screen.queryByRole("navigation", { name: "Pages" })).toBeNull();
     expect(screen.getByTestId("page-subtitle").textContent).toBe("Clinic");
+    await act(() => connectRole("clinic", () => createRole("clinic", TEST_PASSPHRASE)));
+    expect(within(screen.getByTestId("role-chip")).getByRole("link").textContent).toBe("Clinic");
+
+    await act(async () => {
+      window.location.hash = "#/patient";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect((await screen.findByTestId("other-role")).textContent).toContain(
+      "You're connected as Clinic",
+    );
+    expect(screen.queryByLabelText("Passphrase")).toBeNull();
+
+    // Disconnecting locks the clinic's vault: the patient's page then asks for the patient's.
+    fireEvent.click(
+      within(screen.getByTestId("role-chip")).getByRole("button", { name: "Disconnect" }),
+    );
+    expect(unlockedVault("clinic")).toBeNull();
+    await act(async () => {
+      window.location.hash = "#/patient";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(
+      await screen.findByRole("heading", { name: "A passphrase for this vault" }),
+    ).toBeTruthy();
+    expect(screen.queryByTestId("role-chip")).toBeNull();
+  });
+
+  it("connects one role at a time", async () => {
+    await freshVaults(false);
+    await connectRole("admin", () => createRole("admin", TEST_PASSPHRASE));
+    await connectRole("researcher", () => createRole("researcher", TEST_PASSPHRASE));
+    expect(connectedRole()).toBe("researcher");
+    expect(unlockedVault("admin")).toBeNull();
   });
 
   it("says when there is no wallet, in French", () => {

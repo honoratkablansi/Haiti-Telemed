@@ -1,18 +1,27 @@
 import { useProdT } from "../i18n";
-import { hrefOf } from "../router";
+import { hrefOf, type Route } from "../router";
 import type { Settings } from "../settings";
+import { lockRole, useConnectedRole } from "../store";
 import VaultStatus from "../VaultStatus";
 import WalletPanel from "../WalletPanel";
 
 const PARTIES = ["admin", "clinic", "patient", "researcher"] as const;
 
 /**
- * The home page: a minimalist hero (one giant word, one line, one sentence, two pill buttons) on
- * soft colour blurs, then the parties, then what this browser holds: the network, the wallet and
- * the storage.
+ * The home page and connect screen: a minimalist hero (one giant word, one line, one sentence, two
+ * pill buttons) on soft colour blurs, then the roles to connect as, then what this browser holds:
+ * the network, the wallet and the storage. Connected, it says as whom, and that only that role's
+ * page opens until the person disconnects. `elsewhere` is another role's page that was asked for.
  */
-export default function HomePage({ settings }: { settings: Settings }) {
+export default function HomePage({
+  settings,
+  elsewhere,
+}: {
+  settings: Settings;
+  elsewhere?: Route;
+}) {
   const { t } = useProdT();
+  const connected = useConnectedRole();
   // The second button goes to the parties, and takes the keyboard's focus there too.
   const toParties = () => {
     const heading = document.getElementById("parties-heading");
@@ -54,17 +63,37 @@ export default function HomePage({ settings }: { settings: Settings }) {
         <h2 id="parties-heading" className="heading" tabIndex={-1}>
           {t("parties.title")}
         </h2>
-        <p className="hint">{t("home.lede")}</p>
-        <ul className="roles roles--outline">
-          {PARTIES.map((p) => (
-            <li key={p} className="role">
-              <a href={hrefOf(p)} className="bracketed">
-                {t(`parties.${p}`)}
-              </a>
-              <p className="role__text">{t(`home.${p}`)}</p>
-            </li>
-          ))}
-        </ul>
+        {elsewhere && connected && (
+          <p className="notice" role="alert" data-testid="other-role">
+            {t("connect.other", { role: t(`parties.${connected}`) })}
+          </p>
+        )}
+        {connected ? (
+          <div className="connected" data-testid="connected">
+            <p>{t("connect.connected", { role: t(`parties.${connected}`) })}</p>
+            <p className="hint">{t("connect.only")}</p>
+            <a href={hrefOf(connected)} className="bracketed">
+              {t("connect.toPage")}
+            </a>{" "}
+            <button type="button" className="bracketed" onClick={() => lockRole()}>
+              {t("connect.disconnect")}
+            </button>
+          </div>
+        ) : (
+          <>
+            <p className="hint">{t("home.lede")}</p>
+            <ul className="roles roles--outline">
+              {PARTIES.map((p) => (
+                <li key={p} className="role">
+                  <a href={hrefOf(p)} className="bracketed">
+                    {t("connect.as", { role: t(`parties.${p}`) })}
+                  </a>
+                  <p className="role__text">{t(`home.${p}`)}</p>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </section>
 
       <section className="home-section" aria-labelledby="browser-heading">
