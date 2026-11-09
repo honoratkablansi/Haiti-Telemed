@@ -5,6 +5,7 @@ import { type Browser, expect, type Page, test } from "@playwright/test";
 import jsQR from "jsqr";
 import { PNG } from "pngjs";
 import type { StandinWallet } from "../../backend/src/standin/wallet.ts";
+import { approveResearcher, openRequests } from "./requests";
 import { installStandin } from "./standin";
 
 /*
@@ -141,15 +142,14 @@ test.describe("the researcher's page on the devnet", () => {
         .click();
       await expect(consentRegion.getByTestId("action-done")).toBeVisible(PROOF);
 
-      // The researcher, in French: a request, its code as a QR code and text.
+      // The researcher, in French: approved by HRDF, then a request opened on the ledger, its
+      // code as a QR code and text.
       const researcher = await partyPage(browser, wallet, "/#/researcher", "fr");
       await expect(researcher.getByText(/Connectez votre portefeuille/)).toBeVisible();
       await researcher.getByRole("button", { name: "Connecter", exact: true }).click();
-      await researcher
-        .getByLabel("Étude")
-        .selectOption({ label: `${study} (glycémie supérieure ou égale à 140 mg/dL)` });
-      await researcher.getByRole("button", { name: "Créer une demande" }).click();
-      const code1 = (await researcher.getByTestId("request-code").textContent()) ?? "";
+      await expect(researcher.getByTestId("researcher-not-approved")).toHaveCount(0);
+      await approveResearcher(researcher, admin, "fr");
+      const [code1 = ""] = await openRequests(researcher, "fr", study, 140, 1);
       expect(code1).toMatch(/^tsr1\.[0-9a-f]{64}\.[0-9a-f]{64}$/);
       expect(await readQr(researcher, '[data-testid="request-qr"] svg')).toBe(code1);
       const answers = researcher.getByTestId("researcher-answers");
@@ -216,8 +216,7 @@ test.describe("the researcher's page on the devnet", () => {
       );
 
       // A second request, answered and paid by HRDF: the same patient, the same participant.
-      await researcher.getByRole("button", { name: "Créer une demande" }).click();
-      const code2 = (await researcher.getByTestId("request-code").textContent()) ?? "";
+      const [code2 = ""] = await openRequests(researcher, "fr", study, 140, 1);
       await patient.getByLabel("Request code").fill(code2);
       await answerRegion.getByRole("radio", { name: /^HRDF/ }).check();
       await answerRegion.getByRole("button", { name: "Answer", exact: true }).click();

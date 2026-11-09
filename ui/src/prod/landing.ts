@@ -8,6 +8,8 @@ import { fromHex } from "./vault";
 
 export type Landing =
   | { readonly kind: "clinic"; readonly id: string }
+  | { readonly kind: "researcher"; readonly id: string }
+  | { readonly kind: "request"; readonly key: string }
   | { readonly kind: "study"; readonly id: string }
   | { readonly kind: "visit"; readonly leaf: string }
   | { readonly kind: "consent"; readonly tag: string; readonly present: boolean }
@@ -18,6 +20,10 @@ export function hasLanded(landing: Landing, ledger: Ledger): boolean {
   switch (landing.kind) {
     case "clinic":
       return ledger.clinics.findPathForLeaf(fromHex(landing.id)) !== undefined;
+    case "researcher":
+      return ledger.researchers.findPathForLeaf(fromHex(landing.id)) !== undefined;
+    case "request":
+      return ledger.requests.member(fromHex(landing.key));
     case "study":
       return ledger.studies.member(fromHex(landing.id));
     case "visit":

@@ -23,6 +23,8 @@ import { ZK_BASE, zkFiles } from "./zk";
 
 export const CIRCUITS = [
   "registerClinic",
+  "approveResearcher",
+  "openRequest",
   "recordVisit",
   "createStudy",
   "grantConsent",
@@ -80,6 +82,7 @@ export function refusalOf(err: unknown): string | null {
 
 const WITNESS_ERRORS = [
   "not a registered clinic",
+  "not an approved researcher",
   "no visit on this device",
   "the record does not match a recorded visit",
 ];

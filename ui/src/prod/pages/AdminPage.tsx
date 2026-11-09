@@ -25,16 +25,20 @@ import { fromHex, toHex } from "../vault";
 import WalletPanel from "../WalletPanel";
 import { currentConnection, subscribeConnection } from "../wallet";
 
-/** A clinic this administrator registered, as kept in its vault: the name is never on-chain. */
+/**
+ * A clinic this administrator registered, or a researcher it approved, as kept in its vault: the
+ * name is never on-chain.
+ */
 type RegisteredClinic = { readonly id: string; readonly name: string; readonly at: string };
+type ApprovedResearcher = RegisteredClinic;
 
-type Task = "clinic" | "study";
+type Task = "clinic" | "researcher" | "study";
 
 const sameBytes = (a: Uint8Array, b: Uint8Array) =>
   a.length === b.length && a.every((x, i) => x === b[i]);
 
 /**
- * HRDF: registers clinics by their ID and opens studies, paid by its own wallet. On the left, what
+ * HRDF: registers clinics and approves researchers by their ID, and opens studies, paid by its own wallet. On the left, what
  * the administrator does; on the right, what happened (doc/PREPROD_WEB_APP_DESIGN.md).
  */
 export default function AdminPage({ settings }: { settings: Settings }) {
@@ -48,6 +52,7 @@ export default function AdminPage({ settings }: { settings: Settings }) {
   } = useLedger(connection ? readUrl : null, settings.contractAddress);
   const [secret, setSecret] = useVaultEntry<Uint8Array>("admin/secret");
   const [clinics, setClinics] = useVaultEntry<RegisteredClinic[]>("admin/clinics");
+  const [researchers, setResearchers] = useVaultEntry<ApprovedResearcher[]>("admin/researchers");
   const [prover, setProver] = useState<Prover>(defaultProver(settings.provers));
   const [task, setTask] = useState<Task>("clinic");
   const action = useAction("admin");
@@ -57,6 +62,8 @@ export default function AdminPage({ settings }: { settings: Settings }) {
   const [secretProblem, setSecretProblem] = useState<string | null>(null);
   const [clinicName, setClinicName] = useState("");
   const [clinicId, setClinicId] = useState("");
+  const [researcherName, setResearcherName] = useState("");
+  const [researcherId, setResearcherId] = useState("");
   const [studyName, setStudyName] = useState("");
   const [threshold, setThreshold] = useState("");
   const [formProblem, setFormProblem] = useState<string | null>(null);
@@ -89,6 +96,18 @@ export default function AdminPage({ settings }: { settings: Settings }) {
           : ledger?.registered.member(pureCircuits.registeredTag(fromHex(id)))
             ? { ok: false, text: t("admin.clinic.already") }
             : { ok: true, text: t("admin.check.clinicReady", { name }) };
+  const rid = researcherId.trim().toLowerCase();
+  const rname = researcherName.trim();
+  const researcherCheck: { ok: boolean | null; text: string } =
+    rname === "" && rid === ""
+      ? { ok: null, text: t("admin.check.researcherEmpty") }
+      : rname === "" || rname.length > 60
+        ? { ok: false, text: t("admin.researcher.nameInvalid") }
+        : !/^[0-9a-f]{64}$/.test(rid)
+          ? { ok: false, text: t("admin.researcher.idInvalid") }
+          : ledger?.approved.member(pureCircuits.approvedTag(fromHex(rid)))
+            ? { ok: false, text: t("admin.researcher.already") }
+            : { ok: true, text: t("admin.check.researcherReady", { name: rname }) };
   const studyId = studyIdOf(studyName);
   const value = Number(threshold.trim());
   const studyCheck: { ok: boolean | null; text: string } =
@@ -124,6 +143,32 @@ export default function AdminPage({ settings }: { settings: Settings }) {
       await setClinics([...(clinics ?? []), { id, name, at: new Date().toISOString() }]);
       setClinicId("");
       setClinicName("");
+      refresh();
+    }
+  };
+
+  const approveResearcher = async () => {
+    setFormProblem(null);
+    if (!researcherCheck.ok) return setFormProblem(researcherCheck.text);
+    const c = ctx();
+    if (!c || !secret) return;
+    const done = await action.run(
+      {
+        circuit: "approveResearcher",
+        args: [fromHex(rid)],
+        privateState: { secretKey: secret, visit: null },
+        landing: { kind: "researcher", id: rid },
+        subject: rname,
+      },
+      c,
+    );
+    if (done) {
+      await setResearchers([
+        ...(researchers ?? []),
+        { id: rid, name: rname, at: new Date().toISOString() },
+      ]);
+      setResearcherId("");
+      setResearcherName("");
       refresh();
     }
   };
@@ -243,6 +288,7 @@ export default function AdminPage({ settings }: { settings: Settings }) {
                   }}
                   options={[
                     { value: "clinic", label: t("admin.clinic.title") },
+                    { value: "researcher", label: t("admin.researcher.title") },
                     { value: "study", label: t("admin.study.title") },
                   ]}
                 />
@@ -270,6 +316,31 @@ export default function AdminPage({ settings }: { settings: Settings }) {
                       />
                     </div>
                     <ValidationFooter ok={clinicCheck.ok} text={clinicCheck.text} />
+                  </>
+                ) : task === "researcher" ? (
+                  <>
+                    <p className="hint">{t("admin.researcher.hint")}</p>
+                    <div className="field">
+                      <label htmlFor="researcher-name">{t("admin.researcher.name")}</label>
+                      <input
+                        id="researcher-name"
+                        autoComplete="off"
+                        value={researcherName}
+                        onChange={(e) => setResearcherName(e.target.value)}
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="researcher-id">{t("admin.researcher.id")}</label>
+                      <input
+                        id="researcher-id"
+                        className="input--wide"
+                        autoComplete="off"
+                        spellCheck={false}
+                        value={researcherId}
+                        onChange={(e) => setResearcherId(e.target.value)}
+                      />
+                    </div>
+                    <ValidationFooter ok={researcherCheck.ok} text={researcherCheck.text} />
                   </>
                 ) : (
                   <>
@@ -316,9 +387,19 @@ export default function AdminPage({ settings }: { settings: Settings }) {
                 )}
                 <PrimaryButton
                   disabled={action.busy}
-                  onPress={() => void (task === "clinic" ? registerClinic() : openStudy())}
+                  onPress={() =>
+                    void (task === "clinic"
+                      ? registerClinic()
+                      : task === "researcher"
+                        ? approveResearcher()
+                        : openStudy())
+                  }
                 >
-                  {task === "clinic" ? t("admin.clinic.register") : t("admin.study.open")}
+                  {task === "clinic"
+                    ? t("admin.clinic.register")
+                    : task === "researcher"
+                      ? t("admin.researcher.approve")
+                      : t("admin.study.open")}
                 </PrimaryButton>
               </section>
             </>
@@ -386,6 +467,45 @@ export default function AdminPage({ settings }: { settings: Settings }) {
                 </div>
               )}
               <p className="hint">{t("admin.clinics.private")}</p>
+            </section>
+          )}
+
+          {ready && (
+            <section className="section" aria-labelledby="researchers-heading">
+              <h2 id="researchers-heading" className="heading">
+                {t("admin.researchers.title")}
+              </h2>
+              {(researchers ?? []).length === 0 ? (
+                <p className="muted">{t("admin.researchers.none")}</p>
+              ) : (
+                <div className="table-wrap">
+                  <table className="table" data-testid="admin-researchers">
+                    <thead>
+                      <tr>
+                        <th scope="col">{t("admin.researcher.name")}</th>
+                        <th scope="col">{t("admin.researcher.id")}</th>
+                        <th scope="col">{t("admin.onLedger")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(researchers ?? []).map((r) => (
+                        <tr key={r.id}>
+                          <td>{r.name}</td>
+                          <td>
+                            <code>{r.id.slice(0, 16)}…</code>
+                          </td>
+                          <td>
+                            {ledger?.researchers.findPathForLeaf(fromHex(r.id))
+                              ? t("common.yes")
+                              : t("common.no")}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <p className="hint">{t("admin.researchers.private")}</p>
             </section>
           )}
 

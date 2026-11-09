@@ -11,11 +11,16 @@ const studyB = "bb".repeat(32);
 const participant = "cc".repeat(32);
 const request = { study: studyA, requestSecret: "11".repeat(32) };
 
+const requestKey = toHex(pureCircuits.requestKey(fromHex(request.requestSecret), fromHex(studyA)));
+/** `request`, opened on the ledger by an approved researcher. */
+const opened = { member: (k: Uint8Array) => toHex(k) === requestKey };
+
 /** A ledger holding one answer, for `study`, under the key of `request`. */
 const ledgerWith = (study: string, eligible: boolean) => {
-  const key = toHex(pureCircuits.requestKey(fromHex(request.requestSecret), fromHex(studyA)));
+  const key = requestKey;
   const answer = { study: fromHex(study), participant: fromHex(participant), eligible };
   return {
+    requests: opened,
     answers: {
       member: (k: Uint8Array) => toHex(k) === key,
       lookup: () => answer,
@@ -26,6 +31,16 @@ const ledgerWith = (study: string, eligible: boolean) => {
 describe("the researcher reading an answer", () => {
   it("waits while there is no answer", () => {
     expect(answerStatus(null, request)).toEqual({ status: "waiting", participant: null });
+  });
+
+  it("says a request no approved researcher opened isn't open: it can't be answered", () => {
+    const none = { requests: { member: () => false }, answers: { member: () => false } };
+    expect(answerStatus(none as never, request)).toEqual({ status: "unopened", participant: null });
+  });
+
+  it("waits for an answer once the request is open", () => {
+    const open = { requests: opened, answers: { member: () => false } };
+    expect(answerStatus(open as never, request)).toEqual({ status: "waiting", participant: null });
   });
 
   it("reads yes or no, and who answered, for the study asked about", () => {

@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,6 +6,7 @@ import jsQR from "jsqr";
 import { PNG } from "pngjs";
 import qrcode from "qrcode-generator";
 import type { StandinWallet } from "../../backend/src/standin/wallet.ts";
+import { approveResearcher, openRequests } from "./requests";
 import { installStandin } from "./standin";
 
 /*
@@ -189,6 +189,14 @@ test.describe("the patient's page on the devnet", () => {
       await admin.getByRole("button", { name: "Open the study" }).click();
       await expect(admin.getByTestId("action-done")).toBeVisible(PROOF);
 
+      // The administrator approves a researcher, who opens the three requests used below.
+      const researcher = await partyPage(browser, wallet, "/#/researcher");
+      await researcher.getByRole("button", { name: "Connect", exact: true }).click();
+      await approveResearcher(researcher, admin, "en");
+      const [secret1, secret2, secret3] = (await openRequests(researcher, "en", study, 140, 3)).map(
+        (code) => Buffer.from(code.split(".")[2] ?? "", "hex"),
+      ) as [Buffer, Buffer, Buffer];
+
       // 3. The clinic records the patient's visit and shows the copy as a QR code.
       // The page reads the ledger again on its own (every 15 s): wait until it shows the registration.
       await expect(clinic.getByTestId("clinic-registered")).toBeVisible({ timeout: 60_000 });
@@ -252,7 +260,6 @@ test.describe("the patient's page on the devnet", () => {
       await expect(row).toContainText("Consentement donné.");
 
       // 6. Answer a request, paid by HRDF: the researcher reads yes.
-      const secret1 = randomBytes(32);
       await page.getByLabel("Code de demande").fill(`tsr1.${studyHex(study)}.${hex(secret1)}`);
       await expect(page.getByTestId("asked")).toContainText(study);
       await page.getByRole("button", { name: "Répondre", exact: true }).click();
@@ -265,7 +272,6 @@ test.describe("the patient's page on the devnet", () => {
       expect(hex(answer1.study)).toBe(studyHex(study));
 
       // 7. Answer another request, paid by the researcher: a proof file, paid here by a wallet.
-      const secret2 = randomBytes(32);
       await page.getByLabel("Code de demande").fill(`tsr1.${studyHex(study)}.${hex(secret2)}`);
       await page.getByRole("radio", { name: /Le chercheur/ }).check();
       const [download] = await Promise.all([
@@ -350,7 +356,6 @@ test.describe("the patient's page on the devnet", () => {
       await expect(row).toContainText("Pas de consentement.", PROOF);
 
       // 10. After withdrawing, an answer is refused before anything is sent.
-      const secret3 = randomBytes(32);
       await page.getByLabel("Code de demande").fill(`tsr1.${studyHex(study)}.${hex(secret3)}`);
       await expect(page.getByText("Vous n'avez pas consenti à cette étude")).toBeVisible();
       await page.getByRole("radio", { name: /^HRDF/ }).last().check();

@@ -39,6 +39,10 @@ const en = {
   "ui.failedCount": "{count} failed",
   "ui.retry": "Retry",
   "disclosure.clinicHash": "A hash of this clinic ID, in the tree of clinics",
+  "disclosure.researcherHash": "A hash of this researcher ID, in the tree of approved researchers",
+  "disclosure.byResearcher": "Opened by",
+  "disclosure.someResearcher": "an approved researcher: which one isn't said",
+  "disclosure.researcherSecret": "The researcher's secret",
   "disclosure.adminSecret": "The administrator's secret",
   "disclosure.clinicSecret": "The clinic's secret and ID",
   "disclosure.patientSecret": "The patient's secret",
@@ -86,6 +90,8 @@ const en = {
   "activity.circuit.revokeConsent": "Consent withdrawn",
   "activity.circuit.proveEligibility": "Answer",
   "activity.circuit.payProofFile": "Proof file paid",
+  "activity.circuit.approveResearcher": "Researcher approved",
+  "activity.circuit.openRequest": "Request opened",
   "activity.status.landed": "on the ledger",
   "activity.status.file": "file",
   "activity.status.refused": "refused",
@@ -97,6 +103,8 @@ const en = {
   "admin.check.clinicReady": "Ready to register {name}.",
   "admin.check.studyEmpty": "A name and a glucose threshold.",
   "admin.check.studyReady": "Ready to open {name}: glucose at or above {threshold} mg/dL.",
+  "admin.check.researcherEmpty": "The researcher's name and the ID they gave you.",
+  "admin.check.researcherReady": "Ready to approve {name}.",
   "researcher.studies": "Studies on the ledger",
   "researcher.file.drop": "or drop it here",
   "researcher.file.valid": "One answer · this contract · {kb} KB",
@@ -220,10 +228,14 @@ const en = {
   "refusal.answers for this study must use the same visit":
     "your answers for this study must use the same visit as before",
   "refusal.no visit on this device": "there is no visit on this device",
+  "refusal.not an approved researcher": "this researcher isn't approved",
+  "refusal.researcher already approved": "this researcher is already approved",
+  "refusal.request already opened": "this request is already open",
+  "refusal.no request from an approved researcher": "no approved researcher opened this request",
   "refusal.the record does not match a recorded visit": "the visit doesn't match a recorded visit",
 
   "admin.lede":
-    "Register each clinic by the ID it gives you, and open studies with their public rule. Your wallet pays the fees.",
+    "Register each clinic and approve each researcher by the ID they give you, and open studies with their public rule. Your wallet pays the fees.",
   "admin.needWallet":
     "Connect your wallet: it pays the administrator's fees and gives the page the network's addresses.",
   "admin.secret.title": "The administrator's secret",
@@ -245,6 +257,15 @@ const en = {
   "admin.clinic.nameInvalid": "Give the clinic a name, up to 60 characters.",
   "admin.clinic.idInvalid": "A clinic ID is 64 hexadecimal characters.",
   "admin.clinic.already": "This clinic is already registered.",
+  "admin.researcher.title": "Approve a researcher",
+  "admin.researcher.hint":
+    "The researcher shows their ID on their page. Only a hash of the ID goes on the ledger; the name stays in this browser. Only approved researchers can ask patients.",
+  "admin.researcher.name": "Researcher's name",
+  "admin.researcher.id": "Researcher ID",
+  "admin.researcher.approve": "Approve",
+  "admin.researcher.nameInvalid": "Give the researcher a name, up to 60 characters.",
+  "admin.researcher.idInvalid": "A researcher ID is 64 hexadecimal characters.",
+  "admin.researcher.already": "This researcher is already approved.",
   "admin.study.title": "Open a study",
   "admin.study.hint":
     "The study's name and its glucose threshold are public. Patients who consent can then answer whether they meet it.",
@@ -258,6 +279,10 @@ const en = {
   "admin.clinics.none": "None yet.",
   "admin.clinics.private":
     "The ledger keeps only a hash of each ID, in a tree that doesn't list them: anyone who knows an ID can check it is registered, but this list is kept in this browser.",
+  "admin.researchers.title": "Researchers approved from this browser",
+  "admin.researchers.none": "None yet.",
+  "admin.researchers.private":
+    "As for clinics, the ledger keeps only hashes of the IDs; this list is kept in this browser.",
   "admin.onLedger": "On the ledger",
   "admin.studies.title": "Studies on the ledger",
   "admin.studies.none": "No study yet.",
@@ -426,12 +451,12 @@ const en = {
   "researcher.lede":
     "Ask whether patients qualify for a study, and read answers you can check yourself. You never learn a patient's name, values, record or clinic.",
   "researcher.needWallet":
-    "Connect your wallet: the page reads the ledger through it, and it pays for patients' proof files.",
+    "Connect your wallet: the page reads the ledger through it, and it pays to open your requests and for patients' proof files.",
   "researcher.new.title": "New request",
   "researcher.new.hint":
-    "Each request is for one patient. Its secret stays in this browser; only a hash of it goes on the ledger with the answer.",
+    "Each request is for one patient. Your wallet opens it on the ledger, which proves you're approved without saying who you are; only a hash of its secret is public. The secret stays in this browser, and goes to the patient.",
   "researcher.new.study": "Study",
-  "researcher.new.create": "Create a request",
+  "researcher.new.create": "Open a request",
   "researcher.new.qrLabel": "QR code of the request code",
   "researcher.new.give": "Give this code to the patient, as the QR code or the text.",
   "researcher.new.copy": "Copy",
@@ -457,6 +482,20 @@ const en = {
   "researcher.status.yes": "yes",
   "researcher.status.no": "no",
   "researcher.status.other study": "answered for another study",
+  "researcher.status.unopened": "not opened",
+  "researcher.setup.title": "Your researcher identity",
+  "researcher.setup.hint":
+    "A secret made in this browser, kept encrypted. Its ID, shown below once made, is what HRDF approves; the secret never leaves this browser.",
+  "researcher.setup.create": "Make my identity",
+  "researcher.status": "Approved",
+  "researcher.pill.approved": "Approved",
+  "researcher.pill.notApproved": "Not approved yet",
+  "researcher.qrLabel": "QR code of the researcher ID",
+  "researcher.giveId":
+    "Give this ID to HRDF's administrator, as the QR code or the text. Once they approve it, you can open requests.",
+  "researcher.checkAgain": "Check again",
+  "researcher.unopened":
+    "A request that isn't open on the ledger can't be answered: open it again from its row once the payment works.",
   "researcher.totals":
     "{study}: {yes} yes, {no} no, {waiting} waiting, {people} distinct participants.",
   footer: "Telesphoros: Haiti telemedicine data protection on Midnight. Synthetic data only.",
@@ -498,6 +537,11 @@ const fr: Record<ProdKey, string> = {
   "ui.failedCount": "{count} en échec",
   "ui.retry": "Réessayer",
   "disclosure.clinicHash": "Un hachage de cet identifiant de clinique, dans l'arbre des cliniques",
+  "disclosure.researcherHash":
+    "Un hachage de cet identifiant de chercheur, dans l'arbre des chercheurs approuvés",
+  "disclosure.byResearcher": "Ouverte par",
+  "disclosure.someResearcher": "un chercheur approuvé : lequel n'est pas dit",
+  "disclosure.researcherSecret": "Le secret du chercheur",
   "disclosure.adminSecret": "Le secret de l'administrateur",
   "disclosure.clinicSecret": "Le secret et l'identifiant de la clinique",
   "disclosure.patientSecret": "Le secret du patient",
@@ -545,6 +589,8 @@ const fr: Record<ProdKey, string> = {
   "activity.circuit.revokeConsent": "Consentement retiré",
   "activity.circuit.proveEligibility": "Réponse",
   "activity.circuit.payProofFile": "Fichier de preuve payé",
+  "activity.circuit.approveResearcher": "Chercheur approuvé",
+  "activity.circuit.openRequest": "Demande ouverte",
   "activity.status.landed": "dans le registre",
   "activity.status.file": "fichier",
   "activity.status.refused": "refusé",
@@ -557,6 +603,8 @@ const fr: Record<ProdKey, string> = {
   "admin.check.studyEmpty": "Un nom et un seuil de glycémie.",
   "admin.check.studyReady":
     "Prêt à ouvrir {name} : glycémie supérieure ou égale à {threshold} mg/dL.",
+  "admin.check.researcherEmpty": "Le nom du chercheur et l'identifiant qu'il vous a donné.",
+  "admin.check.researcherReady": "Prêt à approuver {name}.",
   "researcher.studies": "Études dans le registre",
   "researcher.file.drop": "ou déposez-le ici",
   "researcher.file.valid": "Une réponse · ce contrat · {kb} Ko",
@@ -684,11 +732,16 @@ const fr: Record<ProdKey, string> = {
   "refusal.answers for this study must use the same visit":
     "vos réponses pour cette étude doivent utiliser la même consultation qu'avant",
   "refusal.no visit on this device": "il n'y a pas de consultation sur cet appareil",
+  "refusal.not an approved researcher": "ce chercheur n'est pas approuvé",
+  "refusal.researcher already approved": "ce chercheur est déjà approuvé",
+  "refusal.request already opened": "cette demande est déjà ouverte",
+  "refusal.no request from an approved researcher":
+    "aucun chercheur approuvé n'a ouvert cette demande",
   "refusal.the record does not match a recorded visit":
     "la consultation ne correspond à aucune consultation enregistrée",
 
   "admin.lede":
-    "Enregistrez chaque clinique par l'identifiant qu'elle vous donne, et ouvrez des études avec leur règle publique. Votre portefeuille paie les frais.",
+    "Enregistrez chaque clinique et approuvez chaque chercheur par l'identifiant qu'ils vous donnent, et ouvrez des études avec leur règle publique. Votre portefeuille paie les frais.",
   "admin.needWallet":
     "Connectez votre portefeuille : il paie les frais de l'administrateur et donne à la page les adresses du réseau.",
   "admin.secret.title": "Le secret de l'administrateur",
@@ -710,6 +763,15 @@ const fr: Record<ProdKey, string> = {
   "admin.clinic.nameInvalid": "Donnez un nom à la clinique, jusqu'à 60 caractères.",
   "admin.clinic.idInvalid": "Un identifiant de clinique fait 64 caractères hexadécimaux.",
   "admin.clinic.already": "Cette clinique est déjà enregistrée.",
+  "admin.researcher.title": "Approuver un chercheur",
+  "admin.researcher.hint":
+    "Le chercheur affiche son identifiant sur sa page. Seul un hachage de l'identifiant va dans le registre ; le nom reste dans ce navigateur. Seuls les chercheurs approuvés peuvent interroger les patients.",
+  "admin.researcher.name": "Nom du chercheur",
+  "admin.researcher.id": "Identifiant du chercheur",
+  "admin.researcher.approve": "Approuver",
+  "admin.researcher.nameInvalid": "Donnez un nom au chercheur, jusqu'à 60 caractères.",
+  "admin.researcher.idInvalid": "Un identifiant de chercheur fait 64 caractères hexadécimaux.",
+  "admin.researcher.already": "Ce chercheur est déjà approuvé.",
   "admin.study.title": "Ouvrir une étude",
   "admin.study.hint":
     "Le nom de l'étude et son seuil de glycémie sont publics. Les patients qui consentent peuvent ensuite répondre s'ils l'atteignent.",
@@ -723,6 +785,10 @@ const fr: Record<ProdKey, string> = {
   "admin.clinics.none": "Aucune pour l'instant.",
   "admin.clinics.private":
     "Le registre ne garde qu'un hachage de chaque identifiant, dans un arbre qui ne les liste pas : qui connaît un identifiant peut vérifier qu'il est enregistré, mais cette liste est gardée dans ce navigateur.",
+  "admin.researchers.title": "Chercheurs approuvés depuis ce navigateur",
+  "admin.researchers.none": "Aucun pour l'instant.",
+  "admin.researchers.private":
+    "Comme pour les cliniques, le registre ne garde que des hachages des identifiants ; cette liste est gardée dans ce navigateur.",
   "admin.onLedger": "Dans le registre",
   "admin.studies.title": "Études dans le registre",
   "admin.studies.none": "Aucune étude pour l'instant.",
@@ -896,12 +962,12 @@ const fr: Record<ProdKey, string> = {
   "researcher.lede":
     "Demandez si des patients sont éligibles à une étude, et lisez des réponses que vous pouvez vérifier vous-même. Vous n'apprenez jamais le nom, les valeurs, le dossier ou la clinique d'un patient.",
   "researcher.needWallet":
-    "Connectez votre portefeuille : la page lit le registre à travers lui, et il paie les fichiers de preuve des patients.",
+    "Connectez votre portefeuille : la page lit le registre à travers lui, et il paie l'ouverture de vos demandes et les fichiers de preuve des patients.",
   "researcher.new.title": "Nouvelle demande",
   "researcher.new.hint":
-    "Chaque demande est pour un patient. Son secret reste dans ce navigateur ; seul un hachage de celui-ci va dans le registre avec la réponse.",
+    "Chaque demande est pour un patient. Votre portefeuille l'ouvre dans le registre, ce qui prouve que vous êtes approuvé sans dire qui vous êtes ; seul un hachage de son secret est public. Le secret reste dans ce navigateur, et va au patient.",
   "researcher.new.study": "Étude",
-  "researcher.new.create": "Créer une demande",
+  "researcher.new.create": "Ouvrir une demande",
   "researcher.new.qrLabel": "Code QR du code de demande",
   "researcher.new.give": "Donnez ce code au patient, en code QR ou en texte.",
   "researcher.new.copy": "Copier",
@@ -928,6 +994,20 @@ const fr: Record<ProdKey, string> = {
   "researcher.status.yes": "oui",
   "researcher.status.no": "non",
   "researcher.status.other study": "réponse pour une autre étude",
+  "researcher.status.unopened": "pas ouverte",
+  "researcher.setup.title": "Votre identité de chercheur",
+  "researcher.setup.hint":
+    "Un secret créé dans ce navigateur, gardé chiffré. Son identifiant, affiché ci-dessous une fois créé, est ce que HRDF approuve ; le secret ne quitte jamais ce navigateur.",
+  "researcher.setup.create": "Créer mon identité",
+  "researcher.status": "Approuvé",
+  "researcher.pill.approved": "Approuvé",
+  "researcher.pill.notApproved": "Pas encore approuvé",
+  "researcher.qrLabel": "Code QR de l'identifiant du chercheur",
+  "researcher.giveId":
+    "Donnez cet identifiant à l'administrateur de HRDF, en code QR ou en texte. Une fois approuvé, vous pourrez ouvrir des demandes.",
+  "researcher.checkAgain": "Vérifier à nouveau",
+  "researcher.unopened":
+    "Une demande qui n'est pas ouverte dans le registre ne peut pas recevoir de réponse : ouvrez-la de nouveau depuis sa ligne une fois le paiement possible.",
   "researcher.totals":
     "{study} : {yes} oui, {no} non, {waiting} en attente, {people} participants distincts.",
   footer:

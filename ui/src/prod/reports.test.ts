@@ -45,7 +45,7 @@ function world() {
   by(sim, patient, "grantConsent", study);
   const requestSecret = ask(sim, researcher, study);
   by(sim, patient, "proveEligibility", requestSecret, study);
-  return { admin, clinic, patient, opening, requestSecret, l: ledger(sim.state) };
+  return { admin, clinic, patient, researcher, opening, requestSecret, l: ledger(sim.state) };
 }
 
 describe("when an action has landed", () => {
@@ -60,6 +60,11 @@ describe("when an action has landed", () => {
     const tag = pureCircuits.consentTag(w.patient.state.secretKey, study);
     expect(hasLanded({ kind: "clinic", id: toHex(w.clinic.clinicId) }, w.l)).toBe(true);
     expect(hasLanded({ kind: "clinic", id: "11".repeat(32) }, w.l)).toBe(false);
+    expect(hasLanded({ kind: "researcher", id: toHex(w.researcher.researcherId) }, w.l)).toBe(true);
+    expect(hasLanded({ kind: "researcher", id: toHex(w.clinic.researcherId) }, w.l)).toBe(false);
+    const key = toHex(pureCircuits.requestKey(w.requestSecret, study));
+    expect(hasLanded({ kind: "request", key }, w.l)).toBe(true);
+    expect(hasLanded({ kind: "request", key: "22".repeat(32) }, w.l)).toBe(false);
     expect(hasLanded({ kind: "study", id: toHex(study) }, w.l)).toBe(true);
     expect(hasLanded({ kind: "visit", leaf: toHex(leaf) }, w.l)).toBe(true);
     expect(hasLanded({ kind: "consent", tag: toHex(tag), present: true }, w.l)).toBe(true);
@@ -136,6 +141,30 @@ describe("what an action made public, and what stayed private", () => {
     expect(created.public.map((i) => i.value)).toEqual(["FIU diabetes 2026", "≥ 150 mg/dL"]);
     const registered = disclosureOf("registerClinic", [w.clinic.clinicId], w.admin.state, w.l);
     expect(registered.public[0]?.label).toBe("disclosure.clinicHash");
+  });
+
+  it("a researcher's approval and a request: only the ID's hash and the request's key", () => {
+    const w = world();
+    const approval = disclosureOf(
+      "approveResearcher",
+      [w.researcher.researcherId],
+      w.admin.state,
+      w.l,
+    );
+    expect(approval.public).toEqual([
+      { label: "disclosure.researcherHash", value: toHex(w.researcher.researcherId) },
+    ]);
+    const key = pureCircuits.requestKey(w.requestSecret, study);
+    const opened = disclosureOf("openRequest", [key], w.researcher.state, w.l, w.requestSecret);
+    expect(opened.public[0]).toEqual({ label: "disclosure.requestKey", value: toHex(key) });
+    expect(w.l.requests.member(key)).toBe(true);
+    // The researcher isn't named; the request's secret and the researcher's secret stay here.
+    expect(opened.public.map((i) => i.value)).not.toContain(toHex(w.researcher.researcherId));
+    expect(opened.private.map((i) => i.label)).toEqual([
+      "disclosure.requestSecret",
+      "disclosure.researcherSecret",
+    ]);
+    expect(opened.private[0]?.value).toBe(toHex(w.requestSecret));
   });
 });
 
