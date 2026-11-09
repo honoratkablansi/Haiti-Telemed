@@ -49,8 +49,8 @@ In its own stylesheet, `ui/src/prod/theme.css`, so the demo is untouched. Since 
 | Success, failure, progress | emerald, red, blue | the same, darker for contrast |
 | Brand | **none:** the logo and the main buttons are white on black (black on white in light mode). Green stays the colour of "done" only | the same |
 
-- **Type:** Geist Sans for the interface and Geist Mono for data, both bundled with `@fontsource`: no font or script is loaded from another site. Body text is 14px; figures have equal widths everywhere, so columns of numbers line up.
-- **Shape:** small radii (6–14px), thin borders, status tags rather than round pills, a sticky header that turns see-through and blurred as the page scrolls.
+- **Type:** Geist Sans for the interface and Geist Mono for data, the same variable files tokenterminal.com uses (from Vercel's `geist` 1.9.2, bundled in `ui/src/prod/fonts` with their OFL licence): no font or script is loaded from another site. The `@fontsource` builds are not used because they drop the OpenType features. Body text is 14px; figures have equal widths everywhere (`tnum`), so columns of numbers line up; the mono text uses Geist Mono's `ss09` set, as Token Terminal does.
+- **Shape:** Token Terminal's corners: 4px for status tags, code and keys; 6px for notices; 8px for buttons, inputs and header controls; 12px for cards, panels and tables. Buttons are 38px tall with 14px side padding. Thin borders, status tags rather than round pills, a sticky header that turns see-through and blurred as the page scrolls.
 - **Data:** table headers in small grey capitals, values in the monospace font, numbers aligned right; figures in stat tiles (a small label, a large number). The home page shows the public ledger at a glance: clinics, researchers, visits, consents, requests and answers, and each study's rule. Counts only, never who.
 - **QR codes stay black on white** in night mode, inside a white tile: phone scanners need it.
 - Every text and control meets WCAG AA contrast in both themes (`theme.test.ts`).
