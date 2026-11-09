@@ -103,6 +103,8 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     path: string,
     lang: "en" | "fr",
     colorScheme: "light" | "dark" = "light",
+    /** A screenshot of the page's vault, before it is made. */
+    vaultShot?: string,
   ) => {
     // Twice the pixel density: sharper screenshots, and the clinic's QR code readable by jsQR.
     const context = await browser.newContext({
@@ -117,6 +119,10 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     }, lang);
     await installStandin(page, { wallet });
     await page.goto(path);
+    if (vaultShot) {
+      await expect(page.locator("#gate-again")).toBeVisible();
+      await shot(page, vaultShot);
+    }
     if (path !== "/") await openVault(page);
     return page;
   };
@@ -189,7 +195,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     await shot(onComputer, "20-patient-computer-card");
 
     // The administrator imports the secret, registers the clinic and opens a study.
-    const admin = await party("/#/admin", "en");
+    const admin = await party("/#/admin", "en", "light", "02a-vault-create");
     await admin.getByRole("button", { name: "Connect", exact: true }).click();
     await shot(admin, "03-admin-import-secret");
     await admin.getByLabel("Secret (64 hexadecimal characters)").fill(d.adminSecret);
@@ -299,6 +305,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     await researcher.getByRole("button", { name: "Make my identity" }).click();
     await shot(researcher, "16a-researcher-identity");
     await approveResearcher(researcher, admin, "en");
+    await shot(admin, "04c-admin-researcher-approved");
     const codes = await openRequests(researcher, "en", study, 150, 4);
     await shot(researcher, "16-researcher-request");
 

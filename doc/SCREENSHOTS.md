@@ -4,7 +4,7 @@ The production page ([PREPROD_UI.md](PREPROD_UI.md)) in its web-app design ([PRE
 
 The wallet shown is the tests' stand-in, which answers the DApp Connector as Lace would. On Preprod it would be Lace.
 
-Every page has the same layout: the header with the network and the wallet, the parties' tabs, then two columns. On the left, what the person fills in, ending with one main button (Ctrl+Enter, ⌘+Enter on a Mac). On the right, what happened: each stage with who did it and how long it took, an inspector with what went public, what stayed private and the transaction, and the party's recent activity. On a phone the columns stack.
+Every page has the same layout: the header with the network, the wallet and the role the tab is connected as, then two columns. Each party connects to its own page with its vault's passphrase, and sees only that page ("Role access" in [PREPROD_WEB_APP_DESIGN.md](PREPROD_WEB_APP_DESIGN.md)). On the left, what the person fills in, ending with one main button (Ctrl+Enter, ⌘+Enter on a Mac). On the right, what happened: each stage with who did it and how long it took, an inspector with what went public, what stayed private and the transaction, and the party's recent activity. On a phone the columns stack.
 
 To take them again, with the devnet running (README, steps 4 and 5):
 
@@ -27,13 +27,19 @@ The images go to `doc/screenshots/`; the test is `ui/e2e/screenshots.spec.ts`.
 
 ## Home
 
-**Before connecting a wallet.** A minimalist hero on soft colour blurs: the name, what the project does in one sentence, two pill buttons (the patient's page, or choosing who you are), and the reminder that the data must be synthetic. Below, a link to each party's page; then this browser: the network and the contract, the wallet found in it, and its encrypted storage.
+**Before connecting a wallet.** A large headline: the name, what the project does in one sentence, two pill buttons (the patient's page, or choosing who you are), and the reminder that the data must be synthetic. Beside it, the public ledger at a glance: counts and each study's rule, never who. Below, "Connect as …" for each role; then this browser: the network and the contract, the wallet found in it, and its encrypted storage.
 
 ![The home page](screenshots/01-home.png)
 
 **With the wallet connected:** its addresses, and the indexer it gives the page.
 
 ![The home page with a wallet connected](screenshots/02-home-wallet-connected.png)
+
+## Connecting: the role's vault
+
+**The first time a role connects in a browser,** it chooses its vault's passphrase. Everything the page keeps for the role is encrypted with it; nothing of the role's page shows until the vault is open. Below, restoring a backup instead.
+
+![The administrator's vault, before it is made](screenshots/02a-vault-create.png)
 
 ## Administrator (HRDF)
 
@@ -48,6 +54,10 @@ The images go to `doc/screenshots/`; the test is `ui/e2e/screenshots.spec.ts`.
 **After registering the clinic and opening a study.** Each stage shows how long it took; the inspector shows what the action made public. The clinic's name stays in this browser; the ledger keeps only a hash of its ID. The study and its rule are public.
 
 ![The administrator's clinics and studies](screenshots/04b-admin-clinic-and-study.png)
+
+**After approving the researcher** by the ID they gave. Like a clinic's, only a hash of the ID goes on the ledger; the name stays in this browser.
+
+![The administrator approves a researcher](screenshots/04c-admin-researcher-approved.png)
 
 ## Clinic
 
@@ -139,7 +149,11 @@ A second patient goes through the same process on a computer, with its webcam. N
 
 ## Researcher (FIU)
 
-**A new request,** with its code as a QR code and text for the patient. Below, the drop zone for a patient's proof file.
+**Before HRDF approves them:** the researcher's ID, as a QR code and text, to give to the administrator. Until it is approved, the page can't open requests.
+
+![The researcher's ID, not approved yet](screenshots/16a-researcher-identity.png)
+
+**A new request,** opened on the ledger, with its code as a QR code and text for the patient. Below, the drop zone for a patient's proof file.
 
 ![The researcher's request](screenshots/16-researcher-request.png)
 
