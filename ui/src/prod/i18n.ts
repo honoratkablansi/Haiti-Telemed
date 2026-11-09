@@ -557,6 +557,7 @@ const en = {
   "researcher.checkAgain": "Check again",
   "researcher.unopened":
     "A request that isn't open on the ledger can't be answered: open it again from its row once the payment works.",
+  "researcher.openAgain": "Open it again",
   "researcher.totals":
     "{study}: {yes} yes, {no} no, {waiting} waiting, {people} distinct participants.",
   footer: "Telesphoros: Haiti telemedicine data protection on Midnight. Synthetic data only.",
@@ -1129,6 +1130,7 @@ const fr: Record<ProdKey, string> = {
   "researcher.checkAgain": "Vérifier à nouveau",
   "researcher.unopened":
     "Une demande qui n'est pas ouverte dans le registre ne peut pas recevoir de réponse : ouvrez-la de nouveau depuis sa ligne une fois le paiement possible.",
+  "researcher.openAgain": "L'ouvrir de nouveau",
   "researcher.totals":
     "{study} : {yes} oui, {no} non, {waiting} en attente, {people} participants distincts.",
   footer:

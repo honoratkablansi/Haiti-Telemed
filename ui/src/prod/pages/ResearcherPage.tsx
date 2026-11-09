@@ -103,8 +103,10 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
       c,
     );
     if (done) {
+      // The ledger the action waited for already shows the request open: no flicker of
+      // "not opened" before the next read.
+      if (done.ledger) setLedger(done.ledger);
       setLatest(r);
-      refresh();
     }
   };
 
@@ -476,7 +478,7 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
                           disabled={action.busy || !approved}
                           onClick={() => void open(r)}
                         >
-                          {t("researcher.new.create")}
+                          {t("researcher.openAgain")}
                         </button>
                       ) : (
                         <span className="activity__ms mono" title={participant ?? undefined}>

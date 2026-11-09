@@ -15,6 +15,7 @@ const TEXT = {
     rule: "glucose at or above",
     service: /HRDF's proving service/,
     open: "Open a request",
+    section: "New request",
   },
   fr: {
     make: "Créer mon identité",
@@ -22,6 +23,7 @@ const TEXT = {
     rule: "glycémie supérieure ou égale à",
     service: /Le service de preuve de HRDF/,
     open: "Ouvrir une demande",
+    section: "Nouvelle demande",
   },
 } as const;
 
@@ -72,7 +74,10 @@ export async function openRequests(
   const before = (await rows.count().catch(() => 0)) || 0;
   const codes: string[] = [];
   for (let i = 0; i < count; i++) {
-    await researcher.getByRole("button", { name: t.open, exact: true }).click();
+    await researcher
+      .getByRole("region", { name: t.section })
+      .getByRole("button", { name: t.open, exact: true })
+      .click();
     await expect(rows).toHaveCount(before + i + 1);
     const code = researcher.getByTestId("request-code");
     await expect(code).toBeVisible(PROOF);
