@@ -1,8 +1,4 @@
-import "@fontsource/geist-mono/400.css";
-import "@fontsource/geist-mono/500.css";
-import "@fontsource/geist-sans/400.css";
-import "@fontsource/geist-sans/500.css";
-import "@fontsource/geist-sans/600.css";
+import "./fonts/fonts.css";
 import "./theme.css";
 import "./ui/ui.css";
 import { StrictMode } from "react";

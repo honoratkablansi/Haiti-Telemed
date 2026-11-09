@@ -1,0 +1,21 @@
+/*
+ * Geist Sans and Geist Mono, the variable files from Vercel's geist package (1.9.2:
+ * Geist-Variable.woff2 and GeistMono-Variable.woff2), the files tokenterminal.com uses. They are bundled here
+ * because the @fontsource builds drop the OpenType features: Geist Mono's "ss09" and Geist
+ * Sans's "tnum" only exist in these files. Licence: SIL Open Font License 1.1, in OFL.txt.
+ */
+@font-face {
+  font-family: "Geist Sans";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("./Geist-Variable.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("./GeistMono-Variable.woff2") format("woff2");
+}
