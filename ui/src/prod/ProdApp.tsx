@@ -1,5 +1,6 @@
 import LangToggle from "../components/LangToggle";
 import ThemeToggle from "../components/ThemeToggle";
+import RoleGate from "./components/RoleGate";
 import { type ProdKey, useProdT } from "./i18n";
 import AdminPage from "./pages/AdminPage";
 import ClinicPage from "./pages/ClinicPage";
@@ -34,13 +35,24 @@ function NotFound() {
   );
 }
 
+const PAGES = {
+  admin: AdminPage,
+  clinic: ClinicPage,
+  patient: PatientPage,
+  researcher: ResearcherPage,
+} as const;
+
 function Page({ route, settings }: { route: Route; settings: Settings }) {
+  const { t } = useProdT();
   if (route === "home") return <HomePage settings={settings} />;
-  if (route === "admin") return <AdminPage settings={settings} />;
-  if (route === "clinic") return <ClinicPage settings={settings} />;
-  if (route === "patient") return <PatientPage settings={settings} />;
-  if (route === "researcher") return <ResearcherPage settings={settings} />;
-  return <NotFound />;
+  if (route === "notfound") return <NotFound />;
+  const RolePage = PAGES[route];
+  // Each party's page is behind its own vault (doc/PREPROD_WEB_APP_DESIGN.md, "Role access").
+  return (
+    <RoleGate role={route} title={t(`parties.${route}`)}>
+      <RolePage settings={settings} />
+    </RoleGate>
+  );
 }
 
 /** The settings are wrong: say which, and go no further. */

@@ -7,6 +7,7 @@ import { PNG } from "pngjs";
 import qrcode from "qrcode-generator";
 import { approveResearcher, openRequests } from "./requests";
 import { installStandin } from "./standin";
+import { openVault, vaultEntry } from "./vault";
 
 /*
   Step 7 of doc/PREPROD_UI.md: the whole flow from the built production page, on the devnet, with
@@ -76,39 +77,6 @@ function qrVideo(text: string, file: string) {
 async function readQr(page: Page, selector: string): Promise<string | null> {
   const png = PNG.sync.read(await page.locator(selector).screenshot());
   return jsQR(new Uint8ClampedArray(png.data), png.width, png.height)?.data ?? null;
-}
-
-/**
- * An entry of the page's vault, decrypted in the page with the browser's own key: what the party's
- * device holds. Byte arrays come back as hex.
- */
-async function vaultEntry(page: Page, name: string): Promise<unknown> {
-  const text = await page.evaluate(async (entry) => {
-    const db: IDBDatabase = await new Promise((resolve) => {
-      const r = indexedDB.open("telesphoros-vault");
-      r.onsuccess = () => resolve(r.result);
-    });
-    const get = (store: string, key: string) =>
-      new Promise<unknown>((resolve) => {
-        const r = db.transaction(store).objectStore(store).get(key);
-        r.onsuccess = () => resolve(r.result);
-      });
-    const key = (await get("keys", "main")) as CryptoKey;
-    const sealed = (await get("entries", entry)) as { iv: Uint8Array; data: ArrayBuffer };
-    const plain = await crypto.subtle.decrypt(
-      {
-        name: "AES-GCM",
-        iv: sealed.iv as BufferSource,
-        additionalData: new TextEncoder().encode(entry),
-      },
-      key,
-      sealed.data,
-    );
-    return new TextDecoder().decode(plain);
-  }, name);
-  return JSON.parse(text, (_k, v) =>
-    v && typeof v === "object" && typeof v.$bytes === "string" ? v.$bytes : v,
-  );
 }
 
 /** The timing shown when an action is done: "(proof 7.1 s, payment 21 s, ledger 2.3 s)". */
@@ -187,6 +155,7 @@ test.describe("end to end on the devnet", () => {
       }, lang);
       await installStandin(page, { wallet });
       await page.goto(path);
+      await openVault(page);
       return page;
     };
     const openPatient = async (camera: string | null) => {
@@ -208,6 +177,7 @@ test.describe("end to end on the devnet", () => {
       });
       await installStandin(page, { wallet });
       await page.goto("/#/patient");
+      await openVault(page);
       return { context, page };
     };
 

@@ -4,6 +4,7 @@ import jsQR from "jsqr";
 import { PNG } from "pngjs";
 import type { StandinWallet } from "../../backend/src/standin/wallet.ts";
 import { installStandin } from "./standin";
+import { openVault } from "./vault";
 
 /*
   Step 3 of doc/PREPROD_UI.md, on the built page against the devnet: the administrator registers a
@@ -41,6 +42,7 @@ async function partyPage(browser: Browser, lang: "en" | "fr", wallet: StandinWal
   }, lang);
   await installStandin(page, { wallet });
   await page.goto(path);
+  await openVault(page);
   return page;
 }
 
@@ -183,8 +185,12 @@ test.describe("the administrator's and the clinic's pages on the devnet", () => 
       expect(JSON.parse(file)).toEqual(copy);
       await expect(clinic.getByTestId("clinic-visits").getByRole("row")).toHaveCount(2);
 
-      // After a reload the clinic is still set up, from its vault.
+      // After a reload the clinic's vault is locked: nothing shows until its passphrase is
+      // given, then the clinic is still set up, from its vault.
       await clinic.reload();
+      await expect(clinic.locator("#gate-pass")).toBeVisible();
+      await expect(clinic.getByTestId("clinic-id")).toHaveCount(0);
+      await openVault(clinic);
       await expect(clinic.getByTestId("clinic-id")).toHaveText(clinicId);
       await expect(clinic.getByTestId("clinic-visits")).toContainText("AQ-0042");
     } finally {

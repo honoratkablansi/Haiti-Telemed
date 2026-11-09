@@ -10,8 +10,9 @@ import ClinicPage from "./pages/ClinicPage";
 import ResearcherPage, { requestCodeOf } from "./pages/ResearcherPage";
 import { routeOf } from "./router";
 import { readSettings, type Settings } from "./settings";
-import { forgetVault, vault } from "./store";
+import { vault } from "./store";
 import { studyIdOf, studyNameOf } from "./studies";
+import { freshVaults } from "./testVaults";
 
 const result = readSettings({
   VITE_CONTRACT_ADDRESS: "ab".repeat(32),
@@ -24,8 +25,7 @@ const settings = (result.ok ? result.settings : null) as Settings;
 
 beforeEach(async () => {
   setLang("en");
-  forgetVault();
-  await (await vault()).destroy();
+  await freshVaults();
 });
 afterEach(() => cleanup());
 
@@ -66,7 +66,7 @@ describe("the clinic's page", () => {
     expect(id.textContent).toMatch(/^[0-9a-f]{64}$/);
     expect(screen.getByRole("heading", { name: "Satellite clinic 1" })).toBeTruthy();
     // The secret is kept in the vault, and the ID shown is computed from it, not the secret.
-    const kept = await (await vault()).get<{ secret: Uint8Array }>("clinic/identity");
+    const kept = await (await vault("clinic")).get<{ secret: Uint8Array }>("clinic/identity");
     expect(kept?.secret).toHaveLength(32);
     expect(id.textContent).not.toContain(
       Array.from(kept?.secret ?? [], (b) => b.toString(16).padStart(2, "0")).join(""),

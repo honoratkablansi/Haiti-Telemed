@@ -8,6 +8,7 @@ import qrcode from "qrcode-generator";
 import type { StandinWallet } from "../../backend/src/standin/wallet.ts";
 import { approveResearcher, openRequests } from "./requests";
 import { installStandin } from "./standin";
+import { openVault } from "./vault";
 
 /*
   Step 4 of doc/PREPROD_UI.md, on the built page against the devnet: a patient without a wallet
@@ -96,6 +97,7 @@ async function partyPage(browser: Browser, wallet: StandinWallet, path: string) 
   await page.addInitScript(() => localStorage.setItem("lang", "en"));
   await installStandin(page, { wallet });
   await page.goto(path);
+  await openVault(page);
   return page;
 }
 
@@ -150,6 +152,7 @@ test.describe("the patient's page on the devnet", () => {
       });
       await installStandin(page, { wallet });
       await page.goto("/#/patient");
+      await openVault(page);
       return { context, page };
     };
 

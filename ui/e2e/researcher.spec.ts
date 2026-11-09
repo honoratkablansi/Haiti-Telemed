@@ -7,6 +7,7 @@ import { PNG } from "pngjs";
 import type { StandinWallet } from "../../backend/src/standin/wallet.ts";
 import { approveResearcher, openRequests } from "./requests";
 import { installStandin } from "./standin";
+import { openVault } from "./vault";
 
 /*
   Step 5 of doc/PREPROD_UI.md, on the built page against the devnet: the researcher, in French,
@@ -53,6 +54,7 @@ async function partyPage(
   }, lang);
   if (wallet) await installStandin(page, { wallet });
   await page.goto(path);
+  await openVault(page);
   return page;
 }
 

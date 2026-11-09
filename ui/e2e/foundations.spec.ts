@@ -24,11 +24,13 @@ test("without a wallet: the network, the storage, and that a patient needs none"
   await expect(page.getByText("Guided demo")).toHaveCount(0);
 });
 
-test("the vault keeps only ciphertext, under a key no script can read", async ({ page }) => {
+test("each role's vault keeps only ciphertext, and opens only with its passphrase", async ({
+  page,
+}) => {
   await page.goto(DEV);
   const result = await page.evaluate(async (path) => {
-    const { openVault } = await import(/* @vite-ignore */ path);
-    const vault = await openVault();
+    const { createRoleVault, unlockRoleVault } = await import(/* @vite-ignore */ path);
+    const vault = await createRoleVault("patient", "the patient's passphrase");
     const secret = new Uint8Array(32).fill(7);
     await vault.put("patient/secret", {
       secret,
@@ -36,48 +38,52 @@ test("the vault keeps only ciphertext, under a key no script can read", async ({
       salt: 12345678901234567890n,
     });
     const back = await vault.get("patient/secret");
+    await createRoleVault("clinic", "the clinic's passphrase");
 
     const db: IDBDatabase = await new Promise((resolve) => {
       const r = indexedDB.open("telesphoros-vault");
       r.onsuccess = () => resolve(r.result);
     });
-    const read = (store: string, key: string) =>
-      new Promise<unknown>((resolve) => {
-        const r = db.transaction(store).objectStore(store).get(key);
+    const all = (store: string) =>
+      new Promise<unknown[]>((resolve) => {
+        const r = db.transaction(store).objectStore(store).getAll();
         r.onsuccess = () => resolve(r.result);
       });
-    const raw = (await read("entries", "patient/secret")) as { data: ArrayBuffer };
-    const key = (await read("keys", "main")) as CryptoKey;
-    let exported = "exported";
-    try {
-      await crypto.subtle.exportKey("raw", key);
-    } catch (e) {
-      exported = (e as Error).name;
-    }
+    const raw = (await all("entries")) as { data: ArrayBuffer }[];
+    const keys = await all("keys");
+    const refused = async (role: string, pass: string) => {
+      try {
+        await unlockRoleVault(role, pass);
+        return "opened";
+      } catch (e) {
+        return (e as { problem?: string }).problem;
+      }
+    };
     return {
       same:
         back.note === "PLAINTEXT-MARKER" &&
         back.salt === 12345678901234567890n &&
         back.secret.every((b: number) => b === 7),
-      leaked: new TextDecoder().decode(raw.data).includes("PLAINTEXT-MARKER"),
-      algorithm: key.algorithm.name,
-      extractable: key.extractable,
-      exported,
+      leaked: raw.some((r) => new TextDecoder().decode(r.data).includes("PLAINTEXT-MARKER")),
+      keysStored: keys.some((k) => k instanceof CryptoKey),
+      wrong: await refused("patient", "not the passphrase"),
+      otherRole: await refused("patient", "the clinic's passphrase"),
     };
   }, VAULT_MODULE);
   expect(result).toEqual({
     same: true,
     leaked: false,
-    algorithm: "AES-GCM",
-    extractable: false,
-    exported: "InvalidAccessError",
+    keysStored: false,
+    wrong: "wrong",
+    otherRole: "wrong",
   });
 
-  // A reload keeps the entry, under the same key.
+  // After a reload the vault is locked; its passphrase opens it again.
   await page.reload();
   const again = await page.evaluate(async (path) => {
-    const { openVault } = await import(/* @vite-ignore */ path);
-    return (await (await openVault()).get("patient/secret")).note;
+    const { unlockRoleVault } = await import(/* @vite-ignore */ path);
+    const vault = await unlockRoleVault("patient", "the patient's passphrase");
+    return (await vault.get("patient/secret")).note;
   }, VAULT_MODULE);
   expect(again).toBe("PLAINTEXT-MARKER");
 });

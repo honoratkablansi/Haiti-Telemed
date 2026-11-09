@@ -96,10 +96,10 @@ After recording a visit, the clinic hands the patient their copy: the visit and 
 
 | Party | Device | Wallet | Secret kept in | Pays |
 | --- | --- | --- | --- | --- |
-| Administrator (HRDF) | Computer | Yes, funded with tNIGHT | The browser | Its own fees |
-| Clinic | Tablet or computer at the clinic | Yes, funded | The browser, with the encrypted records | Its own fees |
-| Patient | Phone, or a clinic tablet with the patient present | No, unless they choose to pay themselves | The browser | Their choice (see above) |
-| Researcher | Computer | **Yes**: it gives the page its network addresses, and can pay for answers | The browser, with the request secrets | Answers, if patients choose them |
+| Administrator (HRDF) | Computer | Yes, funded with tNIGHT | The administrator's vault in the browser, locked with its passphrase | Its own fees |
+| Clinic | Tablet or computer at the clinic | Yes, funded | The clinic's vault, with the encrypted records | Its own fees |
+| Patient | Phone, or a clinic tablet with the patient present | No, unless they choose to pay themselves | The patient's vault, with its own passphrase: on a shared tablet the clinic's vault stays locked to them, and theirs to the clinic | Their choice (see above) |
+| Researcher | Computer | **Yes**: it gives the page its network addresses, opens requests, and can pay for answers | The researcher's vault, with its secret and the request secrets | Opening its requests, and answers if patients choose them |
 
 The contract is deployed **once**, by a script, with a funded wallet (as in `doc/PREPROD.md`), not from the page. Its address is fixed in the build.
 
@@ -201,11 +201,11 @@ Each step has an issue in the "Preprod UI" milestones, with the problems met and
 | Production build | `ui/prod/index.html`, `ui/vite.prod.config.ts`, `ui/src/prod/` | A separate page, built into `ui/dist-prod/`. It shares the styles and the language and light / night switches with the demo, but none of the demo's pages, text or backend calls: a browser test checks the built files for them |
 | Build settings | `ui/src/prod/settings.ts`, `ui/.env.example` | Checks the five settings when the page loads, and names every wrong one. HRDF's service must use HTTPS, except on the same computer |
 | Wallet connection | `ui/src/prod/wallet.ts` | Finds the wallets in `window.midnight`, connects on the page's network, and refuses a wallet on another network or with another DApp Connector version. It reads the wallet's addresses and the network's addresses (indexer, node) |
-| Browser vault | `ui/src/prod/vault.ts` | Each entry is stored in IndexedDB, encrypted with AES-GCM under a key WebCrypto makes in the browser as non-extractable, with the entry's name bound to it. Byte arrays and big integers are kept as such |
+| Browser vault | `ui/src/prod/vault.ts`, `components/RoleGate.tsx` | One vault per role (administrator, clinic, patient, researcher), locked with its own passphrase (#54). The role's AES-GCM key is derived from the passphrase with PBKDF2 (SHA-256, 600 000 iterations, a random salt per role) as non-extractable; only the salt and a check value are stored, never the key. Each entry is encrypted under its role's key with its name bound to it, so a role's passphrase opens no other role's entries. A party's page shows only once its vault is unlocked; locking forgets the key. An encrypted backup file can be downloaded and restored; a forgotten passphrase without a backup means starting again. Entries from before role vaults move into the role's vault when it is created. Byte arrays and big integers are kept as such |
 | Stand-in wallet | `backend/src/standin/wallet.ts`, `ui/e2e/standin.ts` | Answers the DApp Connector calls from a wallet run with the wallet SDK. Offline it derives its addresses; live it syncs with the devnet, reports balances, and balances and submits transactions |
 | Browser tests | `ui/e2e/`, `ui/playwright.config.ts` | Playwright 1.59.1 with Chromium. On NixOS, `nix-shell` provides the matching browsers |
 
-Checked in a real browser: the vault keeps no plaintext and its key can't be exported; the page connects the stand-in wallet, and says when the connection is declined, or the wallet is on another network or another version. On the devnet, the live stand-in reports a DUST balance, and the page reads the ledger directly from the indexer the wallet gives it.
+Checked in a real browser: the vault keeps no plaintext and stores no key, and a role's vault opens only with its own passphrase, not with a wrong one or another role's; the page connects the stand-in wallet, and says when the connection is declined, or the wallet is on another network or another version. On the devnet, the live stand-in reports a DUST balance, and the page reads the ledger directly from the indexer the wallet gives it.
 
 ### Step 2: proving
 

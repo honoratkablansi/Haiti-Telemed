@@ -8,7 +8,7 @@ import PayerChoice, { defaultPayer, payersFor } from "./PayerChoice";
 import PatientPage from "./pages/PatientPage";
 import { makeProofFile, readProofFile } from "./proofFile";
 import { readSettings, type Settings } from "./settings";
-import { forgetVault, vault } from "./store";
+import { freshVaults } from "./testVaults";
 import { fromHex } from "./vault";
 import { encodeCopy } from "./visitCopy";
 
@@ -56,8 +56,7 @@ const copyFor = (patientRef: string) =>
 
 beforeEach(async () => {
   setLang("en");
-  forgetVault();
-  await (await vault()).destroy();
+  await freshVaults();
 });
 afterEach(() => cleanup());
 

@@ -8,6 +8,7 @@ import { PNG } from "pngjs";
 import qrcode from "qrcode-generator";
 import { approveResearcher, openRequests } from "./requests";
 import { installStandin } from "./standin";
+import { openVault } from "./vault";
 
 /*
   Screenshots of the production page for doc/SCREENSHOTS.md and doc/UX_FLOW.md, taken from the
@@ -116,6 +117,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     }, lang);
     await installStandin(page, { wallet });
     await page.goto(path);
+    if (path !== "/") await openVault(page);
     return page;
   };
 
@@ -149,6 +151,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
         await page.addInitScript((l) => localStorage.setItem("lang", l), lang);
         await installStandin(page, { wallet });
         await page.goto("/#/patient");
+        await openVault(page);
         return page;
       },
     };

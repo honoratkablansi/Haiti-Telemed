@@ -2,7 +2,6 @@
 // The contract runs in the simulator here, for a real ledger to check the reports against.
 import "fake-indexeddb/auto";
 import { ledger, pureCircuits } from "@telesphoros/contract/managed/telesphoros/contract/index.js";
-import { IDBFactory } from "fake-indexeddb";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ask, by, deploy, Party, random, visit } from "../../../contract/src/test/parties";
 import { failureOf, PaymentFailed, storedFailure } from "./action";
@@ -16,7 +15,8 @@ import {
   updateHistory,
 } from "./history";
 import { hasLanded } from "./landing";
-import { forgetVault, vault } from "./store";
+import { vault } from "./store";
+import { freshVaults } from "./testVaults";
 import { toHex } from "./vault";
 
 const study = new Uint8Array(32).fill(0x20);
@@ -185,9 +185,7 @@ describe("the history", () => {
   });
 
   beforeEach(async () => {
-    globalThis.indexedDB = new IDBFactory();
-    forgetVault();
-    forgetHistory();
+    await freshVaults();
   });
 
   it("keeps entries newest first, across a reload, and updates one in place", async () => {
@@ -199,7 +197,7 @@ describe("the history", () => {
       status: "landed",
       txId: "00a1",
     }));
-    const kept = await (await vault()).get<HistoryEntry[]>("patient/history");
+    const kept = await (await vault("patient")).get<HistoryEntry[]>("patient/history");
     expect(kept?.map((e) => `${e.id}:${e.status}`)).toEqual(["b:landed", "a:landed"]);
     expect(kept?.[1]?.retry).toBeUndefined();
     expect(kept?.[1]?.txId).toBe("00a1");
@@ -207,7 +205,7 @@ describe("the history", () => {
 
   it("keeps at most the last entries", async () => {
     for (let i = 0; i < HISTORY_SIZE + 5; i++) await addHistory("clinic", entry(`e${i}`));
-    const kept = await (await vault()).get<HistoryEntry[]>("clinic/history");
+    const kept = await (await vault("clinic")).get<HistoryEntry[]>("clinic/history");
     expect(kept).toHaveLength(HISTORY_SIZE);
     expect(kept?.[0]?.id).toBe(`e${HISTORY_SIZE + 4}`);
   });

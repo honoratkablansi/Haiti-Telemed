@@ -8,7 +8,7 @@ import type { Stage } from "./action";
 import type { CircuitName } from "./chain/call";
 import type { Landing } from "./landing";
 import type { Payer, Prover } from "./settings";
-import { vault } from "./store";
+import { subscribeVaults, unlockedVault, vault } from "./store";
 
 export type Party = "admin" | "clinic" | "patient" | "researcher";
 
@@ -47,7 +47,7 @@ function storeOf(party: Party): Store {
   let s = stores.get(party);
   if (!s) {
     const created: Store = { entries: [], loaded: Promise.resolve(), listeners: new Set() };
-    created.loaded = vault()
+    created.loaded = vault(party)
       .then((v) => v.get<HistoryEntry[]>(`${party}/history`))
       .then((entries) => {
         created.entries = entries ?? [];
@@ -64,7 +64,7 @@ async function save(party: Party, entries: readonly HistoryEntry[]) {
   const s = storeOf(party);
   s.entries = entries.slice(0, HISTORY_SIZE);
   for (const f of s.listeners) f();
-  await (await vault()).put(`${party}/history`, s.entries);
+  await (await vault(party)).put(`${party}/history`, s.entries);
 }
 
 /** Adds an entry, newest first. */
@@ -90,6 +90,12 @@ export async function updateHistory(
 
 /** For tests: forget what was loaded, so the next read comes from the vault again. */
 export const forgetHistory = () => stores.clear();
+
+// A locked vault's history is forgotten too: unlocking it, or another vault for the role, reads
+// it again.
+subscribeVaults(() => {
+  for (const party of [...stores.keys()]) if (!unlockedVault(party)) stores.delete(party);
+});
 
 /** The party's recent actions, newest first; changes as they are added. */
 export function useHistory(party: Party): readonly HistoryEntry[] {
