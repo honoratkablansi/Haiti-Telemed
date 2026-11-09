@@ -7,6 +7,17 @@
 # they are.
 { pkgs ? import <nixpkgs> { } }:
 
+let
+  # The browsers for the production page's browser tests (npm run test:browser) must match the
+  # Playwright that ui/package.json pins (@playwright/test 1.59.1): Playwright looks for its own
+  # browser builds by number, and the channel's may be another version. So they come from a
+  # nixpkgs revision whose playwright-driver is 1.59.1, while everything else follows the channel.
+  # When ui/package.json moves to another Playwright, move this revision with it.
+  playwrightPkgs = import (fetchTarball {
+    url = "https://github.com/NixOS/nixpkgs/archive/7cc8a6b08a51d3fd23b9c4fd2493e7e888e88507.tar.gz";
+    sha256 = "0i62ss2y3bv5jc9dwydvrnc3dl5x0hpg2q4i5plj6h7d5x9wlard";
+  }) { };
+in
 pkgs.mkShell {
   packages = [
     pkgs.nodejs_22 # Node.js 22, as Midnight.js requires
@@ -15,10 +26,8 @@ pkgs.mkShell {
     pkgs.cacert # CA certificates, so npm can reach its registry even in `nix-shell --pure`
   ];
 
-  # The browsers for the production page's browser tests (npm run test:browser). Playwright's own
-  # downloads don't run on NixOS; these are built for it, at the version ui/package.json pins
-  # (@playwright/test 1.59.1). Keep the two in step.
-  PLAYWRIGHT_BROWSERS_PATH = pkgs.playwright-driver.browsers;
+  # Playwright's own browser downloads don't run on NixOS; these are built for it (see above).
+  PLAYWRIGHT_BROWSERS_PATH = playwrightPkgs.playwright-driver.browsers;
   PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
 
   shellHook = ''
