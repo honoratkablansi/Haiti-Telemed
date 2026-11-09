@@ -198,8 +198,28 @@ code {
   flex-wrap: wrap;
 }
 
-.app__tabs {
-  padding: var(--space-4) 0;
+/* The role this tab is connected as, and a way to disconnect. */
+.role-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--hit);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--pill);
+  font-size: var(--text-sm);
+}
+
+.role-chip a {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.connected {
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
 }
 
 .app__main {
@@ -259,43 +279,6 @@ button.pill:hover {
 
 .pill--danger .pill__dot {
   background: var(--danger);
-}
-
-.tabs {
-  display: flex;
-  gap: var(--space-1);
-  padding: var(--space-1);
-  border: 1px solid var(--border);
-  border-radius: var(--pill);
-  background: var(--surface);
-  overflow-x: auto;
-  scrollbar-width: none;
-  width: fit-content;
-  max-width: 100%;
-  list-style: none;
-  margin: 0;
-}
-
-.tabs a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.25rem;
-  padding: 0 var(--space-4);
-  border-radius: var(--pill);
-  color: var(--muted);
-  text-decoration: none;
-  font-size: var(--text-sm);
-  white-space: nowrap;
-}
-
-.tabs a:hover {
-  color: var(--text);
-}
-
-.tabs a[aria-current="page"] {
-  background: var(--surface-2);
-  color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--border);
 }
 
 /* The language and night switches, as icon pills. */

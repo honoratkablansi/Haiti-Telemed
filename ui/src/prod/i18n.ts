@@ -234,12 +234,21 @@ const en = {
 
   "nav.home": "Home",
   "home.lede":
-    "Each party uses its own page, in its own browser: secrets stay on the device that made them. Choose who you are.",
-  "home.admin": "HRDF: register clinics by their ID and open studies. Needs a wallet.",
+    "Each party connects to its own page, in its own browser, with its vault's passphrase: secrets stay on the device that made them, and a party sees only its own. Choose who you are.",
+  "home.admin": "HRDF: register clinics, approve researchers and open studies. Needs a wallet.",
   "home.clinic": "Record visits and hand the patient their copy. Needs a wallet.",
   "home.patient":
     "Keep your visits, give or withdraw consent, answer a researcher. No wallet needed.",
-  "home.researcher": "FIU: ask whether patients qualify and read the answers. Needs a wallet.",
+  "home.researcher":
+    "FIU: once approved by HRDF, ask whether patients qualify and read the answers. Needs a wallet.",
+  "connect.as": "Connect as {role}",
+  "connect.connected": "Connected as {role}.",
+  "connect.only":
+    "Only this role's page opens in this tab until you disconnect, which locks its vault.",
+  "connect.toPage": "Go to my page",
+  "connect.disconnect": "Disconnect",
+  "connect.other":
+    "That page is another role's. You're connected as {role}: disconnect first to use another role.",
   "notfound.title": "Page not found",
   "notfound.home": "Back to the home page",
   "common.yes": "yes",
@@ -773,15 +782,23 @@ const fr: Record<ProdKey, string> = {
 
   "nav.home": "Accueil",
   "home.lede":
-    "Chaque partie utilise sa propre page, dans son propre navigateur : les secrets restent sur l'appareil qui les a créés. Choisissez qui vous êtes.",
+    "Chaque partie se connecte à sa propre page, dans son propre navigateur, avec la phrase secrète de son coffre : les secrets restent sur l'appareil qui les a créés, et chaque partie ne voit que les siens. Choisissez qui vous êtes.",
   "home.admin":
-    "HRDF : enregistrer les cliniques par leur identifiant et ouvrir des études. Demande un portefeuille.",
+    "HRDF : enregistrer les cliniques, approuver les chercheurs et ouvrir les études. Portefeuille nécessaire.",
   "home.clinic":
     "Enregistrer les consultations et remettre sa copie au patient. Demande un portefeuille.",
   "home.patient":
     "Garder vos consultations, donner ou retirer votre consentement, répondre à un chercheur. Sans portefeuille.",
   "home.researcher":
-    "FIU : demander si des patients sont éligibles et lire les réponses. Demande un portefeuille.",
+    "FIU : une fois approuvé par HRDF, demander si des patients remplissent les critères et lire les réponses. Portefeuille nécessaire.",
+  "connect.as": "Se connecter : {role}",
+  "connect.connected": "Connecté : {role}.",
+  "connect.only":
+    "Seule la page de ce rôle s'ouvre dans cet onglet jusqu'à la déconnexion, qui verrouille son coffre.",
+  "connect.toPage": "Aller à ma page",
+  "connect.disconnect": "Se déconnecter",
+  "connect.other":
+    "Cette page est celle d'un autre rôle. Vous êtes connecté : {role}. Déconnectez-vous d'abord pour utiliser un autre rôle.",
   "notfound.title": "Page introuvable",
   "notfound.home": "Retour à l'accueil",
   "common.yes": "oui",

@@ -2,6 +2,7 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { useProdT } from "../i18n";
 import { downloadText } from "../proofFile";
 import {
+  connectRole,
   createRole,
   destroyRole,
   lockRole,
@@ -72,7 +73,7 @@ function CreateVault({ role }: { role: Role }) {
     setBusy(true);
     setProblem(null);
     try {
-      await createRole(role, pass);
+      await connectRole(role, () => createRole(role, pass));
     } catch (err) {
       setProblem(problemText(err));
       setBusy(false);
@@ -87,7 +88,7 @@ function CreateVault({ role }: { role: Role }) {
     setBusy(true);
     setProblem(null);
     try {
-      await restoreRole(backup, backupPass);
+      await connectRole(role, () => restoreRole(backup, backupPass));
     } catch (err) {
       setProblem(problemText(err));
       setBusy(false);
@@ -169,7 +170,7 @@ function UnlockVault({ role }: { role: Role }) {
     setBusy(true);
     setProblem(null);
     try {
-      await unlockRole(role, pass);
+      await connectRole(role, () => unlockRole(role, pass));
     } catch (err) {
       setProblem(problemText(err));
       setBusy(false);
