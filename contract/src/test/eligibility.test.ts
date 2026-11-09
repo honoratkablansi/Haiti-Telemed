@@ -1,13 +1,17 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ledger, pureCircuits, type VisitOpening } from "../managed/telesphoros/contract/index.js";
-import { by, deploy, Party, random, type Sim, visit } from "./parties.js";
+import { by, deploy, ask as open, Party, random, type Sim, visit } from "./parties.js";
 
 describe("eligibility proof with selective disclosure", () => {
   let sim: Sim;
   let admin: Party;
   let clinic: Party;
   let patient: Party;
+  let researcher: Party;
   const study = random(32);
+
+  /** An approved researcher opens a request for `s` and hands its secret to the patient. */
+  const ask = (s = study) => open(sim, researcher, s);
 
   /** The clinic records a visit for `p` and hands them their private copy of it. */
   const recordFor = (p: Party, glucose: bigint): VisitOpening => {
@@ -25,15 +29,17 @@ describe("eligibility proof with selective disclosure", () => {
     admin = new Party("HRDF administrator");
     clinic = new Party("Aquin Community Hospital");
     patient = new Party("Synthetic patient");
+    researcher = new Party("Synthetic researcher");
     sim = deploy(admin);
     by(sim, admin, "registerClinic", clinic.clinicId);
+    by(sim, admin, "approveResearcher", researcher.researcherId);
     by(sim, admin, "createStudy", study, 126n);
   });
 
   it("answers yes for a qualifying record with active consent", () => {
     recordFor(patient, 140n);
     by(sim, patient, "grantConsent", study);
-    const request = random(32);
+    const request = ask();
     by(sim, patient, "proveEligibility", request, study);
     expect(answer(request).eligible).toBe(true);
     expect(answer(request).study).toEqual(study);
@@ -42,7 +48,7 @@ describe("eligibility proof with selective disclosure", () => {
   it("answers no for a record below the threshold", () => {
     recordFor(patient, 95n);
     by(sim, patient, "grantConsent", study);
-    const request = random(32);
+    const request = ask();
     by(sim, patient, "proveEligibility", request, study);
     expect(answer(request).eligible).toBe(false);
   });
@@ -50,14 +56,14 @@ describe("eligibility proof with selective disclosure", () => {
   it("counts a value exactly at the threshold as eligible", () => {
     recordFor(patient, 126n);
     by(sim, patient, "grantConsent", study);
-    const request = random(32);
+    const request = ask();
     by(sim, patient, "proveEligibility", request, study);
     expect(answer(request).eligible).toBe(true);
   });
 
   it("refuses to answer without consent", () => {
     recordFor(patient, 140n);
-    expect(() => by(sim, patient, "proveEligibility", random(32), study)).toThrow(
+    expect(() => by(sim, patient, "proveEligibility", ask(), study)).toThrow(
       "no active consent for this study",
     );
   });
@@ -65,9 +71,9 @@ describe("eligibility proof with selective disclosure", () => {
   it("refuses to answer after consent is withdrawn", () => {
     recordFor(patient, 140n);
     by(sim, patient, "grantConsent", study);
-    by(sim, patient, "proveEligibility", random(32), study);
+    by(sim, patient, "proveEligibility", ask(), study);
     by(sim, patient, "revokeConsent", study);
-    expect(() => by(sim, patient, "proveEligibility", random(32), study)).toThrow(
+    expect(() => by(sim, patient, "proveEligibility", ask(), study)).toThrow(
       "no active consent for this study",
     );
   });
@@ -75,7 +81,7 @@ describe("eligibility proof with selective disclosure", () => {
   it("keeps an answer given before consent was withdrawn", () => {
     recordFor(patient, 140n);
     by(sim, patient, "grantConsent", study);
-    const request = random(32);
+    const request = ask();
     by(sim, patient, "proveEligibility", request, study);
     by(sim, patient, "revokeConsent", study);
     expect(answer(request).eligible).toBe(true);
@@ -89,7 +95,7 @@ describe("eligibility proof with selective disclosure", () => {
       ...patient.state,
       visit: { ...opening, record: { ...opening.record, glucose: 140n } },
     };
-    expect(() => by(sim, patient, "proveEligibility", random(32), study)).toThrow(
+    expect(() => by(sim, patient, "proveEligibility", ask(), study)).toThrow(
       "the record does not match a recorded visit",
     );
   });
@@ -99,7 +105,7 @@ describe("eligibility proof with selective disclosure", () => {
     const other = new Party("Second synthetic patient");
     by(sim, other, "grantConsent", study);
     other.state = { ...other.state, visit: opening };
-    expect(() => by(sim, other, "proveEligibility", random(32), study)).toThrow(
+    expect(() => by(sim, other, "proveEligibility", ask(), study)).toThrow(
       "the record does not match a recorded visit",
     );
   });
@@ -119,7 +125,7 @@ describe("eligibility proof with selective disclosure", () => {
     );
     patient.state = { ...patient.state, visit: opening };
     by(sim, patient, "grantConsent", study);
-    expect(() => by(sim, patient, "proveEligibility", random(32), study)).toThrow(
+    expect(() => by(sim, patient, "proveEligibility", ask(), study)).toThrow(
       "the record does not match a recorded visit",
     );
   });
@@ -131,7 +137,7 @@ describe("eligibility proof with selective disclosure", () => {
       ...patient.state,
       visit: { clinic: fake.clinicId, record: visit(140n), salt: random(32) },
     };
-    expect(() => by(sim, patient, "proveEligibility", random(32), study)).toThrow(
+    expect(() => by(sim, patient, "proveEligibility", ask(), study)).toThrow(
       "the record does not match a recorded visit",
     );
   });
@@ -139,7 +145,7 @@ describe("eligibility proof with selective disclosure", () => {
   it("answers each request once", () => {
     recordFor(patient, 140n);
     by(sim, patient, "grantConsent", study);
-    const request = random(32);
+    const request = ask();
     by(sim, patient, "proveEligibility", request, study);
     expect(() => by(sim, patient, "proveEligibility", request, study)).toThrow(
       "request already answered",
@@ -148,7 +154,8 @@ describe("eligibility proof with selective disclosure", () => {
 
   it("refuses a study that does not exist", () => {
     recordFor(patient, 140n);
-    expect(() => by(sim, patient, "proveEligibility", random(32), random(32))).toThrow(
+    const missing = random(32);
+    expect(() => by(sim, patient, "proveEligibility", ask(missing), missing)).toThrow(
       "no such study",
     );
   });
@@ -158,8 +165,10 @@ describe("eligibility proof with selective disclosure", () => {
     by(sim, admin, "createStudy", other, 100n);
     recordFor(patient, 110n);
     by(sim, patient, "grantConsent", other);
-    const request = random(32);
-    by(sim, patient, "proveEligibility", request, other);
+    const request = ask(study);
+    expect(() => by(sim, patient, "proveEligibility", request, other)).toThrow(
+      "no request from an approved researcher",
+    );
     // The researcher asked about `study`: nothing may be stored under that request's key.
     expect(ledger(sim.state).answers.member(pureCircuits.requestKey(request, study))).toBe(false);
   });
@@ -167,8 +176,8 @@ describe("eligibility proof with selective disclosure", () => {
   it("accepts more answers for the study from the same visit, with the same result", () => {
     recordFor(patient, 140n);
     by(sim, patient, "grantConsent", study);
-    const first = random(32);
-    const second = random(32);
+    const first = ask();
+    const second = ask();
     by(sim, patient, "proveEligibility", first, study);
     by(sim, patient, "proveEligibility", second, study);
     expect(answer(second)).toEqual(answer(first));
@@ -179,9 +188,9 @@ describe("eligibility proof with selective disclosure", () => {
     const high = recordFor(patient, 140n);
     by(sim, patient, "grantConsent", study);
     patient.state = { ...patient.state, visit: low };
-    by(sim, patient, "proveEligibility", random(32), study);
+    by(sim, patient, "proveEligibility", ask(), study);
     patient.state = { ...patient.state, visit: high };
-    expect(() => by(sim, patient, "proveEligibility", random(32), study)).toThrow(
+    expect(() => by(sim, patient, "proveEligibility", ask(), study)).toThrow(
       "answers for this study must use the same visit",
     );
   });
@@ -194,9 +203,9 @@ describe("eligibility proof with selective disclosure", () => {
     by(sim, patient, "grantConsent", study);
     by(sim, patient, "grantConsent", other);
     patient.state = { ...patient.state, visit: low };
-    by(sim, patient, "proveEligibility", random(32), study);
+    by(sim, patient, "proveEligibility", ask(), study);
     patient.state = { ...patient.state, visit: high };
-    const request = random(32);
+    const request = ask(other);
     by(sim, patient, "proveEligibility", request, other);
     expect(ledger(sim.state).answers.lookup(pureCircuits.requestKey(request, other)).eligible).toBe(
       true,
@@ -209,7 +218,7 @@ describe("eligibility proof with selective disclosure", () => {
     const saved = patient.state.visit;
     for (const glucose of [90n, 100n, 110n]) recordFor(new Party("Other patient"), glucose);
     patient.state = { ...patient.state, visit: saved };
-    const request = random(32);
+    const request = ask();
     by(sim, patient, "proveEligibility", request, study);
     expect(answer(request).eligible).toBe(true);
   });

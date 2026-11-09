@@ -209,7 +209,7 @@ describe("the patient's API", () => {
   it("answers a request code, once, and only with consent", async () => {
     await call("POST", "/api/record-visit", { patient: "patient1" });
     const study = session().demoStudy;
-    const first = requestCodeOf(session().createRequest(study));
+    const first = requestCodeOf(await session().createRequest(study));
 
     const noConsent = await call("POST", "/api/patient/patient1/answers", { code: first });
     expect(noConsent.json).toMatchObject({
@@ -218,7 +218,7 @@ describe("the patient's API", () => {
     });
 
     await call("POST", `/api/patient/patient1/consents/${study}`);
-    const second = requestCodeOf(session().createRequest(study));
+    const second = requestCodeOf(await session().createRequest(study));
     const yes = await call("POST", "/api/patient/patient1/answers", { code: second });
     expect(yes.json).toMatchObject({ ok: true });
     const request = session().requests.find((r) => requestCodeOf(r) === second);
@@ -253,10 +253,10 @@ describe("the patient's API", () => {
     expect(list.map((v) => v.visit.labs.glucose)).toEqual([90, 180]);
     expect(list[0]?.clinic).toBe("Satellite clinic 1");
 
-    const low = requestCodeOf(session().createRequest(study));
+    const low = requestCodeOf(await session().createRequest(study));
     await call("POST", "/api/patient/patient2/answers", { code: low, visitId: list[0]?.id });
     // The first answer pins its visit for the study: another visit is refused...
-    const high = requestCodeOf(session().createRequest(study));
+    const high = requestCodeOf(await session().createRequest(study));
     const other = await call("POST", "/api/patient/patient2/answers", {
       code: high,
       visitId: list[1]?.id,
@@ -266,7 +266,7 @@ describe("the patient's API", () => {
       refusal: "answers for this study must use the same visit",
     });
     // ...and without a choice, the device uses the pinned visit, not the latest.
-    const again = requestCodeOf(session().createRequest(study));
+    const again = requestCodeOf(await session().createRequest(study));
     expect(
       (await call("POST", "/api/patient/patient2/answers", { code: again })).json,
     ).toMatchObject({ ok: true });
@@ -278,7 +278,7 @@ describe("the patient's API", () => {
     const bad = await call("POST", "/api/patient/patient1/answers", { code: "not a code" });
     expect(bad.status).toBe(422);
     expect(bad.json).toMatchObject({ field: "requestCode", problem: "invalid" });
-    const code = requestCodeOf(session().createRequest());
+    const code = requestCodeOf(await session().createRequest());
     const wrong = await call("POST", "/api/patient/patient1/answers", { code, visitId: "nope" });
     expect(wrong.json).toMatchObject({ field: "visitId", problem: "invalid" });
   });

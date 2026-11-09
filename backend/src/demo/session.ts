@@ -23,13 +23,13 @@ export const STUDY_NAME = "FIU diabetes study";
 /** mg/dL: the usual fasting-glucose threshold for diabetes. */
 export const GLUCOSE_THRESHOLD = 126;
 
-export type PartyKey = "admin" | "hospital" | "satellite" | "patient1" | "patient2";
+export type PartyKey = "admin" | "hospital" | "satellite" | "patient1" | "patient2" | "researcher";
 export type PatientKey = "patient1" | "patient2";
 export type ClinicKey = "hospital" | "satellite";
 export const CLINIC_KEYS: readonly ClinicKey[] = ["hospital", "satellite"];
 export const PATIENT_KEYS: readonly PatientKey[] = ["patient1", "patient2"];
 
-export type PartyName = PartyKey | "researcher";
+export type PartyName = PartyKey;
 
 /** Each party's name, as a message: translated wherever it appears. */
 export const PARTY: Record<PartyName, Msg> = {
@@ -119,6 +119,10 @@ const REASONS = [
   "answers for this study must use the same visit",
   "no such study",
   "no visit on this device",
+  "not an approved researcher",
+  "researcher already approved",
+  "request already opened",
+  "no request from an approved researcher",
 ] as const;
 
 /** The message for one of the contract's refusal reasons, or null for an unknown one. */
@@ -211,12 +215,20 @@ export function migrate(
 ): SessionData {
   const withStudies = (data: SessionData): SessionData => ({
     ...data,
+    // Sessions saved before researchers were approved had no researcher secret. Their contract
+    // predates openRequest too, so they need a fresh session to ask anything.
+    secrets: {
+      ...data.secrets,
+      researcher: data.secrets.researcher ?? bytesToHex(randomBytes(32)),
+    },
     clinics: data.clinics ?? [],
     requests: data.requests.map((r) => ({ ...r, study: r.study ?? data.studyId })),
   });
   if (Array.isArray(saved.visits)) {
     const data = saved as SessionData;
-    return data.clinics && data.requests.every((r) => r.study) ? data : withStudies(data);
+    return data.clinics && data.secrets.researcher && data.requests.every((r) => r.study)
+      ? data
+      : withStudies(data);
   }
   const old = (saved.visits ?? {}) as Record<
     string,
@@ -280,6 +292,7 @@ export class DemoSession {
         satellite: secret(),
         patient1: secret(),
         patient2: secret(),
+        researcher: secret(),
       },
       setupDone: false,
       clinics: [],
@@ -348,9 +361,10 @@ export class DemoSession {
     return state;
   }
 
-  private id(party: PartyKey, kind: "admin" | "clinic"): Uint8Array {
+  private id(party: PartyKey, kind: "admin" | "clinic" | "researcher"): Uint8Array {
     const sk = this.state(party).secretKey;
-    return kind === "admin" ? pureCircuits.adminId(sk) : pureCircuits.clinicId(sk);
+    if (kind === "admin") return pureCircuits.adminId(sk);
+    return kind === "clinic" ? pureCircuits.clinicId(sk) : pureCircuits.researcherId(sk);
   }
 
   private ref(patient: PatientKey, clinic: ClinicKey): Uint8Array {
@@ -519,6 +533,10 @@ export class DemoSession {
         actions.push(msg("setup.registered", { clinic: REF[clinic] }));
       }
       txIds.push(
+        await this.run("setup", "admin", "approveResearcher", this.id("researcher", "researcher")),
+      );
+      actions.push(msg("setup.approved", { researcher: REF.researcher }));
+      txIds.push(
         await this.run("setup", "admin", "createStudy", this.studyId, BigInt(GLUCOSE_THRESHOLD)),
       );
       actions.push(msg("setup.opened", { study: msg("study.name"), threshold: GLUCOSE_THRESHOLD }));
@@ -531,13 +549,22 @@ export class DemoSession {
       ok: true,
       actions: actions.length ? actions : [msg("setup.already")],
       knowledge: [
-        { party: PARTY.admin, knows: [msg("setup.knows.ownSecret"), msg("setup.knows.clinicIds")] },
+        {
+          party: PARTY.admin,
+          knows: [
+            msg("setup.knows.ownSecret"),
+            msg("setup.knows.clinicIds"),
+            msg("setup.knows.researcherId"),
+          ],
+        },
         { party: PARTY.hospital, knows: [msg("setup.knows.ownSecret")] },
         { party: PARTY.satellite, knows: [msg("setup.knows.ownSecret")] },
+        { party: PARTY.researcher, knows: [msg("setup.knows.ownSecret")] },
       ],
       public: [
         msg("setup.public.admin"),
         msg("setup.public.clinics"),
+        msg("setup.public.researcher"),
         msg("setup.public.study", { threshold: GLUCOSE_THRESHOLD }),
       ],
       txIds,
@@ -799,12 +826,19 @@ export class DemoSession {
   // ---------- Step 3: the researcher asks, the patient answers ----------
 
   /**
-   * The researcher creates a request for `study`: a random request secret, kept until the
-   * patient answers. Returns the request, whose code (requestCodeOf) is handed to the patient.
+   * The approved researcher creates a request for `study`: a random request secret, kept until the
+   * patient answers, whose key it opens on-chain. Returns the request, whose code (requestCodeOf)
+   * is handed to the patient.
    */
-  createRequest(study = this.data.studyId): EligibilityRequest {
+  async createRequest(study = this.data.studyId): Promise<EligibilityRequest> {
     if (!/^[0-9a-f]{64}$/.test(study)) throw new EntryError("study", "invalid");
     const requestSecret = randomBytes(32);
+    await this.run(
+      "open-request",
+      "researcher",
+      "openRequest",
+      pureCircuits.requestKey(requestSecret, hexToBytes(study)),
+    );
     const request: EligibilityRequest = {
       patient: null,
       study,
@@ -821,7 +855,7 @@ export class DemoSession {
 
   /** The guided demo's step 3: the researcher asks about the demo study, the patient answers. */
   async checkEligibility(patient: PatientKey): Promise<StepReport> {
-    return this.answerRequest(patient, requestCodeOf(this.createRequest()));
+    return this.answerRequest(patient, requestCodeOf(await this.createRequest()));
   }
 
   /**

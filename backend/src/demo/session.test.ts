@@ -50,12 +50,22 @@ describe("the four demo steps on the simulator", () => {
   });
 
   it("refuses a code that pairs a request's secret with another study", async () => {
-    const request = session.createRequest();
+    const request = await session.createRequest();
     const forged = requestCodeOf({ ...request, study: "ab".repeat(32) });
     await expect(session.answerRequest("patient1", forged)).rejects.toMatchObject({
       field: "requestCode",
       problem: "invalid",
     });
+  });
+
+  it("refuses a request that no approved researcher opened", async () => {
+    await session.recordVisit("patient1");
+    await session.grantConsent("patient1");
+    // A code made up on another device: its key was never opened on-chain.
+    const code = requestCodeOf({ study: session.demoStudy, requestSecret: "cd".repeat(32) });
+    const report = await session.answerRequest("patient1", code);
+    expect(report.ok).toBe(false);
+    expect(report.refusal).toBe("no request from an approved researcher");
   });
 
   it("refuses to answer before consent", async () => {
@@ -142,7 +152,7 @@ describe("the privacy probe's control values", () => {
     const other = (await session.studies()).find((s) => s.name === "Other study")?.id ?? "";
     await session.recordVisit("patient1");
     await session.grantConsent("patient1", other);
-    await session.answerRequest("patient1", requestCodeOf(session.createRequest(other)));
+    await session.answerRequest("patient1", requestCodeOf(await session.createRequest(other)));
 
     const { expected } = session.privacyProbe();
     expect(Object.values(expected)).toContain(session.pseudonym("patient1", other));

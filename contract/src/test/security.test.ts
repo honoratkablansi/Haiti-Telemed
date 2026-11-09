@@ -8,7 +8,7 @@ import {
 } from "../managed/telesphoros/contract/index.js";
 import type { Rest } from "../simulator.js";
 import { type PrivateState, witnesses } from "../witnesses.js";
-import { by, deploy, Party, random, type Sim, visit } from "./parties.js";
+import { ask, by, deploy, Party, random, type Sim, visit } from "./parties.js";
 
 /** The full public state as bytes: everything anyone reading the ledger can see. */
 const publicBytes = (sim: Sim) => {
@@ -25,17 +25,21 @@ describe("privacy of the public ledger", () => {
   let admin: Party;
   let clinic: Party;
   let patient: Party;
+  let researcher: Party;
   let opening: VisitOpening;
   const study = random(32);
-  const requestSecret = random(32);
+  let requestSecret: Uint8Array;
 
   beforeEach(() => {
     admin = new Party("HRDF administrator");
     clinic = new Party("Aquin Community Hospital");
     patient = new Party("Synthetic patient");
+    researcher = new Party("Synthetic researcher");
     sim = deploy(admin);
     by(sim, admin, "registerClinic", clinic.clinicId);
+    by(sim, admin, "approveResearcher", researcher.researcherId);
     by(sim, admin, "createStudy", study, 126n);
+    requestSecret = ask(sim, researcher, study);
     opening = { clinic: clinic.clinicId, record: visit(140n), salt: random(32) };
     by(
       sim,
@@ -59,7 +63,7 @@ describe("privacy of the public ledger", () => {
 
   it("contains no secret of any party", () => {
     const bytes = publicBytes(sim);
-    for (const party of [admin, clinic, patient]) {
+    for (const party of [admin, clinic, patient, researcher]) {
       expect(contains(bytes, party.state.secretKey)).toBe(false);
     }
   });
@@ -125,6 +129,7 @@ describe("hostile witnesses: the circuit, not the device, enforces the rules", (
   let clinic: Party;
   let patient: Party;
   let other: Party;
+  let researcher: Party;
   const study = random(32);
 
   /** Runs `circuit` as `party`, with witnesses changed by `override`, on the same ledger. */
@@ -158,8 +163,10 @@ describe("hostile witnesses: the circuit, not the device, enforces the rules", (
     clinic = new Party("Aquin Community Hospital");
     patient = new Party("Synthetic patient");
     other = new Party("Second synthetic patient");
+    researcher = new Party("Synthetic researcher");
     sim = deploy(admin);
     by(sim, admin, "registerClinic", clinic.clinicId);
+    by(sim, admin, "approveResearcher", researcher.researcherId);
     by(sim, admin, "createStudy", study, 126n);
   });
 
@@ -246,7 +253,7 @@ describe("hostile witnesses: the circuit, not the device, enforces the rules", (
           patient,
           { visitPath: ({ privateState }) => [privateState, pathOf(realLeaf)] },
           "proveEligibility",
-          random(32),
+          ask(sim, researcher, study),
           study,
         ),
       ).toThrow("the record does not match a recorded visit");
@@ -273,7 +280,7 @@ describe("hostile witnesses: the circuit, not the device, enforces the rules", (
           patient,
           { visitPath: ({ privateState }) => [privateState, forged] },
           "proveEligibility",
-          random(32),
+          ask(sim, researcher, study),
           study,
         ),
       ).toThrow("the record does not match a recorded visit");
@@ -292,7 +299,7 @@ describe("hostile witnesses: the circuit, not the device, enforces the rules", (
           patient,
           { visitPath: ({ privateState }) => [privateState, pathOf(theirLeaf)] },
           "proveEligibility",
-          random(32),
+          ask(sim, researcher, study),
           study,
         ),
       ).toThrow("the record does not match a recorded visit");
@@ -301,9 +308,9 @@ describe("hostile witnesses: the circuit, not the device, enforces the rules", (
     it("refuses someone without consent who holds a copy of a real visit", () => {
       const stranger = new Party("Stranger");
       stranger.state = { ...stranger.state, visit: real };
-      expect(() => hostile(stranger, {}, "proveEligibility", random(32), study)).toThrow(
-        "no active consent for this study",
-      );
+      expect(() =>
+        hostile(stranger, {}, "proveEligibility", ask(sim, researcher, study), study),
+      ).toThrow("no active consent for this study");
     });
   });
 });
