@@ -5,6 +5,7 @@ import { type BrowserContext, expect, type Locator, type Page, test } from "@pla
 import jsQR from "jsqr";
 import { PNG } from "pngjs";
 import qrcode from "qrcode-generator";
+import { approveResearcher, openRequests } from "./requests";
 import { installStandin } from "./standin";
 
 /*
@@ -290,20 +291,13 @@ test.describe("end to end on the devnet", () => {
       await expect(consentRegion.getByTestId("action-done")).toBeVisible(PROOF);
       await record("grantConsent (HRDF pays)", consentRegion.getByTestId("action-done"));
 
-      // The researcher makes three requests.
+      // HRDF approves the researcher, who opens three requests on the ledger.
       const researcher = await party("/#/researcher", "fr");
       await researcher.getByRole("button", { name: "Connecter", exact: true }).click();
-      await researcher
-        .getByLabel("Étude")
-        .selectOption({ label: `${study} (glycémie supérieure ou égale à 150 mg/dL)` });
-      const codes: string[] = [];
-      for (let i = 0; i < 3; i++) {
-        await researcher.getByRole("button", { name: "Créer une demande" }).click();
-        await expect(
-          researcher.getByTestId("researcher-answers").getByRole("listitem"),
-        ).toHaveCount(i + 1);
-        codes.push((await researcher.getByTestId("request-code").textContent()) ?? "");
-      }
+      const researcherId = await approveResearcher(researcher, admin, "fr");
+      await record("approveResearcher", admin.getByTestId("action-done"));
+      const codes = await openRequests(researcher, "fr", study, 150, 3);
+      await record("openRequest", researcher.getByTestId("action-done"));
 
       // The patient answers each, with a different payer.
       const answer = async (code: string, payer: RegExp) => {
@@ -350,6 +344,7 @@ test.describe("end to end on the devnet", () => {
       const clinicIdentity = (await vaultEntry(clinic, "clinic/identity")) as { secret: string };
       const clinicVisits = (await vaultEntry(clinic, "clinic/visits")) as { salt: string }[];
       const patientSecret = (await vaultEntry(patient, "patient/secret")) as string;
+      const researcherSecret = (await vaultEntry(researcher, "researcher/secret")) as string;
       const { decodeCopy } = await import("../src/prod/visitCopy.ts");
       const { openingOf } = await import("../../backend/src/storage/bundle.ts");
       const bundle = decodeCopy(copy);
@@ -358,6 +353,7 @@ test.describe("end to end on the devnet", () => {
         "administrator's secret": d.adminSecret,
         "clinic's secret": clinicIdentity.secret,
         "patient's secret": patientSecret,
+        "researcher's secret": researcherSecret,
         "patient's visit pseudonym": patientRef,
         "visit's salt": clinicVisits[0]?.salt ?? "",
         "visit's record hash": hex(openingOf(bundle).record.details),
@@ -399,6 +395,11 @@ test.describe("end to end on the devnet", () => {
         .filter((b) => b.bytes.indexOf(Buffer.from(clinicId, "hex")) !== -1)
         .map((b) => b.name);
       expect(withClinic).toEqual([]);
+      // Nor is the researcher's ID: a request doesn't say which approved researcher opened it.
+      const withResearcher = blobs
+        .filter((b) => b.bytes.indexOf(Buffer.from(researcherId, "hex")) !== -1)
+        .map((b) => b.name);
+      expect(withResearcher).toEqual([]);
       console.log(
         `Privacy: ${blobs.length - 1} transactions and the public state, ${all.length} bytes: ` +
           `${Object.keys(secrets).length} secrets not found, ${Object.keys(expected).length} public values found.`,

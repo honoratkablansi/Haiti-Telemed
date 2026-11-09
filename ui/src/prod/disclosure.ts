@@ -41,6 +41,8 @@ export function disclosureOf(
   args: readonly unknown[],
   privateState: PrivateState,
   ledger: Ledger | null,
+  /** For openRequest: the request's secret, which only this browser and the patient know. */
+  requestSecret?: Uint8Array,
 ): Disclosure {
   const sk = privateState.secretKey;
   switch (circuit) {
@@ -49,6 +51,28 @@ export function disclosureOf(
       return {
         public: [{ label: "disclosure.clinicHash", value: toHex(clinic) }],
         private: [never("disclosure.adminSecret")],
+      };
+    }
+    case "approveResearcher": {
+      const [researcher] = args as [Uint8Array];
+      return {
+        public: [{ label: "disclosure.researcherHash", value: toHex(researcher) }],
+        private: [never("disclosure.adminSecret")],
+      };
+    }
+    case "openRequest": {
+      const [key] = args as [Uint8Array];
+      return {
+        public: [
+          { label: "disclosure.requestKey", value: toHex(key) },
+          { label: "disclosure.byResearcher", value: "disclosure.someResearcher", words: true },
+        ],
+        private: [
+          ...(requestSecret
+            ? [{ label: "disclosure.requestSecret" as ProdKey, value: toHex(requestSecret) }]
+            : []),
+          never("disclosure.researcherSecret"),
+        ],
       };
     }
     case "createStudy": {

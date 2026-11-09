@@ -6,6 +6,7 @@ import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import jsQR from "jsqr";
 import { PNG } from "pngjs";
 import qrcode from "qrcode-generator";
+import { approveResearcher, openRequests } from "./requests";
 import { installStandin } from "./standin";
 
 /*
@@ -289,20 +290,13 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     await expect(computerConsents.getByTestId("action-done")).toBeVisible(PROOF);
     await shot(onComputer, "23-patient-computer-consent");
 
-    // The researcher makes four requests: two for each patient.
+    // HRDF approves the researcher, who opens four requests: two for each patient.
     const researcher = await party("/#/researcher", "en");
     await researcher.getByRole("button", { name: "Connect", exact: true }).click();
-    await researcher
-      .getByLabel("Study", { exact: true })
-      .selectOption({ label: `${study} (glucose at or above 150 mg/dL)` });
-    const codes: string[] = [];
-    for (let i = 0; i < 4; i++) {
-      await researcher.getByRole("button", { name: "Create a request" }).click();
-      await expect(researcher.getByTestId("researcher-answers").getByRole("listitem")).toHaveCount(
-        i + 1,
-      );
-      codes.push((await researcher.getByTestId("request-code").textContent()) ?? "");
-    }
+    await researcher.getByRole("button", { name: "Make my identity" }).click();
+    await shot(researcher, "16a-researcher-identity");
+    await approveResearcher(researcher, admin, "en");
+    const codes = await openRequests(researcher, "en", study, 150, 4);
     await shot(researcher, "16-researcher-request");
 
     // Each patient answers twice: HRDF pays once, the researcher once (a proof file).

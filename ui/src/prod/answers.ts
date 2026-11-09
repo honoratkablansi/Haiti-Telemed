@@ -11,14 +11,16 @@ import {
 import { fromHex, toHex } from "./vault";
 import { commitmentHex } from "./visitCopy";
 
-export type AnswerStatus = "waiting" | "yes" | "no" | "other study";
+/** "unopened": the request isn't on the ledger yet, so a patient's answer would be refused. */
+export type AnswerStatus = "unopened" | "waiting" | "yes" | "no" | "other study";
 
 /** The status of the request for `study` whose secret is `requestSecret`, and who answered it. */
 export function answerStatus(
-  ledger: Pick<Ledger, "answers"> | null,
+  ledger: Pick<Ledger, "answers" | "requests"> | null,
   request: { readonly study: string; readonly requestSecret: string },
 ): { status: AnswerStatus; participant: string | null } {
   const key = pureCircuits.requestKey(fromHex(request.requestSecret), fromHex(request.study));
+  if (ledger && !ledger.requests.member(key)) return { status: "unopened", participant: null };
   if (!ledger?.answers.member(key)) return { status: "waiting", participant: null };
   const a = ledger.answers.lookup(key);
   if (toHex(a.study) !== request.study) return { status: "other study", participant: null };

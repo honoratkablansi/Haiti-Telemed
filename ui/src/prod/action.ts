@@ -36,6 +36,8 @@ export type ActionRequest = {
   readonly landing: Landing;
   /** What the person would call it in their history, such as the study's name. */
   readonly subject?: string;
+  /** For openRequest: the request's secret, shown in the inspector as private. */
+  readonly requestSecret?: Uint8Array;
 };
 
 export type ActionContext = {
@@ -167,7 +169,13 @@ export async function runAction(
 
   if (payer === "researcher") {
     const proofFile = makeProofFile(ctx.settings.networkId, ctx.settings.contractAddress, proven);
-    const disclosure = disclosureOf(request.circuit, request.args, request.privateState, null);
+    const disclosure = disclosureOf(
+      request.circuit,
+      request.args,
+      request.privateState,
+      null,
+      request.requestSecret,
+    );
     return { txId: null, ledger: null, proofFile, ms, disclosure, ...report };
   }
 
@@ -185,7 +193,13 @@ export async function runAction(
     hasLanded(request.landing, l),
   );
   lap("confirming");
-  const disclosure = disclosureOf(request.circuit, request.args, request.privateState, ledger);
+  const disclosure = disclosureOf(
+    request.circuit,
+    request.args,
+    request.privateState,
+    ledger,
+    request.requestSecret,
+  );
   return { txId, ledger, proofFile: null, ms, disclosure, ...report };
 }
 
