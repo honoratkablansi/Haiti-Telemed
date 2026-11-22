@@ -30,3 +30,5 @@ Runtime 0.19 and later run on ledger v9. Only the release candidates of Midnight
 ## Upgrading
 
 When Midnight.js 5 and ledger v9 become stable, move the whole line together: the compiler in `contract/scripts/compile.mjs`, `compact-runtime`, the Midnight.js packages, the wallet SDK and the devnet images. Check every version with `npm view`, then compile, test and run the end-to-end demo. Don't upgrade one part alone.
+
+For what moving the solution to Rust would involve, see [comparisons/RUST_IMPLEMENTATION.md](comparisons/RUST_IMPLEMENTATION.md).

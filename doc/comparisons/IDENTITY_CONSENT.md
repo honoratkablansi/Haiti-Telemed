@@ -43,6 +43,33 @@ If a patient loses their secret, they lose control of their pseudonyms and their
 
 Each choice moves some control away from the patient.
 
+## 5. Revealing identity to the hospital
+
+A patient can tell a hospital who they are (name, ID documents) without that reaching the ledger or the researchers. This happens off-chain. The hospital then holds the patient's name, their **visit pseudonym** for that hospital, `patientRef(sk, clinic)`, and the visits it recorded (`VisitOpening`: clinic, record, salt).
+
+| The hospital… | Why |
+| --- | --- |
+| **can't find the patient's visits on the ledger** | The ledger holds only `visitLeaf`, a salted commitment. Neither the pseudonym nor the name is on-chain. |
+| **can't see which studies the patient consented to** | A consent tag is `consentTag(sk, study)`, which needs the patient's **secret**, not the pseudonym. The pseudonym is a one-way hash: the secret can't be worked out from it. |
+| **can't link the patient's eligibility answers to them** | An answer discloses only `participant = consentTag(sk, study)` and `visitTag(sk, leaf)`, both derived from the secret. The visit proof discloses a Merkle root, not the leaf. |
+| **can't give or withdraw consent for the patient** | Every patient action uses `secretKey()`. |
+| **can't link the patient's records at other clinics** | Each clinic sees a different pseudonym: `patientRef` includes the clinic ID. |
+
+The hospital learns "this named person had these visits here", which it already knows from treating them, and nothing more.
+
+**What the patient must not reveal**
+
+- **The secret (`sk`).** With it, the hospital could compute every study pseudonym, see and change consents, and answer researchers as the patient. This is the risk of the "held by the clinic on the patient's behalf" option in section 2.
+- **Their identity at several clinics that may share data.** Each clinic would hold the name next to its own pseudonym, so they could link records by name. Per-clinic pseudonyms stop protecting the patient once the real name is attached at each clinic.
+
+**Remaining risks, outside the contract**
+
+- **The hospital's own database.** The list matching names to pseudonyms and records is the sensitive asset. A breach reveals the patient's visits at that hospital, but not their consents or answers.
+- **Timing.** A `recordVisit` transaction sent while the patient is at the clinic could be matched to them by someone watching both the clinic and the chain. Recording visits in batches makes this harder.
+- **No proof of holding the pseudonym.** No circuit lets a patient prove they own a pseudonym, so the hospital relies on ID documents. If needed, a challenge step could close this: the patient proves they know the `sk` behind the pseudonym.
+
+In short, revealing identity to the hospital is safe as long as the patient keeps their secret and the hospital protects its name-to-pseudonym list.
+
 ## Open questions
 
 **For FIU (ethics approval)**

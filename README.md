@@ -26,7 +26,7 @@ A clinic records a synthetic visit; only a salted commitment goes on Midnight. T
 - **Run it on a local devnet:** [the steps below](#run-the-demo-on-a-local-devnet). More options are in [doc/RUNNING.md](doc/RUNNING.md)
 - **Preprod:** [doc/PREPROD.md](doc/PREPROD.md)
 - **Security review:** [doc/SECURITY_REVIEW.md](doc/SECURITY_REVIEW.md)
-- **The production page on Preprod:** [doc/PREPROD_UI.md](doc/PREPROD_UI.md), [how to build and test it](#the-production-page-on-preprod), [how to deploy it on Preprod](doc/PREPROD_DEPLOY.md), [HRDF's service](doc/HRDF_SERVICE.md), [screenshots](doc/SCREENSHOTS.md), [the user journey](doc/UX_FLOW.md), and [its redesign as a web app](doc/PREPROD_WEB_APP_DESIGN.md)
+- **The production page on Preprod:** [doc/PREPROD_UI.md](doc/PREPROD_UI.md), [how to build and test it](#the-production-page-on-preprod), [how to deploy it on Preprod](doc/PREPROD_DEPLOY.md), [HRDF's service](doc/HRDF_SERVICE.md), [screenshots](doc/SCREENSHOTS.md), [the user journey](doc/UX_FLOW.md), [its redesign as a web app](doc/PREPROD_WEB_APP_DESIGN.md), and [how to use it where the network is poor](doc/LOW_CONNECTIVITY.md)
 - **Flowcharts of the web page:** [doc/UI_FLOW.md](doc/UI_FLOW.md) (the demo) and [doc/PREPROD_UI_FLOW.md](doc/PREPROD_UI_FLOW.md) (the production page on Preprod)
 - **English and French:** [doc/LANGUAGES.md](doc/LANGUAGES.md). The page has an **[ FR ]** / **[ EN ]** switch, and the command line takes `--lang fr`
 - **Contract:** [contract/src/telesphoros.compact](contract/src/telesphoros.compact)
