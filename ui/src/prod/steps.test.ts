@@ -94,9 +94,12 @@ describe("a history entry as a row of recent activity", () => {
     expect(row).toMatchObject({
       status: "danger",
       statusText: "failed",
-      label: "Consent given · FIU diabetes 2026",
+      label: "Consent given",
+      subject: "FIU diabetes 2026",
+      icon: "shield-check",
       time: "14:32",
     });
+    expect(row.day).toMatch(/^\d{1,2} \w+/);
     row.onRetry?.();
     expect(retried).toBe(entry);
   });

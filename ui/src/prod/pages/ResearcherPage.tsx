@@ -66,7 +66,7 @@ const keyOf = (r: Pick<Request, "study" | "requestSecret">) =>
  * through their wallet, and pays for patients' proof files. They never learn a patient's name, values, record or clinic.
  */
 export default function ResearcherPage({ settings }: { settings: Settings }) {
-  const { t } = useProdT();
+  const { t, lang } = useProdT();
   const failureText = useFailureText();
   const connection = useSyncExternalStore(subscribeConnection, currentConnection);
   const readUrl = connection ? readUrlOf(settings, connection) : null;
@@ -635,10 +635,15 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
         title={t("activity.title")}
         empty={t("activity.none")}
         items={history.map((e) =>
-          activityOf(e, t, (entry) => {
-            const c = ctx();
-            if (c) void action.retry(entry, c).then(refresh);
-          }),
+          activityOf(
+            e,
+            t,
+            (entry) => {
+              const c = ctx();
+              if (c) void action.retry(entry, c).then(refresh);
+            },
+            lang,
+          ),
         )}
       />
     );

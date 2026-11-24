@@ -515,10 +515,15 @@ export default function AdminPage({ settings }: { settings: Settings }) {
         title={t("activity.title")}
         empty={t("activity.none")}
         items={history.map((e) =>
-          activityOf(e, t, (entry) => {
-            const c = ctx();
-            if (c) void action.retry(entry, c).then(refresh);
-          }),
+          activityOf(
+            e,
+            t,
+            (entry) => {
+              const c = ctx();
+              if (c) void action.retry(entry, c).then(refresh);
+            },
+            lang,
+          ),
         )}
       />
     );
