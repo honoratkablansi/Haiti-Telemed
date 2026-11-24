@@ -19,7 +19,7 @@ export type Step = {
 export const seconds = (ms: number) => `${Math.round(ms / 100) / 10}\u00a0s`;
 
 /** Seconds since `startedAt`, every second, while a step runs. */
-function Elapsed({ startedAt }: { startedAt: number }) {
+export function Elapsed({ startedAt }: { startedAt: number }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
