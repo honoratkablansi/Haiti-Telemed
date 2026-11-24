@@ -1,6 +1,6 @@
 import { parseProven, refuseToPay } from "@telesphoros/backend/hrdf/refuse";
 import { pureCircuits } from "@telesphoros/contract/managed/telesphoros/contract/index.js";
-import { useState, useSyncExternalStore } from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
 import { type ActionFailure, failureOf, storedFailure, useAction } from "../action";
 import { stepsOf } from "../actionSteps";
 import { activityOf, timeOf } from "../activity";
@@ -9,37 +9,47 @@ import { payWithWallet } from "../chain/pay";
 import { readUrlOf, waitForLedger } from "../chain/read";
 import ActionStatus, { useFailureText } from "../components/ActionStatus";
 import { addHistory, newHistoryId, useHistory } from "../history";
-import { useProdT } from "../i18n";
+import { type ProdKey, useProdT } from "../i18n";
 import { inspectorItems } from "../inspectorItems";
 import { defaultProver } from "../ProverChoice";
 import { readProofFile } from "../proofFile";
 import type { Prover, Settings } from "../settings";
+import RoleLayout from "../shell/RoleLayout";
+import Sidebar from "../shell/Sidebar";
 import { shortAddress } from "../shell/WalletChip";
 import { useLedger, useVaultEntry } from "../store";
 import { studyNameOf } from "../studies";
 import ActivityList from "../ui/ActivityList";
+import Chip from "../ui/Chip";
+import { DetailPanel, DetailSection, PropertyTiles, ViewLayout } from "../ui/DetailPanel";
+import Disclosure from "../ui/Disclosure";
 import DropZone from "../ui/DropZone";
 import FieldRows from "../ui/FieldRows";
-import Inspector from "../ui/Inspector";
+import { Icon, IsoIcon } from "../ui/Icon";
+import { ItemRow, ItemSection, ViewHead } from "../ui/ItemList";
 import PrimaryButton from "../ui/PrimaryButton";
 import QrTile from "../ui/QrTile";
 import Segmented from "../ui/Segmented";
-import StatusPill, { type StatusKind } from "../ui/StatusPill";
-import Stepper, { type Step } from "../ui/Stepper";
+import type { RingState } from "../ui/StateRing";
+import StatusPill from "../ui/StatusPill";
+import type { Step } from "../ui/Stepper";
+import Timeline from "../ui/Timeline";
 import ValidationFooter from "../ui/ValidationFooter";
 import { fromHex, toHex } from "../vault";
+import { ICONS, useView, viewKey } from "../views";
 import WalletPanel from "../WalletPanel";
 import { currentConnection, subscribeConnection } from "../wallet";
 
 /** A request this researcher made, kept in its vault: only the hash of the secret is ever public. */
 type Request = { readonly study: string; readonly requestSecret: string; readonly at: string };
 
-const PILL: Record<AnswerStatus, StatusKind> = {
-  unopened: "danger",
-  yes: "success",
-  no: "neutral",
-  waiting: "progress",
-  "other study": "danger",
+/** An answer's state as a ring: yes ticked, no crossed, waiting empty. */
+const RING: Record<AnswerStatus, RingState> = {
+  unopened: "failed",
+  yes: "done",
+  no: "failed",
+  waiting: "todo",
+  "other study": "failed",
 };
 
 export const requestCodeOf = (r: Pick<Request, "study" | "requestSecret">) =>
@@ -80,6 +90,9 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [failure, setFailure] = useState<ActionFailure | null>(null);
   const [paid, setPaid] = useState<{ txId: string; ms: number } | null>(null);
+  const view = useView("researcher");
+  const [selected, setSelected] = useState<string | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
 
   const studies = ledger ? [...ledger.studies] : [];
   const researcherId = secret ? pureCircuits.researcherId(secret) : null;
@@ -112,6 +125,7 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
 
   const newRequest = async () => {
     if (!/^[0-9a-f]{64}$/.test(study)) return;
+    setPanelOpen(true);
     const r: Request = {
       study,
       requestSecret: toHex(crypto.getRandomValues(new Uint8Array(32))),
@@ -247,263 +261,412 @@ export default function ResearcherPage({ settings }: { settings: Settings }) {
     totals.set(row.r.study, tally);
   }
 
+  const answered = rows.filter((row) => row.status === "yes" || row.status === "no").length;
+  const waiting = rows.filter((row) => row.status === "waiting" || row.status === "unopened");
+  const byStudy = new Map<string, typeof rows>();
+  for (const row of [...rows].reverse()) {
+    byStudy.set(row.r.study, [...(byStudy.get(row.r.study) ?? []), row]);
+  }
+  const chosen = rows.find((row) => row.r.requestSecret === selected) ?? null;
+
+  /** A request as a row: its answer as a ring, the participant, when it was made. */
+  const requestRow = ({ r, status, participant }: (typeof rows)[number]) => (
+    <ItemRow
+      key={r.requestSecret}
+      testId="answer-row"
+      state={RING[status]}
+      title={t(`researcher.status.${status}`)}
+      stateText={t(`researcher.status.${status}`)}
+      selected={selected === r.requestSecret}
+      onSelect={() => setSelected(selected === r.requestSecret ? null : r.requestSecret)}
+      chips={
+        <>
+          {participant ? (
+            <Chip mono title={participant}>{`${participant.slice(0, 10)}…`}</Chip>
+          ) : null}
+          <Chip icon="clock" mono>
+            {timeOf(r.at)}
+          </Chip>
+        </>
+      }
+      end={
+        status === "unopened" ? (
+          <button
+            type="button"
+            className="link-button"
+            disabled={action.busy || !approved}
+            onClick={() => void open(r)}
+          >
+            {t("researcher.openAgain")}
+          </button>
+        ) : status === "yes" || status === "no" ? (
+          <Chip kind="ledger">{t("ui.onLedger")}</Chip>
+        ) : (
+          <Chip kind="box">{t("researcher.status.opened")}</Chip>
+        )
+      }
+    />
+  );
+
+  const answersList = (list: typeof rows) =>
+    list.length === 0 ? (
+      <p className="muted">{t("researcher.answers.none")}</p>
+    ) : (
+      <div data-testid="researcher-answers">
+        {[...byStudy]
+          .map(([study, all]) => [study, all.filter((row) => list.includes(row))] as const)
+          .filter(([, shown]) => shown.length > 0)
+          .map(([study, shown]) => {
+            const tally = totals.get(study);
+            return (
+              <ItemSection
+                key={study}
+                title={studyNameOf(fromHex(study))}
+                count={shown.length}
+                aside={
+                  tally
+                    ? t("researcher.tally", {
+                        yes: tally.yes,
+                        no: tally.no,
+                        waiting: tally.waiting,
+                        people: tally.people.size,
+                      })
+                    : undefined
+                }
+              >
+                {shown.map(requestRow)}
+              </ItemSection>
+            );
+          })}
+      </div>
+    );
+
+  const requestPanel = chosen ? (
+    <DetailPanel
+      title={studyNameOf(fromHex(chosen.r.study))}
+      subtitle={t(`researcher.status.${chosen.status}`)}
+      onClose={() => setSelected(null)}
+      focusOnOpen
+    >
+      <DetailSection title={t("ui.properties")}>
+        <PropertyTiles
+          items={[
+            {
+              key: "status",
+              icon: "shield-check",
+              label: t("researcher.answers.answer"),
+              value: t(`researcher.status.${chosen.status}`),
+              strong: true,
+            },
+            {
+              key: "made",
+              icon: "clock",
+              label: t("researcher.answers.made"),
+              value: timeOf(chosen.r.at),
+            },
+            {
+              key: "participant",
+              icon: "hash",
+              label: t("researcher.answers.participant"),
+              value: chosen.participant ? (
+                <span className="mono">{`${chosen.participant.slice(0, 16)}…`}</span>
+              ) : (
+                "—"
+              ),
+            },
+          ]}
+        />
+      </DetailSection>
+      {(chosen.status === "waiting" || chosen.status === "unopened") && (
+        <DetailSection title={t("researcher.new.give")}>
+          <QrTile value={requestCodeOf(chosen.r)} label={t("researcher.new.qrLabel")} caption="" />
+        </DetailSection>
+      )}
+      {chosen.status === "unopened" && (
+        <p className="notice" role="note">
+          {t("researcher.unopened")}
+        </p>
+      )}
+    </DetailPanel>
+  ) : null;
+
+  const actionPanel =
+    view === "new" && panelOpen && (steps || latest) ? (
+      <DetailPanel
+        title={t("researcher.new.title")}
+        {...(latest ? { subtitle: studyNameOf(fromHex(latest.study)) } : {})}
+        onClose={() => setPanelOpen(false)}
+      >
+        {latest && (
+          <DetailSection title={t("researcher.new.give")}>
+            <QrTile
+              value={requestCodeOf(latest)}
+              label={t("researcher.new.qrLabel")}
+              caption=""
+              testId="request-qr"
+              textTestId="request-code"
+            />
+          </DetailSection>
+        )}
+        {steps && (
+          <DetailSection title={t("ui.timeline")}>
+            <Timeline steps={steps} label={t("steps.label")} announce={false} />
+          </DetailSection>
+        )}
+        <ActionStatus {...action} network={settings.networkId} />
+        {action.result && (
+          <Disclosure
+            publicItems={inspectorItems(action.result.disclosure.public, t)}
+            privateItems={inspectorItems(action.result.disclosure.private, t)}
+            transaction={{
+              id: action.result.txId,
+              bytes: action.result.bytes,
+              hex: action.result.provenHex,
+            }}
+          />
+        )}
+      </DetailPanel>
+    ) : null;
+
+  const filePanel =
+    view === "files" && panelOpen && paySteps ? (
+      <DetailPanel title={t("researcher.file.title")} onClose={() => setPanelOpen(false)}>
+        <DetailSection title={t("ui.timeline")}>
+          <Timeline steps={paySteps} label={t("researcher.file.title")} announce={false} />
+        </DetailSection>
+        {stage && (
+          <p className="status" role="status">
+            {t(`stage.${stage}`)}
+          </p>
+        )}
+        {failure && (
+          <p className="status status--error" role="alert">
+            {failureText(failure, settings.networkId)}
+          </p>
+        )}
+        {paid && (
+          <p className="status" role="status" data-testid="file-paid">
+            {t("researcher.file.paid")} <code className="break">{paid.txId}</code>
+          </p>
+        )}
+      </DetailPanel>
+    ) : null;
+
+  const sidebar = (
+    <Sidebar
+      party="researcher"
+      counts={{ answers: answered, waiting: waiting.length, activity: history.length }}
+      studies={studies.map(([id]) => ({
+        id: toHex(id),
+        name: studyNameOf(id),
+        count: mine.filter((r) => r.study === toHex(id)).length,
+      }))}
+    />
+  );
+
+  const standing =
+    secret === null ? (
+      <section className="section" aria-labelledby="identity-heading">
+        <h2 id="identity-heading" className="heading">
+          {t("researcher.setup.title")}
+        </h2>
+        <p className="hint">{t("researcher.setup.hint")}</p>
+        <button
+          type="button"
+          className="bracketed"
+          onClick={() => void setSecret(crypto.getRandomValues(new Uint8Array(32)))}
+        >
+          {t("researcher.setup.create")}
+        </button>
+      </section>
+    ) : (
+      <FieldRows
+        label={t("wallet.title")}
+        rows={[
+          {
+            label: t("wallet.title"),
+            value: connection ? shortAddress(connection.addresses.unshielded) : "—",
+            mono: true,
+          },
+          {
+            label: t("researcher.status"),
+            value:
+              ledger === null ? (
+                "…"
+              ) : approved ? (
+                <span data-testid="researcher-approved">
+                  <StatusPill kind="success">{t("researcher.pill.approved")}</StatusPill>
+                </span>
+              ) : (
+                <span data-testid="researcher-not-approved">
+                  <StatusPill kind="neutral">{t("researcher.pill.notApproved")}</StatusPill>
+                </span>
+              ),
+          },
+          { label: t("researcher.studies"), value: String(studies.length) },
+        ]}
+      />
+    );
+
+  let body: ReactNode;
+  if (!connection) {
+    body = (
+      <>
+        <WalletPanel networkId={settings.networkId} />
+        <p className="notice">{t("researcher.needWallet")}</p>
+      </>
+    );
+  } else if (view === "new") {
+    body = (
+      <ViewLayout panel={actionPanel}>
+        {standing}
+        {researcherId && !approved && (
+          <section className="section" aria-labelledby="researcher-id-heading">
+            <h2 id="researcher-id-heading" className="heading">
+              {t("admin.researcher.id")}
+            </h2>
+            <QrTile
+              value={toHex(researcherId)}
+              label={t("researcher.qrLabel")}
+              caption={t("researcher.giveId")}
+              textTestId="researcher-id"
+            />
+            <button type="button" className="bracketed" onClick={refresh}>
+              {t("researcher.checkAgain")}
+            </button>
+          </section>
+        )}
+        {approved && (
+          <section className="section compose" aria-labelledby="new-request-heading">
+            <h2 id="new-request-heading" className="heading">
+              {t("researcher.new.title")}
+            </h2>
+            <p className="hint">{t("researcher.new.hint")}</p>
+            <div className="field">
+              <label htmlFor="request-study">{t("researcher.new.study")}</label>
+              <select id="request-study" value={study} onChange={(e) => setStudy(e.target.value)}>
+                <option value="">—</option>
+                {studies.map(([id, s]) => (
+                  <option key={toHex(id)} value={toHex(id)}>
+                    {studyNameOf(id)} (
+                    {t("admin.studies.rule", { threshold: String(s.glucoseThreshold) })})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Segmented
+              name="researcher-prover"
+              label={t("prover.legend")}
+              value={prover}
+              onChange={setProver}
+              options={settings.provers.map((p) => ({
+                value: p,
+                label: t(`prover.${p}`),
+                hint: t(`prover.${p}.hint`),
+              }))}
+            />
+            <PrimaryButton disabled={study === "" || action.busy} onPress={() => void newRequest()}>
+              {t("researcher.new.create")}
+            </PrimaryButton>
+          </section>
+        )}
+      </ViewLayout>
+    );
+  } else if (view === "answers" || view === "waiting") {
+    body = (
+      <ViewLayout panel={requestPanel}>
+        <div className="view-tools">
+          <button type="button" className="link-button" onClick={refresh}>
+            {t("researcher.answers.refresh")}
+          </button>
+        </div>
+        {view === "answers" && totals.size > 0 && (
+          <ul className="totals" data-testid="researcher-totals">
+            {[...totals].map(([s, tally]) => (
+              <li key={s}>
+                {t("researcher.totals", {
+                  study: studyNameOf(fromHex(s)),
+                  yes: tally.yes,
+                  no: tally.no,
+                  waiting: tally.waiting,
+                  people: tally.people.size,
+                })}
+              </li>
+            ))}
+          </ul>
+        )}
+        {rows.some((row) => row.status === "unopened") && (
+          <p className="notice" role="note">
+            {t("researcher.unopened")}
+          </p>
+        )}
+        {answersList(view === "answers" ? rows : waiting)}
+      </ViewLayout>
+    );
+  } else if (view === "files") {
+    body = (
+      <ViewLayout panel={filePanel}>
+        <section className="section compose" aria-labelledby="pay-heading">
+          <h2 id="pay-heading" className="heading">
+            {t("researcher.file.title")}
+          </h2>
+          <DropZone
+            label={t("researcher.file.open")}
+            hint={t("researcher.file.drop")}
+            accept="application/json,.json"
+            disabled={stage !== null}
+            onFile={(f) => {
+              setPanelOpen(true);
+              void payFile(f);
+            }}
+          />
+          {fileProblem && (
+            <p className="status status--error" role="alert">
+              {fileProblem}
+            </p>
+          )}
+          {fileCheck && <ValidationFooter ok={fileCheck.ok} text={fileCheck.text} />}
+        </section>
+      </ViewLayout>
+    );
+  } else {
+    body = (
+      <ActivityList
+        title={t("activity.title")}
+        empty={t("activity.none")}
+        items={history.map((e) =>
+          activityOf(e, t, (entry) => {
+            const c = ctx();
+            if (c) void action.retry(entry, c).then(refresh);
+          }),
+        )}
+      />
+    );
+  }
+
+  const LEDES: Record<typeof view, ProdKey> = {
+    new: "researcher.lede",
+    answers: "researcher.answers.hint",
+    waiting: "researcher.waiting.lede",
+    files: "researcher.file.hint",
+    activity: "activity.lede",
+  };
+
   return (
-    <>
-      <h1 className="title">{t("parties.researcher")}</h1>
-      <p className="lede">{t("researcher.lede")}</p>
+    <RoleLayout sidebar={sidebar}>
+      <ViewHead
+        icon={
+          view === "activity" ? <Icon name="activity" /> : <IsoIcon name={ICONS.researcher[view]} />
+        }
+        title={t(viewKey("researcher", view))}
+        lede={t(LEDES[view])}
+      />
       {readError && (
         <p className="status status--error" role="alert">
           {t("action.indexer", { detail: readError })}
         </p>
       )}
-
-      {!connection ? (
-        <>
-          <WalletPanel networkId={settings.networkId} />
-          <p className="notice">{t("researcher.needWallet")}</p>
-        </>
-      ) : (
-        <div className="workspace">
-          <div className="workspace__compose">
-            {secret === null ? (
-              <section className="section" aria-labelledby="identity-heading">
-                <h2 id="identity-heading" className="heading">
-                  {t("researcher.setup.title")}
-                </h2>
-                <p className="hint">{t("researcher.setup.hint")}</p>
-                <button
-                  type="button"
-                  className="bracketed"
-                  onClick={() => void setSecret(crypto.getRandomValues(new Uint8Array(32)))}
-                >
-                  {t("researcher.setup.create")}
-                </button>
-              </section>
-            ) : (
-              <FieldRows
-                label={t("wallet.title")}
-                rows={[
-                  {
-                    label: t("wallet.title"),
-                    value: shortAddress(connection.addresses.unshielded),
-                    mono: true,
-                  },
-                  {
-                    label: t("researcher.status"),
-                    value:
-                      ledger === null ? (
-                        "…"
-                      ) : approved ? (
-                        <span data-testid="researcher-approved">
-                          <StatusPill kind="success">{t("researcher.pill.approved")}</StatusPill>
-                        </span>
-                      ) : (
-                        <span data-testid="researcher-not-approved">
-                          <StatusPill kind="neutral">{t("researcher.pill.notApproved")}</StatusPill>
-                        </span>
-                      ),
-                  },
-                  { label: t("researcher.studies"), value: String(studies.length) },
-                ]}
-              />
-            )}
-
-            {researcherId && !approved && (
-              <section className="section" aria-labelledby="researcher-id-heading">
-                <h2 id="researcher-id-heading" className="heading">
-                  {t("admin.researcher.id")}
-                </h2>
-                <QrTile
-                  value={toHex(researcherId)}
-                  label={t("researcher.qrLabel")}
-                  caption={t("researcher.giveId")}
-                  textTestId="researcher-id"
-                />
-                <button type="button" className="bracketed" onClick={refresh}>
-                  {t("researcher.checkAgain")}
-                </button>
-              </section>
-            )}
-
-            {approved && (
-              <section className="section compose" aria-labelledby="new-request-heading">
-                <h2 id="new-request-heading" className="heading">
-                  {t("researcher.new.title")}
-                </h2>
-                <p className="hint">{t("researcher.new.hint")}</p>
-                <div className="field">
-                  <label htmlFor="request-study">{t("researcher.new.study")}</label>
-                  <select
-                    id="request-study"
-                    value={study}
-                    onChange={(e) => setStudy(e.target.value)}
-                  >
-                    <option value="">—</option>
-                    {studies.map(([id, s]) => (
-                      <option key={toHex(id)} value={toHex(id)}>
-                        {studyNameOf(id)} (
-                        {t("admin.studies.rule", { threshold: String(s.glucoseThreshold) })})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                {latest && (
-                  <QrTile
-                    value={requestCodeOf(latest)}
-                    label={t("researcher.new.qrLabel")}
-                    caption={t("researcher.new.give")}
-                    testId="request-qr"
-                    textTestId="request-code"
-                  />
-                )}
-                <Segmented
-                  name="researcher-prover"
-                  label={t("prover.legend")}
-                  value={prover}
-                  onChange={setProver}
-                  options={settings.provers.map((p) => ({
-                    value: p,
-                    label: t(`prover.${p}`),
-                    hint: t(`prover.${p}.hint`),
-                  }))}
-                />
-                <PrimaryButton
-                  disabled={study === "" || action.busy}
-                  onPress={() => void newRequest()}
-                >
-                  {t("researcher.new.create")}
-                </PrimaryButton>
-              </section>
-            )}
-
-            <section className="section compose" aria-labelledby="pay-heading">
-              <h2 id="pay-heading" className="heading">
-                {t("researcher.file.title")}
-              </h2>
-              <p className="hint">{t("researcher.file.hint")}</p>
-              <DropZone
-                label={t("researcher.file.open")}
-                hint={t("researcher.file.drop")}
-                accept="application/json,.json"
-                disabled={stage !== null}
-                onFile={(f) => void payFile(f)}
-              />
-              {fileProblem && (
-                <p className="status status--error" role="alert">
-                  {fileProblem}
-                </p>
-              )}
-              {fileCheck && <ValidationFooter ok={fileCheck.ok} text={fileCheck.text} />}
-            </section>
-          </div>
-
-          <div className="workspace__result">
-            {steps && <Stepper steps={steps} label={t("steps.label")} announce={false} />}
-            <ActionStatus {...action} network={settings.networkId} />
-            {action.result && (
-              <Inspector
-                publicItems={inspectorItems(action.result.disclosure.public, t)}
-                privateItems={inspectorItems(action.result.disclosure.private, t)}
-                transaction={{
-                  id: action.result.txId,
-                  bytes: action.result.bytes,
-                  hex: action.result.provenHex,
-                }}
-              />
-            )}
-            {paySteps && (
-              <Stepper steps={paySteps} label={t("researcher.file.title")} announce={false} />
-            )}
-            {stage && (
-              <p className="status" role="status">
-                {t(`stage.${stage}`)}
-              </p>
-            )}
-            {failure && (
-              <p className="status status--error" role="alert">
-                {failureText(failure, settings.networkId)}
-              </p>
-            )}
-            {paid && (
-              <p className="status" role="status" data-testid="file-paid">
-                {t("researcher.file.paid")} <code className="break">{paid.txId}</code>
-              </p>
-            )}
-
-            <section className="activity" aria-labelledby="answers-heading">
-              <header className="activity__header">
-                <h2 id="answers-heading" className="activity__title">
-                  {t("researcher.answers.title")}
-                </h2>
-                <button type="button" className="link-button" onClick={refresh}>
-                  {t("researcher.answers.refresh")}
-                </button>
-              </header>
-              <p className="hint">{t("researcher.answers.hint")}</p>
-              {rows.some((row) => row.status === "unopened") && (
-                <p className="notice" role="note">
-                  {t("researcher.unopened")}
-                </p>
-              )}
-              {totals.size > 0 && (
-                <ul className="totals" data-testid="researcher-totals">
-                  {[...totals].map(([s, tally]) => (
-                    <li key={s}>
-                      {t("researcher.totals", {
-                        study: studyNameOf(fromHex(s)),
-                        yes: tally.yes,
-                        no: tally.no,
-                        waiting: tally.waiting,
-                        people: tally.people.size,
-                      })}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {rows.length === 0 ? (
-                <p className="muted">{t("researcher.answers.none")}</p>
-              ) : (
-                <ul className="activity__list" data-testid="researcher-answers">
-                  {[...rows].reverse().map(({ r, status, participant }) => (
-                    <li key={r.requestSecret} className="activity__row" data-testid="answer-row">
-                      <StatusPill kind={PILL[status]}>
-                        {t(`researcher.status.${status}`)}
-                      </StatusPill>
-                      <span className="activity__label">{studyNameOf(fromHex(r.study))}</span>
-                      <span className="activity__time mono">{timeOf(r.at)}</span>
-                      {status === "unopened" ? (
-                        <button
-                          type="button"
-                          className="link-button"
-                          disabled={action.busy || !approved}
-                          onClick={() => void open(r)}
-                        >
-                          {t("researcher.openAgain")}
-                        </button>
-                      ) : (
-                        <span className="activity__ms mono" title={participant ?? undefined}>
-                          {participant ? `${participant.slice(0, 10)}…` : "—"}
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-
-            <ActivityList
-              title={t("activity.title")}
-              empty={t("activity.none")}
-              items={history.map((e) =>
-                activityOf(e, t, (entry) => {
-                  const c = ctx();
-                  if (c) void action.retry(entry, c).then(refresh);
-                }),
-              )}
-            />
-          </div>
-        </div>
-      )}
-    </>
+      {body}
+    </RoleLayout>
   );
 }

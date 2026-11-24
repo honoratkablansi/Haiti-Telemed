@@ -8,6 +8,7 @@ import qrcode from "qrcode-generator";
 import { approveResearcher, openRequests } from "./requests";
 import { installStandin } from "./standin";
 import { openVault, vaultEntry } from "./vault";
+import { toView } from "./views";
 
 /*
   Step 7 of doc/PREPROD_UI.md: the whole flow from the built production page, on the devnet, with
@@ -294,6 +295,7 @@ test.describe("end to end on the devnet", () => {
 
       // The researcher pays for the proof file, and reads three yes.
       const paidAt = Date.now();
+      await toView(researcher, "files");
       await researcher
         .getByLabel("Ouvrir un fichier de preuve")
         .setInputFiles(await proofFile.path());
@@ -305,6 +307,7 @@ test.describe("end to end on the devnet", () => {
       };
       txs["proveEligibility (researcher pays the file)"] =
         (await researcher.getByTestId("file-paid").locator("code").textContent()) ?? "";
+      await toView(researcher, "answers");
       await researcher.getByRole("button", { name: "Relire le registre" }).click();
       await expect(researcher.getByTestId("researcher-totals")).toHaveText(
         `${study} : 3 oui, 0 non, 0 en attente, 1 participants distincts.`,

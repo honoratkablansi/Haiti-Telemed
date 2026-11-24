@@ -585,6 +585,12 @@ const en = {
   "researcher.status.no": "no",
   "researcher.status.other study": "answered for another study",
   "researcher.status.unopened": "not opened",
+  "researcher.waiting.lede":
+    "Requests on the ledger that no patient has answered yet. Choose one to give its code again.",
+  "researcher.tally": "{yes} yes · {no} no · {waiting} waiting · {people} participants",
+  "researcher.status.opened": "Opened",
+  "activity.lede":
+    "What this role did in this browser, newest first. A failed payment can be paid again without proving again.",
   "researcher.setup.title": "Your researcher identity",
   "researcher.setup.hint":
     "A secret made in this browser, kept encrypted. Its ID, shown below once made, is what HRDF approves; the secret never leaves this browser.",
@@ -1199,6 +1205,12 @@ const fr: Record<ProdKey, string> = {
   "researcher.status.no": "non",
   "researcher.status.other study": "réponse pour une autre étude",
   "researcher.status.unopened": "pas ouverte",
+  "researcher.waiting.lede":
+    "Les demandes dans le registre auxquelles aucun patient n'a encore répondu. Choisissez-en une pour redonner son code.",
+  "researcher.tally": "{yes} oui · {no} non · {waiting} en attente · {people} participants",
+  "researcher.status.opened": "Ouverte",
+  "activity.lede":
+    "Ce que ce rôle a fait dans ce navigateur, du plus récent au plus ancien. Un paiement échoué peut être refait sans refaire la preuve.",
   "researcher.setup.title": "Votre identité de chercheur",
   "researcher.setup.hint":
     "Un secret créé dans ce navigateur, gardé chiffré. Son identifiant, affiché ci-dessous une fois créé, est ce que HRDF approuve ; le secret ne quitte jamais ce navigateur.",

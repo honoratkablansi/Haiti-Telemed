@@ -84,6 +84,23 @@ describe("the researcher's page", () => {
     ).toBeTruthy();
   });
 
+  it("shows one view at a time, chosen in its sidebar, each with its own title", async () => {
+    for (const [hash, title] of [
+      ["#/researcher", "New request"],
+      ["#/researcher/answers", "Answers"],
+      ["#/researcher/waiting", "Waiting"],
+      ["#/researcher/files", "Proof files"],
+      ["#/researcher/activity", "Activity"],
+    ] as const) {
+      window.location.hash = hash;
+      const { unmount } = render(<ResearcherPage settings={settings} />);
+      expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(title);
+      expect(screen.getByRole("link", { current: "page" }).textContent).toContain(title);
+      unmount();
+    }
+    window.location.hash = "#/";
+  });
+
   it("makes request codes the patient's page reads", () => {
     const code = requestCodeOf({ study: "ab".repeat(32), requestSecret: "cd".repeat(32) });
     expect(parseRequestCode(code)).toEqual({

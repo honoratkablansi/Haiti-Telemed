@@ -8,6 +8,7 @@ import type { StandinWallet } from "../../backend/src/standin/wallet.ts";
 import { approveResearcher, openRequests } from "./requests";
 import { installStandin } from "./standin";
 import { openVault } from "./vault";
+import { toView } from "./views";
 
 /*
   Step 5 of doc/PREPROD_UI.md, on the built page against the devnet: the researcher, in French,
@@ -154,6 +155,8 @@ test.describe("the researcher's page on the devnet", () => {
       const [code1 = ""] = await openRequests(researcher, "fr", study, 140, 1);
       expect(code1).toMatch(/^tsr1\.[0-9a-f]{64}\.[0-9a-f]{64}$/);
       expect(await readQr(researcher, '[data-testid="request-qr"] svg')).toBe(code1);
+      // The request waits for its answer, in the Answers view.
+      await toView(researcher, "answers");
       const answers = researcher.getByTestId("researcher-answers");
       await expect(answers.getByRole("listitem")).toHaveCount(1);
       await expect(answers).toContainText("en attente");
@@ -171,6 +174,7 @@ test.describe("the researcher's page on the devnet", () => {
       // Files that aren't an answer for this contract are refused, and nothing is paid.
       const balanced = () => wallet.calls.filter((c) => c === "balanceUnsealedTransaction").length;
       const before = balanced();
+      await toView(researcher, "files");
       const pay = researcher.getByLabel("Ouvrir un fichier de preuve");
       await pay.setInputFiles(file("hello.json", "hello"));
       await expect(researcher.getByRole("alert")).toHaveText("Ce n'est pas un fichier de preuve.");
@@ -212,6 +216,7 @@ test.describe("the researcher's page on the devnet", () => {
       await pay.setInputFiles(proofPath);
       await expect(researcher.getByTestId("file-paid")).toBeVisible(PROOF);
       // The answers are newest first.
+      await toView(researcher, "answers");
       await expect(answers.getByRole("listitem").last()).toContainText("oui");
       await expect(researcher.getByTestId("researcher-totals")).toHaveText(
         `${study} : 1 oui, 0 non, 0 en attente, 1 participants distincts.`,
@@ -223,6 +228,7 @@ test.describe("the researcher's page on the devnet", () => {
       await answerRegion.getByRole("radio", { name: /^HRDF/ }).check();
       await answerRegion.getByRole("button", { name: "Answer", exact: true }).click();
       await expect(answerRegion.getByTestId("action-done")).toBeVisible(PROOF);
+      await toView(researcher, "answers");
       await researcher.getByRole("button", { name: "Relire le registre" }).click();
       await expect(researcher.getByTestId("researcher-totals")).toHaveText(
         `${study} : 2 oui, 0 non, 0 en attente, 1 participants distincts.`,

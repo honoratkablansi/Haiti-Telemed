@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { toView } from "./views";
 
 /*
   Requests come from an approved researcher (contract: approveResearcher, openRequest): the
@@ -38,6 +39,7 @@ export async function approveResearcher(
   lang: "en" | "fr",
   name = "FIU researcher",
 ): Promise<string> {
+  await toView(researcher, "new");
   const make = researcher.getByRole("button", { name: TEXT[lang].make });
   const shown = researcher.getByTestId("researcher-id");
   await expect(make.or(shown).first()).toBeVisible();
@@ -66,21 +68,22 @@ export async function openRequests(
   count: number,
 ): Promise<string[]> {
   const t = TEXT[lang];
+  await toView(researcher, "new");
   await researcher
     .getByLabel(t.study, { exact: true })
     .selectOption({ label: `${study} (${t.rule} ${threshold} mg/dL)` });
   await researcher.getByRole("radio", { name: t.service }).check();
-  const rows = researcher.getByTestId("researcher-answers").getByRole("listitem");
-  const before = (await rows.count().catch(() => 0)) || 0;
   const codes: string[] = [];
   for (let i = 0; i < count; i++) {
     await researcher
       .getByRole("region", { name: t.section })
       .getByRole("button", { name: t.open, exact: true })
       .click();
-    await expect(rows).toHaveCount(before + i + 1);
+    // The new request's code shows in the panel once the request is on the ledger.
     const code = researcher.getByTestId("request-code");
     await expect(code).toBeVisible(PROOF);
+    const last = codes.at(-1);
+    if (last) await expect(code).not.toHaveText(last, PROOF);
     codes.push((await code.textContent()) ?? "");
   }
   return codes;

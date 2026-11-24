@@ -9,6 +9,7 @@ import qrcode from "qrcode-generator";
 import { approveResearcher, openRequests } from "./requests";
 import { installStandin } from "./standin";
 import { openVault } from "./vault";
+import { toView } from "./views";
 
 /*
   Screenshots of the production page for doc/SCREENSHOTS.md and doc/UX_FLOW.md, taken from the
@@ -349,6 +350,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     // The researcher pays for both files and reads the answers: yes for one patient, no for the other.
     // The "paid" line stays from the first file until the second is paid: wait for a new ID.
     let lastPaid = "";
+    await toView(researcher, "files");
     for (const file of [phoneFile, computerFile]) {
       await researcher.getByLabel("Open a proof file").setInputFiles(file);
       const paid = researcher.getByTestId("file-paid").locator("code");
@@ -356,6 +358,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
       await expect(paid).toHaveText(/^[0-9a-f]+$/, PROOF);
       lastPaid = (await paid.textContent()) ?? "";
     }
+    await toView(researcher, "answers");
     await researcher.getByRole("button", { name: "Read the ledger again" }).click();
     await expect(researcher.getByTestId("researcher-totals")).toHaveText(
       `${study}: 2 yes, 2 no, 0 waiting, 2 distinct participants.`,
