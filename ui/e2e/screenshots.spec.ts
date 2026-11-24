@@ -20,7 +20,15 @@ import { toView } from "./views";
 
 const SETUP = new URL("./.devnet.json", import.meta.url);
 // A file path, not URL.pathname: the project's path has spaces, which a URL keeps encoded as %20.
-const OUT = fileURLToPath(new URL("../../doc/screenshots/", import.meta.url));
+// The documentation lives in the planning repository, next to this one; SCREENSHOTS_DIR overrides it.
+const OUT =
+  process.env.SCREENSHOTS_DIR ??
+  fileURLToPath(
+    new URL(
+      "../../../midnight-dapp-dev-planning/projects/solutions/telesphoros/doc/branches/metis-design/screenshots/",
+      import.meta.url,
+    ),
+  );
 const BASE = "http://localhost:4174";
 const PROOF = { timeout: 600_000 };
 const DESKTOP = { width: 1280, height: 900 };

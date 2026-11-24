@@ -3,9 +3,15 @@ import { cssUrl } from "../../lib/cssUrl";
 import { currentSet, subscribeSet } from "../themeSet";
 
 /*
-  Icons drawn as CSS masks, so they take the colour of the text around them (icons/README.md):
-  Lucide's line glyphs for controls, and Metis's isometric icons for views and roles, solid in
-  the Mono set and line in Electric. All decorative: the text beside an icon says what it is.
+  Icons drawn as CSS masks, so they take the colour of the text around them: Lucide's line glyphs
+  for controls, and Metis's isometric icons for views and roles, solid in the Mono set and line in
+  Electric. All decorative: the text beside an icon says what it is.
+
+  Where they come from:
+  - icons/lucide/: Lucide (https://lucide.dev), lucide-static 1.75.0, ISC licence in
+    icons/lucide/LICENSE. Copied from Metis's assets/icons.
+  - icons/iso-solid/, icons/iso-line/: Metis's isometric icons, made by its tools/iso_icons.py
+    (Apache-2.0, https://github.com/honoratkablansi/metis).
 */
 
 const urls = (files: Record<string, string>) =>

@@ -143,7 +143,6 @@ venv/
 ENV/
 env.bak/
 venv.bak/
-doc/FromPrivateDoc/
 
 # Spyder project settings
 .spyderproject
@@ -228,5 +227,3 @@ ui/e2e/.timings.json
 ui/.env*.local
 ui/e2e/.admin-secret.txt
 
-# Screenshots written by ui/e2e/screenshots.spec.ts; the docs are in the planning repository (doc/README.md)
-doc/screenshots/
