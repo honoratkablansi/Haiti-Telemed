@@ -45,12 +45,23 @@ const visitWith = (glucose: string): Record<string, string> => ({
 });
 
 /**
- * A whole page from its top: the result column stays in view as the page scrolls, so a page left
- * scrolled down would show it lower than it is when the page opens.
+ * A whole page from its top: the detail panel stays in view as the page scrolls, so a page left
+ * scrolled down would show it lower than it is when the page opens. In a whole-page picture the
+ * title bar and the status bar would be drawn where the screen ends, in the middle of the page:
+ * they are put back in the page's flow for the picture.
  */
 const shot = async (page: Page, name: string, fullPage = true) => {
-  if (fullPage) await page.evaluate(() => window.scrollTo(0, 0));
+  if (!fullPage) {
+    await page.screenshot({ path: join(OUT, `${name}.png`), animations: "disabled" });
+    return;
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const style = await page.addStyleTag({
+    content:
+      ".titlebar, .statusbar, .sidebar, .detail-panel { position: static !important; height: auto !important; max-height: none !important; }",
+  });
   await page.screenshot({ path: join(OUT, `${name}.png`), fullPage, animations: "disabled" });
+  await style.evaluate((el) => (el as Element).remove());
 };
 
 /** One 1920 × 1080 frame of YUV 4:2:0 video showing `text` as a QR code, for Chromium's fake camera. */
