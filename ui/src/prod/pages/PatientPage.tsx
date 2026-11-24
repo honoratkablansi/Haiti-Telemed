@@ -48,7 +48,7 @@ type Received = "added" | "known" | "other patient" | "not a copy";
  * and folds down to one line when it is done: the action's section then says how it went.
  */
 export default function PatientPage({ settings }: { settings: Settings }) {
-  const { t } = useProdT();
+  const { t, lang } = useProdT();
   const connection = useSyncExternalStore(subscribeConnection, currentConnection);
   const readUrl = readUrlOf(settings, connection);
   const { ledger, error: readError, refresh } = useLedger(readUrl, settings.contractAddress);
@@ -559,17 +559,22 @@ export default function PatientPage({ settings }: { settings: Settings }) {
         title={t("activity.title")}
         empty={t("activity.none")}
         items={history.map((e) =>
-          activityOf(e, t, (entry) => {
-            const c = ctx(entry.payer ?? "hrdf");
-            if (!c) return;
-            const runner = entry.circuit === "proveEligibility" ? answer : consent;
-            setLast(entry.circuit === "proveEligibility" ? "answer" : "consent");
-            setSheetOpen(true);
-            void runner.retry(entry, c).then(() => {
-              setSheetOpen(false);
-              refresh();
-            });
-          }),
+          activityOf(
+            e,
+            t,
+            (entry) => {
+              const c = ctx(entry.payer ?? "hrdf");
+              if (!c) return;
+              const runner = entry.circuit === "proveEligibility" ? answer : consent;
+              setLast(entry.circuit === "proveEligibility" ? "answer" : "consent");
+              setSheetOpen(true);
+              void runner.retry(entry, c).then(() => {
+                setSheetOpen(false);
+                refresh();
+              });
+            },
+            lang,
+          ),
         )}
       />
     );

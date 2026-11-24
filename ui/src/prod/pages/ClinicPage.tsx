@@ -79,7 +79,7 @@ function FormSection({
  * order of the consultation; the review, the stages and the copy stay in view on the right.
  */
 export default function ClinicPage({ settings }: { settings: Settings }) {
-  const { t } = useProdT();
+  const { t, lang } = useProdT();
   const connection = useSyncExternalStore(subscribeConnection, currentConnection);
   const readUrl = readUrlOf(settings, connection);
   const {
@@ -512,11 +512,16 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
         title={t("activity.title")}
         empty={t("activity.none")}
         items={history.map((e) =>
-          activityOf(e, t, (entry) => {
-            if (connection && readUrl) {
-              void action.retry(entry, { settings, connection, prover, readUrl }).then(refresh);
-            }
-          }),
+          activityOf(
+            e,
+            t,
+            (entry) => {
+              if (connection && readUrl) {
+                void action.retry(entry, { settings, connection, prover, readUrl }).then(refresh);
+              }
+            },
+            lang,
+          ),
         )}
       />
     );

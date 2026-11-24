@@ -7,6 +7,7 @@ import PatientPage from "./pages/PatientPage";
 import ResearcherPage from "./pages/ResearcherPage";
 import { hrefOf, type Route, useRoute, useViewPart } from "./router";
 import type { Settings, SettingsResult } from "./settings";
+import QuickFind from "./shell/QuickFind";
 import StatusBar from "./shell/StatusBar";
 import { useSidebar } from "./shell/sidebar";
 import TitleBar from "./shell/TitleBar";
@@ -97,7 +98,9 @@ export default function ProdApp({ settings }: { settings: SettingsResult }) {
       <TitleBar
         subtitle={t(SUBTITLE[route])}
         view={role && sidebar.present ? t(viewKey(role, viewFor(role, part))) : undefined}
-      />
+      >
+        <QuickFind />
+      </TitleBar>
       <main className="app__main" data-sidebar={sidebar.present || undefined}>
         {settings.ok ? (
           <Page route={route} settings={settings.settings} />

@@ -5,6 +5,7 @@
 import type { HistoryEntry } from "./history";
 import type { ProdKey } from "./i18n";
 import type { Activity } from "./ui/ActivityList";
+import type { LucideName } from "./ui/Icon";
 import type { StatusKind } from "./ui/StatusPill";
 
 type T = (key: ProdKey, values?: Record<string, string | number>) => string;
@@ -24,12 +25,29 @@ export const timeOf = (iso: string) => {
 
 /** "12 Nov", in the reader's language. */
 export const dayOf = (iso: string, lang: string) =>
-  new Intl.DateTimeFormat(lang, { day: "numeric", month: "short" }).format(new Date(iso));
+  new Intl.DateTimeFormat(lang === "en" ? "en-GB" : lang, {
+    day: "numeric",
+    month: "short",
+  }).format(new Date(iso));
+
+/** Each kind of event's icon in the feed. */
+const ICON: Record<HistoryEntry["circuit"], LucideName> = {
+  registerClinic: "user-plus",
+  approveResearcher: "user-plus",
+  createStudy: "file-text",
+  recordVisit: "file-text",
+  grantConsent: "shield-check",
+  revokeConsent: "x",
+  proveEligibility: "check",
+  openRequest: "send-horizontal",
+  payProofFile: "upload",
+};
 
 export function activityOf(
   entry: HistoryEntry,
   t: T,
   onRetry?: (e: HistoryEntry) => void,
+  lang = "en",
 ): Activity {
   const total = Object.values(entry.ms).reduce((a, b) => a + (b ?? 0), 0);
   const what = t(`activity.circuit.${entry.circuit}`);
@@ -37,8 +55,11 @@ export function activityOf(
     id: entry.id,
     status: KIND[entry.status],
     statusText: t(`activity.status.${entry.status}`),
-    label: entry.subject ? `${what} · ${entry.subject}` : what,
+    label: what,
+    ...(entry.subject ? { subject: entry.subject } : {}),
+    icon: ICON[entry.circuit] ?? "activity",
     time: timeOf(entry.at),
+    day: dayOf(entry.at, lang),
     ...(total > 0 ? { ms: total } : {}),
     ...(entry.status === "failed" && entry.retry && onRetry
       ? { onRetry: () => onRetry(entry) }

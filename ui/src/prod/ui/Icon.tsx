@@ -67,7 +67,8 @@ export type LucideName =
   | "keyboard"
   | "external-link"
   | "info"
-  | "circle-check";
+  | "circle-check"
+  | "send-horizontal";
 
 export type IsoName =
   | "house"
