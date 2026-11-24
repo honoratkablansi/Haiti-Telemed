@@ -9,7 +9,7 @@ This project integrates with the Midnight Network.
 Current status:
 - A first Midnight integration exists: a Compact contract and a working **data protection demo** (see below), with synthetic data only.
 - It runs end to end on a local Midnight devnet, with real zero-knowledge proofs.
-- The Preprod configuration is documented in [doc/PREPROD.md](doc/PREPROD.md). Preprod is reached through Blockfrost, since Midnight retired its own Preprod endpoints on 9 October 2026.
+- The Preprod configuration is documented in [doc/PREPROD.md](https://github.com/honoratkablansi/midnight-dapp-dev-planning/blob/main/projects/solutions/telesphoros/doc/PREPROD.md). Preprod is reached through Blockfrost, since Midnight retired its own Preprod endpoints on 9 October 2026.
 - The Cardano + Iagon integrity design below is unchanged.
 - No `testnet-02` configuration is used in this repository.
 
@@ -22,13 +22,13 @@ Next step:
 
 A clinic records a synthetic visit; only a salted commitment goes on Midnight. The patient consents to a study. A researcher asks whether the patient qualifies and gets a **yes or no it can verify itself**, without seeing who the patient is or any value in the record. When the patient withdraws consent, the same request fails.
 
-- **How it works, what's public and its limits:** [doc/DATA_FLOW.md](doc/DATA_FLOW.md)
-- **Run it on a local devnet:** [the steps below](#run-the-demo-on-a-local-devnet). More options are in [doc/RUNNING.md](doc/RUNNING.md)
-- **Preprod:** [doc/PREPROD.md](doc/PREPROD.md)
-- **Security review:** [doc/SECURITY_REVIEW.md](doc/SECURITY_REVIEW.md)
-- **The production page on Preprod:** [doc/PREPROD_UI.md](doc/PREPROD_UI.md), [how to build and test it](#the-production-page-on-preprod), [how to deploy it on Preprod](doc/PREPROD_DEPLOY.md), [HRDF's service](doc/HRDF_SERVICE.md), [screenshots](doc/SCREENSHOTS.md), [the user journey](doc/UX_FLOW.md), [its redesign as a web app](doc/PREPROD_WEB_APP_DESIGN.md), and [how to use it where the network is poor](doc/LOW_CONNECTIVITY.md)
-- **Flowcharts of the web page:** [doc/UI_FLOW.md](doc/UI_FLOW.md) (the demo) and [doc/PREPROD_UI_FLOW.md](doc/PREPROD_UI_FLOW.md) (the production page on Preprod)
-- **English and French:** [doc/LANGUAGES.md](doc/LANGUAGES.md). The page has an **[ FR ]** / **[ EN ]** switch, and the command line takes `--lang fr`
+- **How it works, what's public and its limits:** [doc/DATA_FLOW.md](https://github.com/honoratkablansi/midnight-dapp-dev-planning/blob/main/projects/solutions/telesphoros/doc/DATA_FLOW.md)
+- **Run it on a local devnet:** [the steps below](#run-the-demo-on-a-local-devnet). More options are in [doc/RUNNING.md](https://github.com/honoratkablansi/midnight-dapp-dev-planning/blob/main/projects/solutions/telesphoros/doc/RUNNING.md)
+- **Preprod:** [doc/PREPROD.md](https://github.com/honoratkablansi/midnight-dapp-dev-planning/blob/main/projects/solutions/telesphoros/doc/PREPROD.md)
+- **Security review:** [doc/SECURITY_REVIEW.md](https://github.com/honoratkablansi/midnight-dapp-dev-planning/blob/main/projects/solutions/telesphoros/doc/SECURITY_REVIEW.md)
+- **The production page on Preprod:** [doc/PREPROD_UI.md](https://github.com/honoratkablansi/midnight-dapp-dev-planning/blob/main/projects/solutions/telesphoros/doc/PREPROD_UI.md), [how to build and test it](#the-production-page-on-preprod), [how to deploy it on Preprod](https://github.com/honoratkablansi/midnight-dapp-dev-planning/blob/main/projects/solutions/telesphoros/doc/PREPROD_DEPLOY.md), [HRDF's service](https://github.com/honoratkablansi/midnight-dapp-dev-planning/blob/main/projects/solutions/telesphoros/doc/HRDF_SERVICE.md), [screenshots](https://github.com/honoratkablansi/midnight-dapp-dev-planning/blob/main/projects/solutions/telesphoros/doc/branches/metis-design/SCREENSHOTS.md), [the user journey](https://github.com/honoratkablansi/midnight-dapp-dev-planning/blob/main/projects/solutions/telesphoros/doc/branches/metis-design/UX_FLOW.md), [its redesign as a web app](https://github.com/honoratkablansi/midnight-dapp-dev-planning/blob/main/projects/solutions/telesphoros/doc/branches/metis-design/PREPROD_WEB_APP_DESIGN.md), and [how to use it where the network is poor](https://github.com/honoratkablansi/midnight-dapp-dev-planning/blob/main/projects/solutions/telesphoros/doc/LOW_CONNECTIVITY.md)
+- **Flowcharts of the web page:** [doc/UI_FLOW.md](https://github.com/honoratkablansi/midnight-dapp-dev-planning/blob/main/projects/solutions/telesphoros/doc/UI_FLOW.md) (the demo) and [doc/PREPROD_UI_FLOW.md](https://github.com/honoratkablansi/midnight-dapp-dev-planning/blob/main/projects/solutions/telesphoros/doc/PREPROD_UI_FLOW.md) (the production page on Preprod)
+- **English and French:** [doc/LANGUAGES.md](https://github.com/honoratkablansi/midnight-dapp-dev-planning/blob/main/projects/solutions/telesphoros/doc/LANGUAGES.md). The page has an **[ FR ]** / **[ EN ]** switch, and the command line takes `--lang fr`
 - **Contract:** [contract/src/telesphoros.compact](contract/src/telesphoros.compact)
 
 **All data in the demo is synthetic.** No real patient data is used.
@@ -58,7 +58,7 @@ curl --proto '=https' --tlsv1.2 -LsSf https://github.com/midnightntwrk/compact/r
 compact update 0.31.1 --no-set-default
 ```
 
-`--no-set-default` keeps your current default compiler. The demo always calls 0.31.1 explicitly, because it's the newest compiler that works with the stable Midnight SDK (see [doc/TOOLCHAIN.md](doc/TOOLCHAIN.md)).
+`--no-set-default` keeps your current default compiler. The demo always calls 0.31.1 explicitly, because it's the newest compiler that works with the stable Midnight SDK (see [doc/TOOLCHAIN.md](https://github.com/honoratkablansi/midnight-dapp-dev-planning/blob/main/projects/solutions/telesphoros/doc/TOOLCHAIN.md)).
 
 Allow at least 4 GB of free memory: at rest the devnet uses about 2.3 GB (measured: node 0.9 GB, proof server 1.3 GB, indexer 0.1 GB), and generating proofs needs more. Ports **9944**, **8088** and **6300** must be free.
 
@@ -133,7 +133,7 @@ npm run serve -- --fresh
 
 Wait for `Ready on undeployed` in the terminal, then open **http://127.0.0.1:8787**. The **[ FR ]** / **[ EN ]** button at the top right switches the page between English and French.
 
-The home page offers the **guided demo**, which runs every step in order on one page, and **one page per party**: administrator, clinic, patient, researcher and public view, where each party enters its own data. In the guided demo, choose a synthetic patient and press the steps in order, starting with **0. Set up**. For the party pages, see [doc/PARTY_INTERFACES.md](doc/PARTY_INTERFACES.md#running-the-party-interfaces). Below the steps, "What an attacker sees" shows the contract's full public state, the researcher's answers and the clinic's record side by side. Stop the server with Ctrl+C.
+The home page offers the **guided demo**, which runs every step in order on one page, and **one page per party**: administrator, clinic, patient, researcher and public view, where each party enters its own data. In the guided demo, choose a synthetic patient and press the steps in order, starting with **0. Set up**. For the party pages, see [doc/PARTY_INTERFACES.md](https://github.com/honoratkablansi/midnight-dapp-dev-planning/blob/main/projects/solutions/telesphoros/doc/PARTY_INTERFACES.md#running-the-party-interfaces). Below the steps, "What an attacker sees" shows the contract's full public state, the researcher's answers and the clinic's record side by side. Stop the server with Ctrl+C.
 
 Without `--fresh`, the page and the command line reuse the contract saved in `.demo-data/undeployed/`.
 
@@ -169,9 +169,9 @@ This stops the containers and deletes the devnet's data, so the next `npm run de
 
 ## The production page on Preprod
 
-The page that will run on Preprod, in each party's own browser, without the demo's backend. Its design and its 7 steps are in [doc/PREPROD_UI.md](doc/PREPROD_UI.md), and how to deploy it in [doc/PREPROD_DEPLOY.md](doc/PREPROD_DEPLOY.md). It checks its settings, connects a wallet through the DApp Connector, keeps secrets encrypted in the browser, and builds and proves the contract's calls on the device, with the wallet, or with a proving service. The administrator's page (`#/admin`) registers clinics and opens studies; the clinic's page (`#/clinic`) records visits and hands the patient their copy as a QR code or a file. The patient's page (`#/patient`) needs no wallet: it receives visits by camera or file, consents, and answers requests, paid by HRDF, by the researcher through a proof file, or by the patient's own wallet. HRDF's service (`CONTRACT_ADDRESS=… npm run hrdf -w backend`, see [doc/HRDF_SERVICE.md](doc/HRDF_SERVICE.md)) pays patients' fees up to a daily limit and lets a patient without a wallet read the ledger. The researcher's page (`#/researcher`) makes requests, reads the answers through the researcher's wallet, and pays for patients' proof files after checking them.
+The page that will run on Preprod, in each party's own browser, without the demo's backend. Its design and its 7 steps are in [doc/PREPROD_UI.md](https://github.com/honoratkablansi/midnight-dapp-dev-planning/blob/main/projects/solutions/telesphoros/doc/PREPROD_UI.md), and how to deploy it in [doc/PREPROD_DEPLOY.md](https://github.com/honoratkablansi/midnight-dapp-dev-planning/blob/main/projects/solutions/telesphoros/doc/PREPROD_DEPLOY.md). It checks its settings, connects a wallet through the DApp Connector, keeps secrets encrypted in the browser, and builds and proves the contract's calls on the device, with the wallet, or with a proving service. The administrator's page (`#/admin`) registers clinics and opens studies; the clinic's page (`#/clinic`) records visits and hands the patient their copy as a QR code or a file. The patient's page (`#/patient`) needs no wallet: it receives visits by camera or file, consents, and answers requests, paid by HRDF, by the researcher through a proof file, or by the patient's own wallet. HRDF's service (`CONTRACT_ADDRESS=… npm run hrdf -w backend`, see [doc/HRDF_SERVICE.md](https://github.com/honoratkablansi/midnight-dapp-dev-planning/blob/main/projects/solutions/telesphoros/doc/HRDF_SERVICE.md)) pays patients' fees up to a daily limit and lets a patient without a wallet read the ledger. The researcher's page (`#/researcher`) makes requests, reads the answers through the researcher's wallet, and pays for patients' proof files after checking them.
 
-Every page has the web-app layout ([doc/PREPROD_WEB_APP_DESIGN.md](doc/PREPROD_WEB_APP_DESIGN.md)): what the person fills in on the left, with one main button (Ctrl+Enter, ⌘+Enter on a Mac); on the right, each stage of the action with its time, what went public and what stayed private, and recent activity with Retry for a failed payment. It follows the system's light or night mode, and works with the keyboard alone and on a phone, where the stages slide up from the bottom during a proof. [Screenshots](doc/SCREENSHOTS.md).
+Every page has the web-app layout ([doc/PREPROD_WEB_APP_DESIGN.md](https://github.com/honoratkablansi/midnight-dapp-dev-planning/blob/main/projects/solutions/telesphoros/doc/branches/metis-design/PREPROD_WEB_APP_DESIGN.md)): what the person fills in on the left, with one main button (Ctrl+Enter, ⌘+Enter on a Mac); on the right, each stage of the action with its time, what went public and what stayed private, and recent activity with Retry for a failed payment. It follows the system's light or night mode, and works with the keyboard alone and on a phone, where the stages slide up from the bottom during a proof. [Screenshots](https://github.com/honoratkablansi/midnight-dapp-dev-planning/blob/main/projects/solutions/telesphoros/doc/branches/metis-design/SCREENSHOTS.md).
 
 Its settings are fixed when it is built. Copy `ui/.env.example` to `ui/.env` and fill it in, or set the variables in the environment:
 
@@ -193,10 +193,10 @@ npm run test:browser:devnet       # with the devnet running (step 4 above) and t
                                   # and the whole flow end to end with its privacy check and timings
 MEASURE=1 DEVNET=1 npm run test:browser -w ui   # also times recording a visit proved on the device (about 10 minutes)
 npm run devnet:contract -w backend && SCREENSHOTS=1 DEVNET=1 npm run test:browser -w ui -- e2e/screenshots.spec.ts
-                                  # takes doc/screenshots/ again, on a contract of their own
+                                  # takes doc/screenshots/ again, on a contract of their own (see doc/README.md)
 ```
 
-The full devnet run takes about 40 minutes, almost all of it real proofs and payments made one after another: why, and how to make it shorter, is in [doc/BROWSER_TESTS_TIMING.md](doc/BROWSER_TESTS_TIMING.md).
+The full devnet run takes about 40 minutes, almost all of it real proofs and payments made one after another: why, and how to make it shorter, is in [doc/BROWSER_TESTS_TIMING.md](https://github.com/honoratkablansi/midnight-dapp-dev-planning/blob/main/projects/solutions/telesphoros/doc/BROWSER_TESTS_TIMING.md).
 
 The production page serves the circuits' files and public parameters from `ui/prod/public/zk/` (38 MB), copied there by `npm run zk -w ui` before each build: it needs the proving keys from step 5.
 

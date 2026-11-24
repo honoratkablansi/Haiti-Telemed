@@ -12,8 +12,7 @@
       "!**/*.md",
       "!**/.demo-data",
       "!ui/src/styles.css",
-      "!**/*.svg",
-      "!doc/mockups/**/*.html"
+      "!**/*.svg"
     ]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
