@@ -226,6 +226,7 @@ test.describe("the patient's page on the devnet", () => {
       // The same secret was kept: the same pseudonym for the clinic.
       await page.getByLabel("L'identifiant de la clinique").fill(clinicId);
       await expect(page.getByTestId("patient-ref")).toHaveText(patientRef);
+      await toView(page, "visits");
       await page.getByRole("button", { name: "Scanner le code QR", exact: true }).click();
       await expect(page.getByTestId("received")).toHaveText(
         "Consultation ajoutée à cet appareil.",
@@ -239,6 +240,7 @@ test.describe("the patient's page on the devnet", () => {
       );
 
       // 5. Consent, paid by HRDF (suggested), proved by HRDF's service.
+      await toView(page, "consents");
       await page.getByRole("radio", { name: /Le service de preuve de HRDF/ }).check();
       // Each section shows its own action's result: look only inside the section.
       const consentRegion = page.getByRole("region", { name: "Mes consentements" });
@@ -258,12 +260,13 @@ test.describe("the patient's page on the devnet", () => {
       await expect(stages).toBeHidden();
       await page.getByRole("button", { name: "Voir ce qui s'est passé" }).click();
       await expect(stages).toBeInViewport();
-      await expect(sheet.getByRole("tab", { name: /Public/ })).toBeVisible();
+      await expect(sheet.getByRole("region", { name: "Ce qui est devenu public" })).toBeVisible();
       await page.getByRole("button", { name: "Masquer" }).click();
       await expect(stages).toBeHidden();
       await expect(row).toContainText("Consentement donné.");
 
       // 6. Answer a request, paid by HRDF: the researcher reads yes.
+      await toView(page, "requests");
       await page.getByLabel("Code de demande").fill(`tsr1.${studyHex(study)}.${hex(secret1)}`);
       await expect(page.getByTestId("asked")).toContainText(study);
       await page.getByRole("button", { name: "Répondre", exact: true }).click();
@@ -348,6 +351,7 @@ test.describe("the patient's page on the devnet", () => {
       await dev.close();
 
       // 9. Withdraw, paid by the patient's own wallet, after the warning.
+      await toView(page, "consents");
       await page
         .getByRole("radio", { name: /Mon propre portefeuille/ })
         .first()
@@ -360,6 +364,7 @@ test.describe("the patient's page on the devnet", () => {
       await expect(row).toContainText("Pas de consentement.", PROOF);
 
       // 10. After withdrawing, an answer is refused before anything is sent.
+      await toView(page, "requests");
       await page.getByLabel("Code de demande").fill(`tsr1.${studyHex(study)}.${hex(secret3)}`);
       await expect(page.getByText("Vous n'avez pas consenti à cette étude")).toBeVisible();
       await page.getByRole("radio", { name: /^HRDF/ }).last().check();

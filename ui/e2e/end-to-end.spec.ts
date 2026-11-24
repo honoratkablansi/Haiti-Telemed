@@ -244,6 +244,7 @@ test.describe("end to end on the devnet", () => {
       p = await openPatient(video);
       patientContext = p.context;
       const patient = p.page;
+      await toView(patient, "visits");
       await patient.getByRole("button", { name: "Scanner le code QR", exact: true }).click();
       await expect(patient.getByTestId("received")).toHaveText(
         "Consultation ajoutée à cet appareil.",
@@ -251,6 +252,7 @@ test.describe("end to end on the devnet", () => {
           timeout: 30_000,
         },
       );
+      await toView(patient, "consents");
       await patient.getByRole("radio", { name: /Le service de preuve de HRDF/ }).check();
       const consentRegion = patient.getByRole("region", { name: "Mes consentements" });
       const answerRegion = patient.getByRole("region", { name: "Répondre à un chercheur" });
@@ -276,6 +278,7 @@ test.describe("end to end on the devnet", () => {
         await answerRegion.getByRole("radio", { name: payer }).check();
         await answerRegion.getByRole("button", { name: "Répondre", exact: true }).click();
       };
+      await toView(patient, "requests");
       await answer(codes[0] ?? "", /^HRDF/);
       await expect(answerRegion.getByTestId("action-done")).toBeVisible(PROOF);
       await record("proveEligibility (HRDF pays)", answerRegion.getByTestId("action-done"));

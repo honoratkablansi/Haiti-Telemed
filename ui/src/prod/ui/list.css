@@ -457,3 +457,44 @@ details.detail-section > summary {
   font-weight: 500;
   cursor: pointer;
 }
+
+/* The patient's consents, like Metis's Habits: one row per study, its state, its answers, a button. */
+.consent-grid {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+}
+
+.consent-grid__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0.125rem;
+  border-top: 1px solid var(--border-2);
+}
+
+.consent-grid__study {
+  display: grid;
+  min-width: 0;
+}
+
+.consent-grid__study .muted {
+  font-size: var(--text-xs);
+}
+
+@media (max-width: 40rem) {
+  .consent-grid__row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .consent-grid__row > button {
+    grid-column: 2 / -1;
+    justify-self: start;
+  }
+
+  /* The sheet sits above the phone's tabs. */
+  .role-layout[data-tabs] .workspace__result.sheet {
+    bottom: 4.25rem;
+  }
+}
