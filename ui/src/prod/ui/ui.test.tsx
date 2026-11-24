@@ -114,7 +114,7 @@ describe("PrimaryButton", () => {
 });
 
 describe("ValidationFooter and StatusPill", () => {
-  it("marks good and bad with a sign, not only a colour", () => {
+  it("marks good and bad with a sign or a shape, not only a colour", () => {
     render(
       <>
         <ValidationFooter ok text="Valid visit" aside="13 values" />
@@ -125,7 +125,10 @@ describe("ValidationFooter and StatusPill", () => {
     const [good, bad] = screen.getAllByRole("status");
     expect(good?.textContent).toBe("✓ Valid visit13 values");
     expect(bad?.textContent).toBe("✕ Not a request code");
-    expect(screen.getByText("failed", { exact: false }).textContent).toBe("✕ failed");
+    // The chip's state is its ring's shape, beside the word.
+    const chip = screen.getByText("failed", { exact: false });
+    expect(chip.textContent).toBe(" failed");
+    expect(chip.querySelector("[data-ring]")?.getAttribute("data-ring")).toBe("failed");
   });
 });
 
