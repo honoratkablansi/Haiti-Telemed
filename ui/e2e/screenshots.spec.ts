@@ -45,12 +45,23 @@ const visitWith = (glucose: string): Record<string, string> => ({
 });
 
 /**
- * A whole page from its top: the result column stays in view as the page scrolls, so a page left
- * scrolled down would show it lower than it is when the page opens.
+ * A whole page from its top: the detail panel stays in view as the page scrolls, so a page left
+ * scrolled down would show it lower than it is when the page opens. In a whole-page picture the
+ * title bar and the status bar would be drawn where the screen ends, in the middle of the page:
+ * they are put back in the page's flow for the picture.
  */
 const shot = async (page: Page, name: string, fullPage = true) => {
-  if (fullPage) await page.evaluate(() => window.scrollTo(0, 0));
+  if (!fullPage) {
+    await page.screenshot({ path: join(OUT, `${name}.png`), animations: "disabled" });
+    return;
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const style = await page.addStyleTag({
+    content:
+      ".titlebar, .statusbar, .sidebar, .detail-panel { position: static !important; height: auto !important; max-height: none !important; }",
+  });
   await page.screenshot({ path: join(OUT, `${name}.png`), fullPage, animations: "disabled" });
+  await style.evaluate((el) => (el as Element).remove());
 };
 
 /** One 1920 × 1080 frame of YUV 4:2:0 video showing `text` as a QR code, for Chromium's fake camera. */
@@ -256,6 +267,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     const phoneVideo = join(work, "phone.y4m");
     qrVideo(phoneCopy, phoneVideo);
     onPhone = await phone.open(phoneVideo);
+    await toView(onPhone, "visits");
     await onPhone.getByRole("button", { name: "Scan the QR code", exact: true }).click();
     await expect(onPhone.locator("video")).toBeVisible();
     await shot(onPhone, "11-patient-scanning-phone", false);
@@ -263,6 +275,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
       timeout: 30_000,
     });
     await shot(onPhone, "12-patient-visit-added-phone");
+    await toView(onPhone, "consents");
     await onPhone.getByRole("radio", { name: /HRDF's proving service/ }).check();
     const phoneConsents = onPhone.getByRole("region", { name: "My consents" });
     await phoneConsents
@@ -282,6 +295,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     const computerVideo = join(work, "computer.y4m");
     qrVideo(computerCopy, computerVideo);
     onComputer = await computer.open(computerVideo);
+    await toView(onComputer, "visits");
     await onComputer.getByRole("button", { name: "Scan the QR code", exact: true }).click();
     await expect(onComputer.locator("video")).toBeVisible();
     await onComputer.getByRole("region", { name: "Receive a visit" }).scrollIntoViewIfNeeded();
@@ -290,6 +304,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
       timeout: 30_000,
     });
     await shot(onComputer, "22-patient-computer-visit-added");
+    await toView(onComputer, "consents");
     await onComputer.getByRole("radio", { name: /HRDF's proving service/ }).check();
     const computerConsents = onComputer.getByRole("region", { name: "My consents" });
     await computerConsents
@@ -317,6 +332,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
       second: string,
       names: [string, string, string],
     ) => {
+      await toView(page, "requests");
       const answer = page.getByRole("region", { name: "Answer a researcher" });
       await page.getByLabel("Request code").fill(first);
       await answer.getByRole("radio", { name: /^My own wallet/ }).check();
@@ -368,6 +384,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
 
     // The phone patient's page in French, and the home page in night mode.
     onPhone = await phone.open(null, "fr");
+    await toView(onPhone, "visits");
     await expect(onPhone.getByTestId("patient-visits")).toBeVisible();
     await shot(onPhone, "18-patient-french-phone");
     const night = await party("/", "en", "dark");

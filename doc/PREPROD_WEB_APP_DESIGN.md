@@ -4,6 +4,8 @@ A redesign of the production page ([PREPROD_UI.md](PREPROD_UI.md)) as a web app,
 
 **All data stays synthetic** until FIU's ethics approval and a data-protection review.
 
+> **On the `metis-design` branch** this design is replaced by Metis's: a sidebar of the role's views, a list and a detail panel, a status bar. See [comparisons/METIS_DESIGN.md](comparisons/METIS_DESIGN.md#what-was-built). The logic described below is the same on both.
+
 ## Table of contents
 
 - [The inspiration](#the-inspiration)

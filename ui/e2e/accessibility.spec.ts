@@ -3,10 +3,10 @@ import { installStandin } from "./standin";
 import { openVault } from "./vault";
 
 /*
-  Step 7 of doc/PREPROD_WEB_APP_DESIGN.md: every page, on a phone and on a computer, in both
-  themes, used with the keyboard alone, and still for people who ask for less motion. Contrast is
-  checked on the design tokens in src/prod/theme.test.ts; the components' keyboard use and their
-  roles in src/prod/ui/ui.test.tsx.
+  Step 8 of doc/comparisons/METIS_DESIGN.md (step 7 of doc/PREPROD_WEB_APP_DESIGN.md before it):
+  every page, on a phone and on a computer, in light and night, Mono and Electric, used with the
+  keyboard alone, and still for people who ask for less motion. Contrast is checked on the design
+  tokens in src/prod/theme.test.ts; the components' keyboard use and their roles in the unit tests.
 */
 
 const PAGES = ["/", "/#/admin", "/#/clinic", "/#/patient", "/#/researcher"];
@@ -88,6 +88,43 @@ for (const path of PAGES) {
     expect(seen.size).toBeGreaterThanOrEqual(6);
   });
 }
+
+for (const scheme of ["dark", "light"] as const) {
+  test(`every page in Electric, ${scheme}: one title, nothing wider, Midnight blue as the accent`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem("theme-set", "electric"));
+    await page.setViewportSize(SIZES.computer);
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const path of PAGES) {
+      await page.goto(path);
+      await expect(page.locator("html")).toHaveAttribute("data-set", "electric");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+      const width = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(width, path).toBeLessThanOrEqual(SIZES.computer.width);
+    }
+    const accent = await page.evaluate(
+      () =>
+        getComputedStyle(document.querySelector(".set-toggle__swatch") as Element).backgroundColor,
+    );
+    expect(accent).toBe(scheme === "dark" ? "rgb(82, 82, 255)" : "rgb(0, 0, 254)");
+  });
+}
+
+test("Quick Find with the keyboard alone: Ctrl+K, a few letters, Enter", async ({ page }) => {
+  await page.goto("/#/clinic");
+  await openVault(page);
+  await page.keyboard.press("ControlOrMeta+k");
+  const dialog = page.getByRole("dialog", { name: "Quick Find" });
+  await expect(dialog.getByRole("combobox")).toBeFocused();
+  await page.keyboard.type("to give");
+  await expect(dialog.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#\/clinic\/give$/);
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId("page-view")).toHaveText("To give");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("To give");
+});
 
 test("connected as one role, another role's page is the connect screen", async ({ page }) => {
   await page.goto("/#/clinic");

@@ -498,3 +498,10 @@ details.detail-section > summary {
     bottom: 4.25rem;
   }
 }
+
+/* On a phone a row's title wraps rather than hide its end (a visit's glucose, for example). */
+@media (max-width: 40rem) {
+  .item-row__title {
+    white-space: normal;
+  }
+}

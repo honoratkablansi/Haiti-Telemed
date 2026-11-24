@@ -4,7 +4,7 @@ How each person goes through the production page ([PREPROD_UI.md](PREPROD_UI.md)
 
 **All the screenshots here are from a computer**, including the patient's: a patient can use a laptop or a computer as well as a phone, and goes through exactly the same steps. The patient's screens on a phone are in [SCREENSHOTS.md](SCREENSHOTS.md). The screens were taken from the built page on the local devnet, with real proofs; the wallet shown is the tests' stand-in for Lace. **Every value is synthetic.**
 
-Every screen has the same layout ([PREPROD_WEB_APP_DESIGN.md](PREPROD_WEB_APP_DESIGN.md)): what the person fills in on the left, ending with one main button (Ctrl+Enter, ⌘+Enter on a Mac); what happened on the right: each stage with who did it and how long it took, what went public and what stayed private, and the party's recent activity.
+Every screen has the same frame, in the Metis design ([comparisons/METIS_DESIGN.md](comparisons/METIS_DESIGN.md)): a title bar that says where you are, a sidebar of the party's views, and a status bar with the network, the wallet and the party's vault. A view holds a form, ending with one main button (Ctrl+Enter, ⌘+Enter on a Mac), or a list; the detail panel beside it shows what happened: each stage with who did it and how long it took, what went public and what stayed here. Each party's recent actions are in its Activity view.
 
 For the page's logic behind these screens (who proves, who pays, what the fee service checks), see the flowcharts in [PREPROD_UI_FLOW.md](PREPROD_UI_FLOW.md).
 
@@ -74,7 +74,7 @@ flowchart TB
 
 ## 1. Opening the page
 
-The home page opens on the project's name and what it does in one sentence, with two ways in: a patient goes straight to their page, and the others choose who they are. Below are the reminder that the data must be synthetic, a link to each party's page, and the network and the contract. It also shows whether this browser can keep secrets: each party's secret is made and kept in their own browser, encrypted.
+The home page is the connect screen: one card with the project's name, what it does in one sentence and a row for each party, "Connect as …" with what that party does, then the reminder that the data must be synthetic. Beside it are the public ledger at a glance, and the network and the contract. It also shows whether this browser can keep secrets: each party's secret is made and kept in their own browser, encrypted.
 
 ![The home page](screenshots/01-home.png)
 
@@ -98,11 +98,11 @@ The administrator, the clinic and the researcher connect their wallet, which pay
 
 ![The administrator imports the secret](screenshots/03-admin-import-secret.png)
 
-**3b.** Registering the clinic by its ID. The page says what it is doing while the proof is made and the wallet pays; above, the choice of who makes the proof.
+**3b.** Registering the clinic by its ID, in the Clinics view. The panel shows each stage while the proof is made and the wallet pays; the form holds the choice of who makes the proof.
 
 ![The administrator registers a clinic](screenshots/04a-admin-proving.png)
 
-**3c.** After registering the clinic and opening the study "FIU diabetes 2026" (glucose at or above 150 mg/dL). Each action says how long its proof, its payment and the ledger took.
+**3c.** After registering the clinic and opening the study "FIU diabetes 2026" (glucose at or above 150 mg/dL), in the Studies view. The panel says how long the proof, the payment and the ledger took, and what went public.
 
 ![The administrator's clinics and studies](screenshots/04b-admin-clinic-and-study.png)
 
@@ -118,17 +118,17 @@ The first time the patient opens their page, their browser makes their secret. T
 
 ![The visit form](screenshots/07-clinic-visit-form.png)
 
-**5b.** The review, kept in view beside the form: every value with its unit, warnings for unusual values (the clinic can still record them), and what becomes public: one salted commitment.
+**5b.** The review, in the panel beside the form once the visit is checked: every value with its unit, warnings for unusual values (the clinic can still record them), and what becomes public: one salted commitment.
 
 ![The review of the visit](screenshots/08-clinic-review.png)
 
-**5c.** Recorded. The patient's copy is shown as a QR code to scan face to face; a file is the other choice, and Iagon is shown as not available yet. The full record stays in the clinic's browser, encrypted.
+**5c.** Recorded. The panel shows what went public (one salted commitment) and what stayed here, then the patient's copy as a QR code to scan face to face; a file is the other choice, and Iagon is shown as not available yet. The full record stays in the clinic's browser, encrypted, and the visit waits in To give until the clinic ticks that the patient has their copy.
 
 ![The visit recorded, and its copy as a QR code](screenshots/09-clinic-visit-copy-qr.png)
 
 ## 6. The patient receives the visit and consents
 
-**6a.** The patient scans the clinic's QR code with the computer's webcam (or a phone's camera), or opens the file. The camera is read in the page: nothing from it leaves the device. Here the webcam read the code at once: the page says the visit was added. (The camera's view while scanning is shown on a phone in [SCREENSHOTS.md](SCREENSHOTS.md).)
+**6a.** In the Visits view, the patient scans the clinic's QR code with the computer's webcam (or a phone's camera), or opens the file. The camera is read in the page: nothing from it leaves the device. Here the webcam read the code at once: the page says the visit was added. (The camera's view while scanning is shown on a phone in [SCREENSHOTS.md](SCREENSHOTS.md).)
 
 ![The visit read by the webcam](screenshots/21-patient-computer-scanning.png)
 
@@ -136,19 +136,19 @@ The first time the patient opens their page, their browser makes their secret. T
 
 ![The visit received](screenshots/22-patient-computer-visit-added.png)
 
-**6c.** The patient consents to the study. They choose who makes the proof (their device by default) and who pays: HRDF is suggested, so nothing links their actions. On a phone, the stages slide up from the bottom while the proof is made ([SCREENSHOTS.md](SCREENSHOTS.md)).
+**6c.** In the Consents view, the patient consents to the study. They choose who makes the proof (their device by default) and who pays: HRDF is suggested, so nothing links their actions. On a phone, the stages slide up from the bottom while the proof is made ([SCREENSHOTS.md](SCREENSHOTS.md)).
 
 ![The patient consents](screenshots/23-patient-computer-consent.png)
 
 ## 7. The researcher asks
 
-The researcher chooses the study and creates a request: its code, as a QR code and text, goes to one patient. Its secret stays in the researcher's browser; only a hash of it goes on the ledger with the answer.
+The researcher chooses the study and creates a request: its code, as a QR code and text in the panel, goes to one patient. Its secret stays in the researcher's browser; only a hash of it goes on the ledger with the answer.
 
 ![The researcher's request](screenshots/16-researcher-request.png)
 
 ## 8. The patient answers
 
-**8a.** The patient enters (or scans) the request code. The page shows the study asking, what the researcher learns (only yes or no), and who can pay. Choosing their own wallet brings the warning that it links their pseudonyms across studies.
+**8a.** In the Requests view, the patient enters (or scans) the request code. The page shows the study asking, what the researcher learns (only yes or no), and who can pay. Choosing their own wallet brings the warning that it links their pseudonyms across studies.
 
 ![The patient enters a request and chooses who pays](screenshots/24-patient-computer-answer-payers.png)
 
@@ -162,7 +162,7 @@ The researcher chooses the study and creates a request: its code, as a QR code a
 
 ## 9. The researcher reads the answers
 
-The researcher opens the patient's proof file: the page checks it holds exactly one answer for this contract before the wallet pays. Then each request's answer is read from the ledger, with the participant's pseudonym for the study, and the totals. Here two patients answered twice each: one meets the rule, one doesn't.
+In the Proof files view, the researcher opens the patient's proof file: the page checks it holds exactly one answer for this contract before the wallet pays. The Answers view then reads each request's answer from the ledger, with the participant's pseudonym for the study, and the totals. Here two patients answered twice each: one meets the rule, one doesn't.
 
 ![The researcher's answers](screenshots/17-researcher-answers.png)
 

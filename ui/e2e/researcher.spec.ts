@@ -133,8 +133,10 @@ test.describe("the researcher's page on the devnet", () => {
       ]);
 
       // The patient receives the visit by file and consents, paid by HRDF.
+      await toView(patient, "visits");
       await patient.getByLabel("Open a file").setInputFiles(await visitFile.path());
       await expect(patient.getByTestId("received")).toHaveText("Visit added to this device.");
+      await toView(patient, "consents");
       await patient.getByRole("radio", { name: /HRDF's proving service/ }).check();
       const consentRegion = patient.getByRole("region", { name: "My consents" });
       const answerRegion = patient.getByRole("region", { name: "Answer a researcher" });
@@ -162,6 +164,7 @@ test.describe("the researcher's page on the devnet", () => {
       await expect(answers).toContainText("en attente");
 
       // The patient answers, with the researcher paying: a proof file.
+      await toView(patient, "requests");
       await patient.getByLabel("Request code").fill(code1);
       await answerRegion.getByRole("radio", { name: /^The researcher/ }).check();
       const [proofDownload] = await Promise.all([

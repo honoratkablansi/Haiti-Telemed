@@ -436,7 +436,7 @@ export default function AdminPage({ settings }: { settings: Settings }) {
   const LEDES: Record<typeof view, ProdKey> = {
     clinics: "admin.clinics.private",
     researchers: "admin.researchers.private",
-    studies: "admin.study.hint",
+    studies: "admin.studies.lede",
     ledger: "admin.ledger.lede",
     activity: "activity.lede",
   };
