@@ -11,6 +11,7 @@ import {
   unlockRole,
   useRoleState,
 } from "../store";
+import { Icon } from "../ui/Icon";
 import { exportBackup, MIN_PASSPHRASE, type Role, readBackup, VaultError } from "../vault";
 
 /** A passphrase field: hidden as typed, never filled by the browser's password manager. */
@@ -212,13 +213,18 @@ function UnlockVault({ role }: { role: Role }) {
   );
 }
 
-/** Once unlocked: the vault's state, a way to lock it, and to download a backup. */
+/**
+ * In the status bar, once unlocked: the vault's state, a way to lock it, and to download a backup.
+ * Nothing while the role's vault is locked.
+ */
 export function VaultBar({ role }: { role: Role }) {
   const { t } = useProdT();
   const problemText = useProblemText();
+  const state = useRoleState(role);
   const [open, setOpen] = useState(false);
   const [pass, setPass] = useState("");
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  if (state !== "open") return null;
 
   const backup = async (e: FormEvent) => {
     e.preventDefault();
@@ -238,16 +244,23 @@ export function VaultBar({ role }: { role: Role }) {
   };
 
   return (
-    <div className="vault-bar" data-testid="vault-open">
-      <span>{t("gate.open", { role: t(`gate.role.${role}`) })}</span>
-      <button type="button" className="link-button" onClick={() => setOpen((o) => !o)}>
+    <span className="vault-bar" data-testid="vault-open">
+      <Icon name="key-round" />
+      <span aria-hidden="true">{t("shell.vault")}</span>
+      <span className="visually-hidden">{t("gate.open", { role: t(`gate.role.${role}`) })}</span>
+      <button
+        type="button"
+        className="link-button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
         {t("gate.backup.title")}
       </button>
       <button type="button" className="link-button" onClick={() => lockRole(role)}>
         {t("gate.lock")}
       </button>
       {open && (
-        <form className="vault-bar__backup" onSubmit={(e) => void backup(e)} noValidate>
+        <form className="vault-bar__backup popover" onSubmit={(e) => void backup(e)} noValidate>
           <p className="hint">{t("gate.backup.hint")}</p>
           <Passphrase
             id="backup-pass"
@@ -268,7 +281,7 @@ export function VaultBar({ role }: { role: Role }) {
           )}
         </form>
       )}
-    </div>
+    </span>
   );
 }
 
@@ -287,16 +300,10 @@ export default function RoleGate({
 }) {
   const { t } = useProdT();
   const state = useRoleState(role);
-  if (state === "open") {
-    return (
-      <>
-        <VaultBar role={role} />
-        {children}
-      </>
-    );
-  }
+  // Unlocked, the vault's state and its controls are in the status bar (VaultBar).
+  if (state === "open") return <>{children}</>;
   return (
-    <>
+    <div className="gate">
       <h1 className="title">{title}</h1>
       {state === "loading" && <p className="muted">{t("vault.opening")}</p>}
       {state === "unavailable" && (
@@ -306,6 +313,6 @@ export default function RoleGate({
       )}
       {state === "none" && <CreateVault role={role} />}
       {state === "locked" && <UnlockVault role={role} />}
-    </>
+    </div>
   );
 }

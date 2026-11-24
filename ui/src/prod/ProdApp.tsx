@@ -1,5 +1,3 @@
-import LangToggle from "../components/LangToggle";
-import ThemeToggle from "../components/ThemeToggle";
 import RoleGate from "./components/RoleGate";
 import { type ProdKey, useProdT } from "./i18n";
 import AdminPage from "./pages/AdminPage";
@@ -7,17 +5,17 @@ import ClinicPage from "./pages/ClinicPage";
 import HomePage from "./pages/HomePage";
 import PatientPage from "./pages/PatientPage";
 import ResearcherPage from "./pages/ResearcherPage";
-import { hrefOf, type Route, useRoute } from "./router";
+import { hrefOf, type Route, useRoute, useViewPart } from "./router";
 import type { Settings, SettingsResult } from "./settings";
-import NetworkPill from "./shell/NetworkPill";
-import RoleChip from "./shell/RoleChip";
-import SetToggle from "./shell/SetToggle";
-import WalletChip from "./shell/WalletChip";
+import StatusBar from "./shell/StatusBar";
+import { useSidebar } from "./shell/sidebar";
+import TitleBar from "./shell/TitleBar";
 import { useConnectedRole } from "./store";
+import { viewFor, viewKey } from "./views";
 
-/** The page's subtitle in the header. */
+/** The page's name in the title bar's breadcrumb. */
 const SUBTITLE: Record<Route, ProdKey> = {
-  home: "brand.second",
+  home: "shell.connect",
   admin: "parties.admin",
   clinic: "parties.clinic",
   patient: "parties.patient",
@@ -84,45 +82,30 @@ function SettingsErrors({ result }: { result: Extract<SettingsResult, { ok: fals
 }
 
 /**
- * The production web app (doc/PREPROD_WEB_APP_DESIGN.md): the shell around each party's page, run
- * in their own browser. The header keeps the network, the wallet and the switches in view.
+ * The production web app, in Metis's design (doc/comparisons/METIS_DESIGN.md): a title bar that
+ * says where you are, the page, and a status bar with the network, the wallet, the vault and the
+ * switches. A role's page adds its sidebar of views.
  */
 export default function ProdApp({ settings }: { settings: SettingsResult }) {
   const { t } = useProdT();
   const route = useRoute();
+  const part = useViewPart();
+  const sidebar = useSidebar();
+  const role = route === "home" || route === "notfound" ? null : route;
   return (
     <div className="app">
-      <header className="app__header">
-        <a href={hrefOf("home")} className="brand">
-          <span className="brand__mark" aria-hidden="true">
-            T
-          </span>
-          <span className="brand__text">
-            <span className="brand__name">Telesphoros</span>
-            <span className="brand__subtitle" data-testid="page-subtitle">
-              {t(SUBTITLE[route])}
-            </span>
-          </span>
-        </a>
-        <div className="app__tools">
-          {settings.ok && <NetworkPill networkId={settings.settings.networkId} />}
-          {settings.ok && <WalletChip networkId={settings.settings.networkId} />}
-          {settings.ok && <RoleChip />}
-          <LangToggle />
-          <ThemeToggle />
-          <SetToggle />
-        </div>
-      </header>
-
-      <main className="app__main">
+      <TitleBar
+        subtitle={t(SUBTITLE[route])}
+        view={role && sidebar.present ? t(viewKey(role, viewFor(role, part))) : undefined}
+      />
+      <main className="app__main" data-sidebar={sidebar.present || undefined}>
         {settings.ok ? (
           <Page route={route} settings={settings.settings} />
         ) : (
           <SettingsErrors result={settings} />
         )}
       </main>
-
-      <footer className="app__footer">{t("footer")}</footer>
+      <StatusBar networkId={settings.ok ? settings.settings.networkId : null} />
     </div>
   );
 }

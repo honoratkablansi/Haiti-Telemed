@@ -110,19 +110,22 @@ describe("production page", () => {
     ]);
   });
 
-  it("opens on the hero: the name, the title's line, and the two ways in", () => {
+  it("opens on the connect card: the name, the title's line, and the roles", () => {
     render(<ProdApp settings={settings} />);
     const title = screen.getByRole("heading", { level: 1 });
     expect(title.textContent).toBe(
       "TelesphorosDiabetes research, with patients' records kept private",
     );
-    expect(screen.getByRole("link", { name: /Open my patient page/ }).getAttribute("href")).toBe(
+    expect(screen.getByTestId("page-subtitle").textContent).toBe("Connect");
+    expect(screen.getByRole("link", { name: /Connect as Patient/ }).getAttribute("href")).toBe(
       "#/patient",
     );
-    // The second goes to the parties, and takes the keyboard's focus with it.
-    fireEvent.click(screen.getByRole("button", { name: "Choose who you are" }));
-    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Who are you?" }));
     expect(screen.getByRole("note").textContent).toContain("Synthetic data only");
+    // The status bar says it too, and keeps the full reminder in its tooltip.
+    const footer = screen.getByRole("contentinfo");
+    expect(within(footer).getByText("Synthetic data only").getAttribute("title")).toContain(
+      "never enter a real patient's data",
+    );
   });
 
   it("says it all in French too", () => {
@@ -131,9 +134,10 @@ describe("production page", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain(
       "La recherche sur le diabète",
     );
-    expect(screen.getByRole("link", { name: /Ouvrir ma page patient/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Choisir qui vous êtes" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Se connecter : Patient/ })).toBeTruthy();
+    expect(screen.getByTestId("page-subtitle").textContent).toBe("Connexion");
     expect(screen.getByRole("heading", { name: "Ce navigateur" })).toBeTruthy();
+    expect(screen.getByText("Données synthétiques uniquement")).toBeTruthy();
   });
 
   it("says when this browser can't keep secrets", async () => {

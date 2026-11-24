@@ -138,17 +138,10 @@ test("two columns: the left one 60% wider than the right, and stacked on a phone
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
   await installStandin(page);
+  // The connect screen: the card, with the ledger and this browser beside it.
   await page.goto("/");
-  await page.locator(".ledger-panel").waitFor();
-  await page.locator(".home-grid > :last-child").waitFor();
-  for (const [left, right] of [
-    [".hero", ".ledger-panel"],
-    [".home-grid > :first-child", ".home-grid > :last-child"],
-  ] as const) {
-    const r = await ratio(page, left, right);
-    expect(r?.side, left).toBe(true);
-    expect(r?.ratio ?? 0, left).toBeCloseTo(1.6, 1);
-  }
+  await page.locator(".connect__aside").waitFor();
+  expect((await ratio(page, ".connect__card", ".connect__aside"))?.side).toBe(true);
   await page.goto("/#/researcher");
   await openVault(page);
   // The two columns show once a wallet is connected.
