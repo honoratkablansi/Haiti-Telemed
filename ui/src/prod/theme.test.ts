@@ -4,17 +4,20 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /*
-  WCAG AA contrast for the design tokens (src/prod/theme.css), in both themes: 4.5:1 for text on
-  every surface it sits on, 3:1 for the edges of form fields and the focus ring.
+  WCAG AA contrast for the design tokens (src/prod/theme.css), in the four themes (Mono and
+  Electric, light and night): 4.5:1 for text on every surface it sits on, 3:1 for the edges of form
+  fields, the focus ring and the accent's fills. Electric's blocks only override some tokens: the
+  others come from Mono in the same light or night.
 */
 
 const css = readFileSync(join(import.meta.dirname, "theme.css"), "utf8");
 const tokens = (selector: string) => {
   const start = css.indexOf(selector);
+  if (start < 0) throw new Error(`no ${selector} in theme.css`);
   const block = css.slice(start, css.indexOf("}", start));
   return Object.fromEntries(
     [...block.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/g)].map((m) => [m[1], m[2]]),
-  );
+  ) as Record<string, string>;
 };
 const luminance = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => {
@@ -28,23 +31,38 @@ const ratio = (a: string, b: string) => {
   return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
 };
 
-for (const [name, selector] of [
-  ["night", ":root {"],
-  ["light", ':root[data-theme="light"] {'],
-] as const) {
-  describe(`contrast in ${name} mode`, () => {
-    const t = tokens(selector) as Record<string, string>;
+const light = tokens(":root {");
+const night = tokens(':root[data-theme="dark"] {');
+const THEMES = {
+  "Mono, light": light,
+  "Mono, night": { ...light, ...night },
+  "Electric, light": { ...light, ...tokens(':root[data-set="electric"] {') },
+  "Electric, night": {
+    ...light,
+    ...night,
+    ...tokens(':root[data-theme="dark"][data-set="electric"] {'),
+  },
+};
+
+for (const [name, t] of Object.entries(THEMES)) {
+  describe(`contrast in ${name}`, () => {
+    const at = (k: string) => t[k] ?? "";
     it("text, muted text and status colours on every surface: at least 4.5:1", () => {
-      for (const fg of ["text", "muted", "success", "danger", "progress", "brand"]) {
-        for (const bg of ["bg", "surface", "surface-2"]) {
-          expect(ratio(t[fg] ?? "", t[bg] ?? ""), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+      for (const fg of ["text", "muted", "success", "danger", "progress"]) {
+        for (const bg of ["bg", "panel", "surface", "surface-2"]) {
+          expect(ratio(at(fg), at(bg)), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
         }
       }
-      expect(ratio(t["primary-fg"] ?? "", t["primary-bg"] ?? "")).toBeGreaterThanOrEqual(4.5);
     });
-    it("field edges and the focus ring: at least 3:1", () => {
-      for (const ui of ["border-strong", "focus"]) {
-        expect(ratio(t[ui] ?? "", t.bg ?? ""), ui).toBeGreaterThanOrEqual(3);
+    it("text on the accent and on the main button: at least 4.5:1", () => {
+      expect(ratio(at("on-accent"), at("accent")), "on-accent").toBeGreaterThanOrEqual(4.5);
+      expect(ratio(at("primary-fg"), at("primary-bg")), "primary").toBeGreaterThanOrEqual(4.5);
+    });
+    it("field edges, the focus ring, the accent and the brand: at least 3:1", () => {
+      for (const ui of ["border-strong", "focus", "accent", "brand"]) {
+        for (const bg of ["bg", "panel"]) {
+          expect(ratio(at(ui), at(bg)), `${ui} on ${bg}`).toBeGreaterThanOrEqual(3);
+        }
       }
     });
   });

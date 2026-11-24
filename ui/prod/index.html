@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#0a0a0a" />
     <meta name="color-scheme" content="dark light" />
     <script>
       // Light or night mode, applied before the page is drawn so it never flashes in the wrong
@@ -14,12 +14,19 @@
           theme = localStorage.getItem("theme");
         } catch (_e) {}
         if (theme !== "light" && theme !== "dark") {
-          theme = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+          // Light unless the system asks for night, as in Metis (src/prod/theme.css).
+          theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         }
         document.documentElement.dataset.theme = theme;
         if (theme === "light") {
           document.querySelector('meta[name="theme-color"]').setAttribute("content", "#ffffff");
         }
+        // Mono or Electric colours (src/prod/themeSet.ts).
+        try {
+          if (localStorage.getItem("theme-set") === "electric") {
+            document.documentElement.dataset.set = "electric";
+          }
+        } catch (_e) {}
         // English or French, the same way: the saved pick, or else the browser's language.
         // See src/lib/i18n.ts.
         var lang;

@@ -136,15 +136,21 @@ test("refuses a wallet with another DApp Connector version", async ({ page }) =>
   );
 });
 
-test("switches language and mode, and keeps the pick", async ({ page }) => {
+test("switches language, mode and colours, and keeps the pick", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Passer en français" }).click();
   await expect(page.getByRole("heading", { name: "Qui êtes-vous ?" })).toBeVisible();
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   const theme = await page.locator("html").getAttribute("data-theme");
-  await page.getByRole("switch").click();
+  await page.getByRole("switch", { name: "Mode nuit" }).click();
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", theme ?? "");
+  // Mono by default; Electric adds Midnight blue, and is still there after a reload.
+  await expect(page.locator("html")).not.toHaveAttribute("data-set", "electric");
+  await page.getByRole("switch", { name: "Couleurs Electric" }).click();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-set", "electric");
+  await expect(page.getByRole("switch", { name: "Couleurs Electric" })).toBeChecked();
 });
 
 test.describe("on the local devnet", () => {

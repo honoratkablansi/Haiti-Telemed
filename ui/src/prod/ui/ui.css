@@ -465,11 +465,11 @@ kbd {
   gap: 0.35rem;
   min-height: 1.5rem;
   padding: 0 var(--space-2);
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-chip);
   font-size: var(--text-xs);
   font-weight: 500;
   white-space: nowrap;
-  background: var(--surface-2);
+  background: var(--tint-2);
   color: var(--muted);
 }
 
@@ -486,6 +486,89 @@ kbd {
 .status-pill--progress {
   background: var(--progress-bg);
   color: var(--progress);
+}
+
+/* ---------- State rings: the state told by shape (StateRing.tsx) ---------- */
+
+.ring {
+  --ring-size: 1.125rem;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--ring-size);
+  height: var(--ring-size);
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+  color: var(--text);
+}
+
+.ring--sm {
+  --ring-size: 0.8125rem;
+  border-width: 1.25px;
+}
+
+.ring svg {
+  width: 72%;
+  height: 72%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Done: filled with the accent, a tick on it. */
+.ring--done {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Failed: crossed, in the failure colour. */
+.ring--failed {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* In progress: an arc that turns; still for people who ask for less motion. */
+.ring--active {
+  border-color: var(--tint-2);
+  border-top-color: var(--progress);
+  border-right-color: var(--progress);
+  animation: ring-spin 0.9s linear infinite;
+}
+
+/* Inside a status chip, a ring takes the chip's colour. */
+.status-pill .ring--done {
+  background: currentColor;
+  border-color: currentColor;
+}
+
+.status-pill .ring--done svg {
+  stroke: var(--surface);
+}
+
+.status-pill .ring--failed {
+  border-color: currentColor;
+  color: inherit;
+}
+
+.status-pill .ring--active {
+  border-color: transparent;
+  border-top-color: currentColor;
+  border-right-color: currentColor;
+}
+
+@keyframes ring-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring--active {
+    animation: none;
+  }
 }
 
 /* ---------- Code ---------- */

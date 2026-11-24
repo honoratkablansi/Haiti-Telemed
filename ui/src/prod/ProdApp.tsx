@@ -11,6 +11,7 @@ import { hrefOf, type Route, useRoute } from "./router";
 import type { Settings, SettingsResult } from "./settings";
 import NetworkPill from "./shell/NetworkPill";
 import RoleChip from "./shell/RoleChip";
+import SetToggle from "./shell/SetToggle";
 import WalletChip from "./shell/WalletChip";
 import { useConnectedRole } from "./store";
 
@@ -109,6 +110,7 @@ export default function ProdApp({ settings }: { settings: SettingsResult }) {
           {settings.ok && <RoleChip />}
           <LangToggle />
           <ThemeToggle />
+          <SetToggle />
         </div>
       </header>
 
