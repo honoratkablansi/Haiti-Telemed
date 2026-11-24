@@ -5,6 +5,7 @@ import { PNG } from "pngjs";
 import type { StandinWallet } from "../../backend/src/standin/wallet.ts";
 import { installStandin } from "./standin";
 import { openVault } from "./vault";
+import { toView } from "./views";
 
 /*
   Step 3 of doc/PREPROD_UI.md, on the built page against the devnet: the administrator registers a
@@ -99,30 +100,38 @@ test.describe("the administrator's and the clinic's pages on the devnet", () => 
       );
       await expect(admin.getByTestId("admin-clinics")).toContainText("Satellite clinic 2");
       await expect(
-        admin.getByTestId("admin-clinics").getByRole("cell", { name: "yes" }),
+        admin.getByTestId("admin-clinics").getByText("On the ledger", { exact: true }),
       ).toBeVisible();
 
       // Opening a study, proved by the proving service.
       await admin.getByRole("radio", { name: /HRDF's proving service/ }).check();
       const study = `E2E ${Date.now().toString(36)}`;
-      await admin.getByRole("radio", { name: "Open a study" }).check();
+      await toView(admin, "studies");
       await admin.getByLabel("Study's name").fill(study);
       await admin.getByLabel("Glucose threshold").fill("140");
       // With the keyboard: Ctrl+Enter (⌘+Enter on a Mac) from the last field. The wallet fails to
       // pay this once: the proof is kept, and Retry in the activity pays it without proving again.
       wallet.failNextPayment = true;
       await admin.getByLabel("Glucose threshold").press("ControlOrMeta+Enter");
+      // The failure is counted in the status bar, which links to the activity.
+      await expect(admin.getByTestId("status-failed")).toHaveText("1 failed", PROOF);
+      await admin.getByTestId("status-failed").click();
       const activity = admin.getByRole("region", { name: "Recent activity" });
       const failedRow = activity.getByTestId("activity-row").filter({ hasText: "failed" });
-      await expect(failedRow).toBeVisible(PROOF);
+      await expect(failedRow).toBeVisible();
       await expect(activity).toContainText("1 failed");
       await failedRow.getByRole("button", { name: /Retry/ }).click();
+      await expect(activity.getByTestId("activity-row").first()).toContainText(
+        "on the ledger",
+        PROOF,
+      );
+      await expect(activity.getByRole("button", { name: /Retry/ })).toHaveCount(0);
+      await expect(admin.getByTestId("status-failed")).toHaveCount(0);
+      await toView(admin, "studies");
       await expect(admin.getByTestId("admin-studies")).toContainText(
         `${study}: glucose at or above 140 mg/dL`,
         PROOF,
       );
-      await expect(activity.getByTestId("activity-row").first()).toContainText("on the ledger");
-      await expect(activity.getByRole("button", { name: /Retry/ })).toHaveCount(0);
       // The same study again is stopped before anything is built.
       await admin.getByLabel("Study's name").fill(study);
       await admin.getByLabel("Glucose threshold").fill("150");
@@ -183,7 +192,14 @@ test.describe("the administrator's and the clinic's pages on the devnet", () => 
       expect(download.suggestedFilename()).toBe("visit-2026-10-30-AQ-0042.json");
       const file = readFileSync(await download.path(), "utf8");
       expect(JSON.parse(file)).toEqual(copy);
-      await expect(clinic.getByTestId("clinic-visits").getByRole("row")).toHaveCount(2);
+      // The visit is in the clinic's list, its copy still to give.
+      await toView(clinic, "all");
+      await expect(clinic.getByTestId("visit-row")).toHaveCount(1);
+      await toView(clinic, "give");
+      await expect(clinic.getByTestId("visit-row")).toHaveCount(1);
+      await clinic.getByTestId("visit-row").getByRole("button").click();
+      await clinic.getByRole("checkbox", { name: "Le patient a sa copie" }).check();
+      await expect(clinic.getByTestId("visit-row")).toHaveCount(0);
 
       // After a reload the clinic's vault is locked: nothing shows until its passphrase is
       // given, then the clinic is still set up, from its vault.
@@ -191,7 +207,9 @@ test.describe("the administrator's and the clinic's pages on the devnet", () => 
       await expect(clinic.locator("#gate-pass")).toBeVisible();
       await expect(clinic.getByTestId("clinic-id")).toHaveCount(0);
       await openVault(clinic);
+      await toView(clinic, "new");
       await expect(clinic.getByTestId("clinic-id")).toHaveText(clinicId);
+      await toView(clinic, "all");
       await expect(clinic.getByTestId("clinic-visits")).toContainText("AQ-0042");
     } finally {
       await wallet.stop();

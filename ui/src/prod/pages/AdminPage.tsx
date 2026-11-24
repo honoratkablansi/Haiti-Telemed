@@ -1,27 +1,35 @@
 import { pureCircuits } from "@telesphoros/contract/managed/telesphoros/contract/index.js";
-import { useState, useSyncExternalStore } from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
 import { useAction } from "../action";
 import { stepsOf } from "../actionSteps";
-import { activityOf } from "../activity";
+import { activityOf, dayOf } from "../activity";
 import { readUrlOf } from "../chain/read";
 import ActionStatus from "../components/ActionStatus";
+import LedgerPanel from "../components/LedgerPanel";
 import { useHistory } from "../history";
-import { useProdT } from "../i18n";
+import { type ProdKey, useProdT } from "../i18n";
 import { inspectorItems } from "../inspectorItems";
 import { defaultProver } from "../ProverChoice";
 import type { Prover, Settings } from "../settings";
+import RoleLayout from "../shell/RoleLayout";
+import Sidebar from "../shell/Sidebar";
 import { shortAddress } from "../shell/WalletChip";
 import { useLedger, useVaultEntry } from "../store";
 import { studyIdOf, studyNameOf } from "../studies";
 import ActivityList from "../ui/ActivityList";
+import Chip from "../ui/Chip";
+import { DetailPanel, DetailSection, PropertyTiles, ViewLayout } from "../ui/DetailPanel";
+import Disclosure from "../ui/Disclosure";
 import FieldRows from "../ui/FieldRows";
-import Inspector from "../ui/Inspector";
+import { Icon, IsoIcon } from "../ui/Icon";
+import { ItemRow, ItemSection, ViewHead } from "../ui/ItemList";
 import PrimaryButton from "../ui/PrimaryButton";
 import SecretField from "../ui/SecretField";
 import Segmented from "../ui/Segmented";
-import Stepper from "../ui/Stepper";
+import Timeline from "../ui/Timeline";
 import ValidationFooter from "../ui/ValidationFooter";
 import { fromHex, toHex } from "../vault";
+import { ICONS, useView, viewKey } from "../views";
 import WalletPanel from "../WalletPanel";
 import { currentConnection, subscribeConnection } from "../wallet";
 
@@ -42,7 +50,7 @@ const sameBytes = (a: Uint8Array, b: Uint8Array) =>
  * the administrator does; on the right, what happened (doc/PREPROD_WEB_APP_DESIGN.md).
  */
 export default function AdminPage({ settings }: { settings: Settings }) {
-  const { t } = useProdT();
+  const { t, lang } = useProdT();
   const connection = useSyncExternalStore(subscribeConnection, currentConnection);
   const readUrl = readUrlOf(settings, connection);
   const {
@@ -54,7 +62,6 @@ export default function AdminPage({ settings }: { settings: Settings }) {
   const [clinics, setClinics] = useVaultEntry<RegisteredClinic[]>("admin/clinics");
   const [researchers, setResearchers] = useVaultEntry<ApprovedResearcher[]>("admin/researchers");
   const [prover, setProver] = useState<Prover>(defaultProver(settings.provers));
-  const [task, setTask] = useState<Task>("clinic");
   const action = useAction("admin");
   const history = useHistory("admin");
 
@@ -67,6 +74,11 @@ export default function AdminPage({ settings }: { settings: Settings }) {
   const [studyName, setStudyName] = useState("");
   const [threshold, setThreshold] = useState("");
   const [formProblem, setFormProblem] = useState<string | null>(null);
+  const view = useView("admin");
+  const [selected, setSelected] = useState<string | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
+  // The view an action was started from: its panel shows there only.
+  const [actionView, setActionView] = useState<string>("clinics");
 
   const importSecret = async () => {
     const text = secretText.trim().toLowerCase();
@@ -126,6 +138,8 @@ export default function AdminPage({ settings }: { settings: Settings }) {
 
   const registerClinic = async () => {
     setFormProblem(null);
+    setActionView(view);
+    setSelected(null);
     if (!clinicCheck.ok) return setFormProblem(clinicCheck.text);
     const c = ctx();
     if (!c || !secret) return;
@@ -149,6 +163,8 @@ export default function AdminPage({ settings }: { settings: Settings }) {
 
   const approveResearcher = async () => {
     setFormProblem(null);
+    setActionView(view);
+    setSelected(null);
     if (!researcherCheck.ok) return setFormProblem(researcherCheck.text);
     const c = ctx();
     if (!c || !secret) return;
@@ -175,6 +191,8 @@ export default function AdminPage({ settings }: { settings: Settings }) {
 
   const openStudy = async () => {
     setFormProblem(null);
+    setActionView(view);
+    setSelected(null);
     if (!studyCheck.ok || !studyId) return setFormProblem(studyCheck.text);
     const c = ctx();
     if (!c || !secret) return;
@@ -198,338 +216,428 @@ export default function AdminPage({ settings }: { settings: Settings }) {
   const studies = ledger ? [...ledger.studies] : [];
   const steps = stepsOf(action, { prover, payer: "own" }, t);
   const ready = connection && secret;
+  const task: Task =
+    view === "researchers" ? "researcher" : view === "studies" ? "study" : "clinic";
+  const allClinics = clinics ?? [];
+  const allResearchers = researchers ?? [];
+
+  const proverChoice = (
+    <Segmented
+      name="admin-prover"
+      label={t("prover.legend")}
+      value={prover}
+      onChange={setProver}
+      options={settings.provers.map((p) => ({
+        value: p,
+        label: t(`prover.${p}`),
+        hint: t(`prover.${p}.hint`),
+      }))}
+    />
+  );
+
+  const submit = () => {
+    setPanelOpen(true);
+    void (task === "clinic"
+      ? registerClinic()
+      : task === "researcher"
+        ? approveResearcher()
+        : openStudy());
+  };
+
+  const form = (
+    <section className="section compose" aria-labelledby="task-heading">
+      <h2 id="task-heading" className="heading">
+        {t(`admin.${task}.title`)}
+      </h2>
+      {task === "clinic" ? (
+        <>
+          <p className="hint">{t("admin.clinic.hint")}</p>
+          <div className="field">
+            <label htmlFor="clinic-name">{t("admin.clinic.name")}</label>
+            <input
+              id="clinic-name"
+              autoComplete="off"
+              value={clinicName}
+              onChange={(e) => setClinicName(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="clinic-id">{t("admin.clinic.id")}</label>
+            <input
+              id="clinic-id"
+              className="input--wide"
+              autoComplete="off"
+              spellCheck={false}
+              value={clinicId}
+              onChange={(e) => setClinicId(e.target.value)}
+            />
+          </div>
+          <ValidationFooter ok={clinicCheck.ok} text={clinicCheck.text} />
+        </>
+      ) : task === "researcher" ? (
+        <>
+          <p className="hint">{t("admin.researcher.hint")}</p>
+          <div className="field">
+            <label htmlFor="researcher-name">{t("admin.researcher.name")}</label>
+            <input
+              id="researcher-name"
+              autoComplete="off"
+              value={researcherName}
+              onChange={(e) => setResearcherName(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="researcher-id">{t("admin.researcher.id")}</label>
+            <input
+              id="researcher-id"
+              className="input--wide"
+              autoComplete="off"
+              spellCheck={false}
+              value={researcherId}
+              onChange={(e) => setResearcherId(e.target.value)}
+            />
+          </div>
+          <ValidationFooter ok={researcherCheck.ok} text={researcherCheck.text} />
+        </>
+      ) : (
+        <>
+          <p className="hint">{t("admin.study.hint")}</p>
+          <div className="field">
+            <label htmlFor="study-name">{t("admin.study.name")}</label>
+            <input
+              id="study-name"
+              autoComplete="off"
+              value={studyName}
+              onChange={(e) => setStudyName(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="study-threshold">
+              {t("admin.study.threshold")} <span className="muted">(mg/dL)</span>
+            </label>
+            <input
+              id="study-threshold"
+              inputMode="numeric"
+              autoComplete="off"
+              value={threshold}
+              onChange={(e) => setThreshold(e.target.value)}
+            />
+          </div>
+          <ValidationFooter ok={studyCheck.ok} text={studyCheck.text} />
+        </>
+      )}
+      {proverChoice}
+      {formProblem && (
+        <p className="status status--error" role="alert">
+          {formProblem}
+        </p>
+      )}
+      <PrimaryButton disabled={action.busy} onPress={submit}>
+        {task === "clinic"
+          ? t("admin.clinic.register")
+          : task === "researcher"
+            ? t("admin.researcher.approve")
+            : t("admin.study.open")}
+      </PrimaryButton>
+    </section>
+  );
+
+  // The action's panel stays with the view it was started from.
+  const actionPanel =
+    panelOpen && steps && actionView === view ? (
+      <DetailPanel title={t(`admin.${task}.title`)} onClose={() => setPanelOpen(false)}>
+        <DetailSection title={t("ui.timeline")}>
+          <Timeline steps={steps} label={t("steps.label")} announce={false} />
+        </DetailSection>
+        <ActionStatus {...action} network={settings.networkId} />
+        {action.result && (
+          <Disclosure
+            publicItems={inspectorItems(action.result.disclosure.public, t)}
+            privateItems={inspectorItems(action.result.disclosure.private, t)}
+            transaction={{
+              id: action.result.txId,
+              bytes: action.result.bytes,
+              hex: action.result.provenHex,
+            }}
+          />
+        )}
+      </DetailPanel>
+    ) : null;
+
+  /** A clinic or a researcher as a row: on the ledger once its ID is in the tree. */
+  const memberRow = (m: RegisteredClinic, onLedger: boolean) => (
+    <ItemRow
+      key={m.id}
+      state={onLedger ? "done" : "todo"}
+      title={m.name}
+      stateText={onLedger ? t("ui.onLedger") : t("admin.notOnLedgerYet")}
+      selected={selected === m.id}
+      onSelect={() => {
+        setSelected(selected === m.id ? null : m.id);
+        setPanelOpen(false);
+      }}
+      chips={
+        <>
+          <Chip mono title={m.id}>{`${m.id.slice(0, 8)}…`}</Chip>
+          <Chip icon="calendar">{dayOf(m.at, lang)}</Chip>
+        </>
+      }
+      end={onLedger ? <Chip kind="ledger">{t("ui.onLedger")}</Chip> : undefined}
+    />
+  );
+  const chosenMember =
+    view === "clinics"
+      ? allClinics.find((c) => c.id === selected)
+      : view === "researchers"
+        ? allResearchers.find((r) => r.id === selected)
+        : undefined;
+  const memberOnLedger = (id: string) =>
+    view === "clinics"
+      ? !!ledger?.clinics.findPathForLeaf(fromHex(id))
+      : !!ledger?.researchers.findPathForLeaf(fromHex(id));
+  const memberPanel = chosenMember ? (
+    <DetailPanel title={chosenMember.name} onClose={() => setSelected(null)} focusOnOpen>
+      <DetailSection title={t("ui.properties")}>
+        <PropertyTiles
+          items={[
+            {
+              key: "status",
+              icon: "shield-check",
+              label: t("admin.onLedger"),
+              value: memberOnLedger(chosenMember.id) ? t("common.yes") : t("common.no"),
+              strong: true,
+            },
+            {
+              key: "at",
+              icon: "clock",
+              label: t("admin.at"),
+              value: dayOf(chosenMember.at, lang),
+            },
+          ]}
+        />
+      </DetailSection>
+      <Disclosure
+        publicItems={[
+          {
+            label: view === "clinics" ? t("admin.clinic.id") : t("admin.researcher.id"),
+            value: chosenMember.id,
+          },
+        ]}
+        privateItems={[
+          {
+            label: view === "clinics" ? t("admin.clinic.name") : t("admin.researcher.name"),
+            value: chosenMember.name,
+          },
+        ]}
+      />
+    </DetailPanel>
+  ) : null;
+
+  const LEDES: Record<typeof view, ProdKey> = {
+    clinics: "admin.clinics.private",
+    researchers: "admin.researchers.private",
+    studies: "admin.study.hint",
+    ledger: "admin.ledger.lede",
+    activity: "activity.lede",
+  };
+
+  let body: ReactNode;
+  if (!connection) {
+    body = (
+      <>
+        <WalletPanel networkId={settings.networkId} />
+        <p className="notice">{t("admin.needWallet")}</p>
+      </>
+    );
+  } else if (secret === null) {
+    body = (
+      <section className="section" aria-labelledby="secret-heading">
+        <h2 id="secret-heading" className="heading">
+          {t("admin.secret.title")}
+        </h2>
+        <p className="hint">{t("admin.secret.hint")}</p>
+        <div className="field">
+          <label htmlFor="admin-secret">{t("admin.secret.label")}</label>
+          <input
+            id="admin-secret"
+            className="input--wide"
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            value={secretText}
+            onChange={(e) => setSecretText(e.target.value)}
+          />
+        </div>
+        <button type="button" className="bracketed" onClick={() => void importSecret()}>
+          {t("admin.secret.import")}
+        </button>
+        {secretProblem && (
+          <p className="status status--error" role="alert">
+            {secretProblem}
+          </p>
+        )}
+      </section>
+    );
+  } else if (view === "ledger") {
+    body = (
+      <>
+        {secret && (
+          <FieldRows
+            label={t("admin.standing")}
+            rows={[
+              {
+                label: t("wallet.title"),
+                value: shortAddress(connection.addresses.unshielded),
+                mono: true,
+              },
+              {
+                label: t("admin.secret.short"),
+                value: <SecretField value={toHex(secret)} label={t("admin.secret.short")} />,
+                action: (
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => void setSecret(null)}
+                  >
+                    {t("admin.secret.forget")}
+                  </button>
+                ),
+              },
+            ]}
+          />
+        )}
+        <LedgerPanel settings={settings} />
+      </>
+    );
+  } else if (view === "activity") {
+    body = (
+      <ActivityList
+        title={t("activity.title")}
+        empty={t("activity.none")}
+        items={history.map((e) =>
+          activityOf(e, t, (entry) => {
+            const c = ctx();
+            if (c) void action.retry(entry, c).then(refresh);
+          }),
+        )}
+      />
+    );
+  } else {
+    body = (
+      <ViewLayout panel={actionPanel ?? memberPanel}>
+        {view === "clinics" && ready && (
+          <FieldRows
+            label={t("admin.standing")}
+            rows={[
+              {
+                label: t("wallet.title"),
+                value: shortAddress(connection.addresses.unshielded),
+                mono: true,
+              },
+              {
+                label: t("admin.secret.short"),
+                value: <SecretField value={toHex(secret)} label={t("admin.secret.short")} />,
+                testId: "admin-ready",
+                action: (
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => void setSecret(null)}
+                  >
+                    {t("admin.secret.forget")}
+                  </button>
+                ),
+              },
+            ]}
+          />
+        )}
+        {form}
+        {view === "clinics" &&
+          (allClinics.length === 0 ? (
+            <p className="muted">{t("admin.clinics.none")}</p>
+          ) : (
+            <div data-testid="admin-clinics">
+              <ItemSection title={t("admin.clinics.title")} count={allClinics.length}>
+                {[...allClinics]
+                  .reverse()
+                  .map((c) => memberRow(c, !!ledger?.clinics.findPathForLeaf(fromHex(c.id))))}
+              </ItemSection>
+            </div>
+          ))}
+        {view === "researchers" &&
+          (allResearchers.length === 0 ? (
+            <p className="muted">{t("admin.researchers.none")}</p>
+          ) : (
+            <div data-testid="admin-researchers">
+              <ItemSection title={t("admin.researchers.title")} count={allResearchers.length}>
+                {[...allResearchers]
+                  .reverse()
+                  .map((r) => memberRow(r, !!ledger?.researchers.findPathForLeaf(fromHex(r.id))))}
+              </ItemSection>
+            </div>
+          ))}
+        {view === "studies" &&
+          (studies.length === 0 ? (
+            <p className="muted">{t("admin.studies.none")}</p>
+          ) : (
+            <ItemSection title={t("admin.studies.title")} count={studies.length}>
+              {studies.map(([sid, study]) => (
+                <ItemRow
+                  key={toHex(sid)}
+                  testId="study-row"
+                  state="done"
+                  title={studyNameOf(sid)}
+                  stateText={t("ui.onLedger")}
+                  chips={
+                    <Chip kind="box">
+                      {t("admin.studies.rule", { threshold: String(study.glucoseThreshold) })}
+                    </Chip>
+                  }
+                  end={<Chip kind="ledger">{t("ui.onLedger")}</Chip>}
+                />
+              ))}
+            </ItemSection>
+          ))}
+        {view === "studies" && studies.length > 0 && (
+          <ul className="visually-hidden" data-testid="admin-studies">
+            {studies.map(([sid, study]) => (
+              <li key={toHex(sid)}>
+                {studyNameOf(sid)}:{" "}
+                {t("admin.studies.rule", { threshold: String(study.glucoseThreshold) })}
+              </li>
+            ))}
+          </ul>
+        )}
+      </ViewLayout>
+    );
+  }
+
+  const sidebar = (
+    <Sidebar
+      party="admin"
+      counts={{
+        clinics: allClinics.length,
+        researchers: allResearchers.length,
+        studies: studies.length,
+        activity: history.length,
+      }}
+      studies={studies.map(([sid]) => ({ id: toHex(sid), name: studyNameOf(sid) }))}
+    />
+  );
 
   return (
-    <>
-      <h1 className="title">{t("parties.admin")}</h1>
-      <p className="lede">{t("admin.lede")}</p>
+    <RoleLayout sidebar={sidebar}>
+      <ViewHead
+        icon={view === "activity" ? <Icon name="activity" /> : <IsoIcon name={ICONS.admin[view]} />}
+        title={t(viewKey("admin", view))}
+        lede={t(LEDES[view])}
+      />
       {readError && (
         <p className="status status--error" role="alert">
           {t("action.indexer", { detail: readError })}
         </p>
       )}
-
-      <div className="workspace">
-        <div className="workspace__compose">
-          {!connection && (
-            <>
-              <WalletPanel networkId={settings.networkId} />
-              <p className="notice">{t("admin.needWallet")}</p>
-            </>
-          )}
-
-          {connection && secret === null && (
-            <section className="section" aria-labelledby="secret-heading">
-              <h2 id="secret-heading" className="heading">
-                {t("admin.secret.title")}
-              </h2>
-              <p className="hint">{t("admin.secret.hint")}</p>
-              <div className="field">
-                <label htmlFor="admin-secret">{t("admin.secret.label")}</label>
-                <input
-                  id="admin-secret"
-                  className="input--wide"
-                  type="password"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={secretText}
-                  onChange={(e) => setSecretText(e.target.value)}
-                />
-              </div>
-              <button type="button" className="bracketed" onClick={() => void importSecret()}>
-                {t("admin.secret.import")}
-              </button>
-              {secretProblem && (
-                <p className="status status--error" role="alert">
-                  {secretProblem}
-                </p>
-              )}
-            </section>
-          )}
-
-          {ready && (
-            <>
-              <FieldRows
-                label={t("admin.standing")}
-                rows={[
-                  {
-                    label: t("wallet.title"),
-                    value: shortAddress(connection.addresses.unshielded),
-                    mono: true,
-                  },
-                  {
-                    label: t("admin.secret.short"),
-                    value: <SecretField value={toHex(secret)} label={t("admin.secret.short")} />,
-                    testId: "admin-ready",
-                    action: (
-                      <button
-                        type="button"
-                        className="link-button"
-                        onClick={() => void setSecret(null)}
-                      >
-                        {t("admin.secret.forget")}
-                      </button>
-                    ),
-                  },
-                ]}
-              />
-
-              <section className="section compose" aria-labelledby="task-heading">
-                <h2 id="task-heading" className="visually-hidden">
-                  {t("admin.task")}
-                </h2>
-                <Segmented
-                  name="admin-task"
-                  label={t("admin.task")}
-                  value={task}
-                  onChange={(v) => {
-                    setTask(v);
-                    setFormProblem(null);
-                  }}
-                  options={[
-                    { value: "clinic", label: t("admin.clinic.title") },
-                    { value: "researcher", label: t("admin.researcher.title") },
-                    { value: "study", label: t("admin.study.title") },
-                  ]}
-                />
-                {task === "clinic" ? (
-                  <>
-                    <p className="hint">{t("admin.clinic.hint")}</p>
-                    <div className="field">
-                      <label htmlFor="clinic-name">{t("admin.clinic.name")}</label>
-                      <input
-                        id="clinic-name"
-                        autoComplete="off"
-                        value={clinicName}
-                        onChange={(e) => setClinicName(e.target.value)}
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="clinic-id">{t("admin.clinic.id")}</label>
-                      <input
-                        id="clinic-id"
-                        className="input--wide"
-                        autoComplete="off"
-                        spellCheck={false}
-                        value={clinicId}
-                        onChange={(e) => setClinicId(e.target.value)}
-                      />
-                    </div>
-                    <ValidationFooter ok={clinicCheck.ok} text={clinicCheck.text} />
-                  </>
-                ) : task === "researcher" ? (
-                  <>
-                    <p className="hint">{t("admin.researcher.hint")}</p>
-                    <div className="field">
-                      <label htmlFor="researcher-name">{t("admin.researcher.name")}</label>
-                      <input
-                        id="researcher-name"
-                        autoComplete="off"
-                        value={researcherName}
-                        onChange={(e) => setResearcherName(e.target.value)}
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="researcher-id">{t("admin.researcher.id")}</label>
-                      <input
-                        id="researcher-id"
-                        className="input--wide"
-                        autoComplete="off"
-                        spellCheck={false}
-                        value={researcherId}
-                        onChange={(e) => setResearcherId(e.target.value)}
-                      />
-                    </div>
-                    <ValidationFooter ok={researcherCheck.ok} text={researcherCheck.text} />
-                  </>
-                ) : (
-                  <>
-                    <p className="hint">{t("admin.study.hint")}</p>
-                    <div className="field">
-                      <label htmlFor="study-name">{t("admin.study.name")}</label>
-                      <input
-                        id="study-name"
-                        autoComplete="off"
-                        value={studyName}
-                        onChange={(e) => setStudyName(e.target.value)}
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="study-threshold">
-                        {t("admin.study.threshold")} <span className="muted">(mg/dL)</span>
-                      </label>
-                      <input
-                        id="study-threshold"
-                        inputMode="numeric"
-                        autoComplete="off"
-                        value={threshold}
-                        onChange={(e) => setThreshold(e.target.value)}
-                      />
-                    </div>
-                    <ValidationFooter ok={studyCheck.ok} text={studyCheck.text} />
-                  </>
-                )}
-                <Segmented
-                  name="admin-prover"
-                  label={t("prover.legend")}
-                  value={prover}
-                  onChange={setProver}
-                  options={settings.provers.map((p) => ({
-                    value: p,
-                    label: t(`prover.${p}`),
-                    hint: t(`prover.${p}.hint`),
-                  }))}
-                />
-                {formProblem && (
-                  <p className="status status--error" role="alert">
-                    {formProblem}
-                  </p>
-                )}
-                <PrimaryButton
-                  disabled={action.busy}
-                  onPress={() =>
-                    void (task === "clinic"
-                      ? registerClinic()
-                      : task === "researcher"
-                        ? approveResearcher()
-                        : openStudy())
-                  }
-                >
-                  {task === "clinic"
-                    ? t("admin.clinic.register")
-                    : task === "researcher"
-                      ? t("admin.researcher.approve")
-                      : t("admin.study.open")}
-                </PrimaryButton>
-              </section>
-            </>
-          )}
-        </div>
-
-        <div className="workspace__result">
-          {steps && <Stepper steps={steps} label={t("steps.label")} announce={false} />}
-          <ActionStatus {...action} network={settings.networkId} />
-          {action.result && (
-            <Inspector
-              publicItems={inspectorItems(action.result.disclosure.public, t)}
-              privateItems={inspectorItems(action.result.disclosure.private, t)}
-              transaction={{
-                id: action.result.txId,
-                bytes: action.result.bytes,
-                hex: action.result.provenHex,
-              }}
-            />
-          )}
-          <ActivityList
-            title={t("activity.title")}
-            empty={t("activity.none")}
-            items={history.map((e) =>
-              activityOf(e, t, (entry) => {
-                const c = ctx();
-                if (c) void action.retry(entry, c).then(refresh);
-              }),
-            )}
-          />
-
-          {ready && (
-            <section className="section" aria-labelledby="clinics-heading">
-              <h2 id="clinics-heading" className="heading">
-                {t("admin.clinics.title")}
-              </h2>
-              {(clinics ?? []).length === 0 ? (
-                <p className="muted">{t("admin.clinics.none")}</p>
-              ) : (
-                <div className="table-wrap">
-                  <table className="table" data-testid="admin-clinics">
-                    <thead>
-                      <tr>
-                        <th scope="col">{t("admin.clinic.name")}</th>
-                        <th scope="col">{t("admin.clinic.id")}</th>
-                        <th scope="col">{t("admin.onLedger")}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(clinics ?? []).map((c) => (
-                        <tr key={c.id}>
-                          <td>{c.name}</td>
-                          <td>
-                            <code>{c.id.slice(0, 16)}…</code>
-                          </td>
-                          <td>
-                            {ledger?.clinics.findPathForLeaf(fromHex(c.id))
-                              ? t("common.yes")
-                              : t("common.no")}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              <p className="hint">{t("admin.clinics.private")}</p>
-            </section>
-          )}
-
-          {ready && (
-            <section className="section" aria-labelledby="researchers-heading">
-              <h2 id="researchers-heading" className="heading">
-                {t("admin.researchers.title")}
-              </h2>
-              {(researchers ?? []).length === 0 ? (
-                <p className="muted">{t("admin.researchers.none")}</p>
-              ) : (
-                <div className="table-wrap">
-                  <table className="table" data-testid="admin-researchers">
-                    <thead>
-                      <tr>
-                        <th scope="col">{t("admin.researcher.name")}</th>
-                        <th scope="col">{t("admin.researcher.id")}</th>
-                        <th scope="col">{t("admin.onLedger")}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(researchers ?? []).map((r) => (
-                        <tr key={r.id}>
-                          <td>{r.name}</td>
-                          <td>
-                            <code>{r.id.slice(0, 16)}…</code>
-                          </td>
-                          <td>
-                            {ledger?.researchers.findPathForLeaf(fromHex(r.id))
-                              ? t("common.yes")
-                              : t("common.no")}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              <p className="hint">{t("admin.researchers.private")}</p>
-            </section>
-          )}
-
-          {ready && (
-            <section className="section" aria-labelledby="studies-heading">
-              <h2 id="studies-heading" className="heading">
-                {t("admin.studies.title")}
-              </h2>
-              {studies.length === 0 ? (
-                <p className="muted">{t("admin.studies.none")}</p>
-              ) : (
-                <ul data-testid="admin-studies">
-                  {studies.map(([sid, study]) => (
-                    <li key={toHex(sid)}>
-                      <strong>{studyNameOf(sid)}</strong>:{" "}
-                      {t("admin.studies.rule", { threshold: String(study.glucoseThreshold) })}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          )}
-        </div>
-      </div>
-    </>
+      {body}
+    </RoleLayout>
   );
 }
