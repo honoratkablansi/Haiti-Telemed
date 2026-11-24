@@ -123,7 +123,7 @@ test("for less motion, nothing moves", async ({ page }) => {
   expect(await motion()).toBe(0);
 });
 
-test("two columns: the left one 60% wider than the right, and stacked on a phone", async ({
+test("the connect card beside its aside; a role's sidebar beside its view, a drawer on a phone", async ({
   browser,
 }) => {
   const ratio = (page: Page, left: string, right: string) =>
@@ -142,16 +142,19 @@ test("two columns: the left one 60% wider than the right, and stacked on a phone
   await page.goto("/");
   await page.locator(".connect__aside").waitFor();
   expect((await ratio(page, ".connect__card", ".connect__aside"))?.side).toBe(true);
+  // A role's page: its sidebar of views beside the view; on a phone, a drawer, closed until opened.
   await page.goto("/#/researcher");
   await openVault(page);
-  // The two columns show once a wallet is connected.
   await page.getByRole("button", { name: "Connect", exact: true }).click();
-  await page.locator(".workspace__result").waitFor();
-  const r = await ratio(page, ".workspace__compose", ".workspace__result");
-  expect(r?.side).toBe(true);
-  expect(r?.ratio ?? 0).toBeCloseTo(1.6, 1);
+  await page.locator(".role-layout__content").waitFor();
+  expect((await ratio(page, ".sidebar", ".role-layout__content"))?.side).toBe(true);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  expect((await ratio(page, ".workspace__compose", ".workspace__result"))?.side).toBe(false);
+  await expect(page.getByRole("navigation", { name: "Views" })).toBeHidden();
+  await page.getByTestId("sidebar-toggle").click();
+  await expect(page.getByRole("navigation", { name: "Views" })).toBeVisible();
+  await page.getByTestId("view-answers").click();
+  await expect(page.getByRole("navigation", { name: "Views" })).toBeHidden();
+  await expect(page.getByTestId("page-view")).toHaveText("Answers");
   await context.close();
 });

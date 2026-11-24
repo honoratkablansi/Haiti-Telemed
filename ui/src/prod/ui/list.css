@@ -439,3 +439,10 @@ details.detail-section > summary {
     border-width: 1px 0 0;
   }
 }
+
+/* Small controls above a list: "Read the ledger again". */
+.view-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 var(--space-2);
+}
