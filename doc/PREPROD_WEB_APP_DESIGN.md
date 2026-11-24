@@ -27,6 +27,8 @@ A webhook tester by Elia ([@eliakuratli on X](https://x.com/eliakuratli/status/2
 
 It fits Telesphoros closely: every action on the production page is already a pipeline with stages and timings (build, prove, pay, on the ledger), and the project's whole point is showing **what goes public and what stays private**, which an inspector can show exactly.
 
+An alternative, taking the design from Metis's sidebar, list and detail panel instead, is studied in [comparisons/METIS_DESIGN.md](comparisons/METIS_DESIGN.md).
+
 ## Principles
 
 1. **One screen per party, two columns:** what the person does on the left, what happened on the right. Wherever there are two columns, the left one is 60% wider than the right (1.6 : 1, #59); on a phone they stack.
