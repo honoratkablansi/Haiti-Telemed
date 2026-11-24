@@ -611,3 +611,65 @@ a.sidebar__row:hover {
 .gate .section {
   border-radius: var(--radius-xl);
 }
+
+/* ---------- The bottom bar (shell/BottomBar.tsx): a phone's tabs ---------- */
+
+.bottombar {
+  display: none;
+}
+
+@media (max-width: 47.99rem) {
+  /* With tabs at the bottom, the sidebar's drawer and its button aren't needed. */
+  .role-layout[data-tabs] > .sidebar,
+  .app:has(.bottombar) [data-testid="sidebar-toggle"] {
+    display: none;
+  }
+
+  .role-layout[data-tabs] .role-layout__content {
+    padding-bottom: 5rem;
+  }
+
+  /* The status bar ends the page, so the tabs can hold the bottom of the screen. */
+  .app:has(.bottombar) .statusbar {
+    position: static;
+    padding-bottom: 4.5rem;
+  }
+
+  .bottombar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: var(--space-2) var(--space-1) max(var(--space-2), env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: var(--panel);
+  }
+
+  .bottombar__tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.1875rem;
+    min-height: var(--hit);
+    color: var(--muted);
+    font-size: 0.6875rem;
+    text-decoration: none;
+  }
+
+  .bottombar__tab[aria-current="page"] {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .bottombar__pill {
+    display: grid;
+    place-items: center;
+    padding: 0.125rem 0.875rem;
+    border-radius: var(--pill);
+  }
+
+  .bottombar__tab[aria-current="page"] .bottombar__pill {
+    background: var(--tint-2);
+  }
+}

@@ -39,6 +39,7 @@ const en = {
   "shell.vault": "Vault unlocked",
   "shell.failed": "{count} failed",
   "shell.status": "Status",
+  "shell.tabs.label": "Views",
   "shell.set.label": "Electric colours",
   "shell.set.mono": "Mono",
   "shell.set.electric": "Electric",
@@ -540,6 +541,7 @@ const en = {
   "patient.visits.item": "{date}, {clinic}: glucose {glucose} mg/dL.",
   "patient.visits.onLedger": "Recorded on the ledger.",
   "patient.visits.notOnLedger": "Not found on the ledger.",
+  "patient.consents.answers": "Answers given for this study",
   "patient.consents.title": "My consents",
   "patient.consents.hint":
     "Agreeing puts a pseudonym for that study only on the ledger. You can withdraw at any time: new requests are then refused.",
@@ -659,6 +661,7 @@ const fr: Record<ProdKey, string> = {
   "shell.vault": "Coffre déverrouillé",
   "shell.failed": "{count} en échec",
   "shell.status": "État",
+  "shell.tabs.label": "Vues",
   "shell.set.label": "Couleurs Electric",
   "shell.set.mono": "Mono",
   "shell.set.electric": "Electric",
@@ -1172,6 +1175,7 @@ const fr: Record<ProdKey, string> = {
   "patient.visits.item": "{date}, {clinic} : glycémie {glucose} mg/dL.",
   "patient.visits.onLedger": "Enregistrée dans le registre.",
   "patient.visits.notOnLedger": "Introuvable dans le registre.",
+  "patient.consents.answers": "Réponses données pour cette étude",
   "patient.consents.title": "Mes consentements",
   "patient.consents.hint":
     "Accepter met dans le registre un pseudonyme pour cette étude seulement. Vous pouvez le retirer à tout moment : les nouvelles demandes sont alors refusées.",

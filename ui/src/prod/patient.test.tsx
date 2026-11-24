@@ -93,6 +93,8 @@ describe("the patient's page", () => {
   };
 
   it("makes the patient's secret and shows their card for a clinic, with no wallet", async () => {
+    // Each of the patient's actions is in its own view.
+    window.location.hash = "#/patient/card";
     render(<PatientPage settings={settings} />);
     await screen.findByLabelText("The clinic's ID");
     expect(screen.queryByTestId("patient-ref")).toBeNull();
@@ -110,9 +112,15 @@ describe("the patient's page", () => {
 
   it("keeps a copy for this patient only, from a file, in French", async () => {
     act(() => setLang("fr"));
+    window.location.hash = "#/patient/card";
     render(<PatientPage settings={settings} />);
     // The copy below was recorded by the clinic whose ID is 09…09.
     const ref = await cardFor("09".repeat(32), "L'identifiant de la clinique");
+    // Visits are received in their own view.
+    await act(async () => {
+      window.location.hash = "#/patient/visits";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
     const input = screen.getByLabelText("Ouvrir un fichier") as HTMLInputElement;
     const open = async (text: string, expected: string) => {
       fireEvent.change(input, { target: { files: [new File([text], "visit.json")] } });
@@ -135,8 +143,10 @@ describe("the patient's page", () => {
   const code = `tsr1.${studyHex}.${"5a".repeat(32)}`;
 
   it("reads a request, says why the answer would be refused, and warns before the own wallet", async () => {
+    // Each of the patient's actions is in its own view.
+    window.location.hash = "#/patient/requests";
     render(<PatientPage settings={settings} />);
-    await screen.findByLabelText("The clinic's ID");
+    await screen.findByLabelText("Request code");
     fireEvent.change(screen.getByLabelText("Request code"), { target: { value: code } });
     expect(screen.getByTestId("asked").textContent).toContain("FIU diabetes 2026");
     // The footer says what is missing; the button waits for a visit.
@@ -153,19 +163,22 @@ describe("the patient's page", () => {
     expect(screen.getByTestId("own-wallet-warning").textContent).toContain(
       "links your pseudonyms across studies",
     );
-    // Nothing has run: no sheet to show yet.
-    expect(screen.getByTestId("result-panel").className).not.toContain("sheet");
+    // Nothing has run: no stages to show yet.
+    expect(screen.queryByTestId("result-panel")).toBeNull();
   });
 
   it("refuses what isn't a request code, in French", async () => {
     act(() => setLang("fr"));
+    // Each of the patient's actions is in its own view.
+    window.location.hash = "#/patient/requests";
     render(<PatientPage settings={settings} />);
-    await screen.findByLabelText("L'identifiant de la clinique");
+    await screen.findByLabelText("Code de demande");
     fireEvent.change(screen.getByLabelText("Code de demande"), { target: { value: "bonjour" } });
     expect(screen.getByText("Ce n'est pas un code de demande.").getAttribute("role")).toBe("alert");
     fireEvent.change(screen.getByLabelText("Code de demande"), { target: { value: code } });
     expect(screen.getByTestId("asked").textContent).toContain("L'étude qui demande");
     expect(screen.getByText(/Vous n'avez pas consenti/).closest("[role=status]")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Activité récente" })).toBeTruthy();
+    // The activity is a view of its own, in the sidebar.
+    expect(screen.getByTestId("view-activity").textContent).toContain("Activité");
   });
 });
