@@ -101,6 +101,7 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
   const [checked, setChecked] = useState(false);
   const [recorded, setRecorded] = useState<VisitBundle | null>(null);
   const [given, setGiven] = useVaultEntry<string[]>("clinic/given");
+  const [givenNow, setGivenNow] = useState<string[] | null>(null);
   const view = useView("clinic");
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -193,13 +194,16 @@ export default function ClinicPage({ settings }: { settings: Settings }) {
   const steps = stepsOf(action, { prover, payer: "own" }, t);
   const canRecord = identity && registered && connection;
   const all = [...(visits ?? [])].reverse();
-  const givenSet = new Set(given ?? []);
+  // Ticked at once; the vault keeps it a moment later.
+  const givenSet = new Set(givenNow ?? given ?? []);
   const toGive = all.filter((v) => !givenSet.has(commitmentHex(v)));
   const ofToday = all.filter((v) => v.visit.visitDate === today());
   const markGiven = async (v: VisitBundle, yes: boolean) => {
     const id = commitmentHex(v);
-    const rest = (given ?? []).filter((g) => g !== id);
-    await setGiven(yes ? [...rest, id] : rest);
+    const rest = [...givenSet].filter((g) => g !== id);
+    const next = yes ? [...rest, id] : rest;
+    setGivenNow(next);
+    await setGiven(next);
   };
 
   /** The copy, and whether the patient has it. */
