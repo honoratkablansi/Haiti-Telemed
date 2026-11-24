@@ -344,6 +344,8 @@ const en = {
   "refusal.no request from an approved researcher": "no approved researcher opened this request",
   "refusal.the record does not match a recorded visit": "the visit doesn't match a recorded visit",
 
+  "admin.studies.lede":
+    "The studies on the ledger, each with its rule. Anyone can read them; a patient's answer says only whether they meet it.",
   "admin.notOnLedgerYet": "not on the ledger yet",
   "admin.at": "Added",
   "admin.ledger.lede":
@@ -980,6 +982,8 @@ const fr: Record<ProdKey, string> = {
   "refusal.the record does not match a recorded visit":
     "la consultation ne correspond à aucune consultation enregistrée",
 
+  "admin.studies.lede":
+    "Les études dans le registre, chacune avec sa règle. Tout le monde peut les lire ; la réponse d'un patient dit seulement s'il la remplit.",
   "admin.notOnLedgerYet": "pas encore dans le registre",
   "admin.at": "Ajouté le",
   "admin.ledger.lede":

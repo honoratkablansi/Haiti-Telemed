@@ -1,6 +1,6 @@
 # Telesphoros in Metis's design
 
-What the production web app would look like if it took its design from [Metis](https://github.com/honoratkablansi/metis), the local-first task manager built in Rust and GPUI, instead of from Token Terminal ([PREPROD_WEB_APP_DESIGN.md](../PREPROD_WEB_APP_DESIGN.md#the-design-system)). It's a design study: nothing here is built.
+What the production web app would look like if it took its design from [Metis](https://github.com/honoratkablansi/metis), the local-first task manager built in Rust and GPUI, instead of from Token Terminal ([PREPROD_WEB_APP_DESIGN.md](../PREPROD_WEB_APP_DESIGN.md#the-design-system)). It started as a design study; it was then built on the `metis-design` branch (milestone "Metis design", #63–#70). [What was built](#what-was-built) says how the result differs from the study.
 
 **What the page does stays the same,** as in the current redesign: building, proving and paying, the vaults, role access, HRDF's service. Only the look and the layout change. **All data stays synthetic.**
 
@@ -20,6 +20,7 @@ What the production web app would look like if it took its design from [Metis](h
 - [The components](#the-components)
 - [Steps](#steps)
 - [Recommendation](#recommendation)
+- [What was built](#what-was-built)
 
 ## Short answer
 
@@ -258,9 +259,36 @@ Most of today's components (`ui/src/prod/components/`) keep their job and change
 
 Do the researcher's page first, behind a setting, and compare it with today's on the same devnet run before changing the others.
 
+## What was built
+
+The whole design was built, not the hybrid recommended above: the branch is itself the trial, and `prepod-ui-web-app` keeps the Token Terminal look to compare with. Each step has its issue, with what was done, how it was tested and the problems met.
+
+| Step | Issue | Where |
+| --- | --- | --- |
+| Tokens, fonts and the two sets | #63 | `ui/src/prod/theme.css`, `themeSet.ts`, `fonts/`, `ui/StateRing.tsx` |
+| The shell | #64 | `ui/src/prod/shell/` (title bar, sidebar, status bar), `views.ts`, `router.ts`, `pages/HomePage.tsx` |
+| List rows and the detail panel | #65 | `ui/src/prod/ui/ItemList.tsx`, `DetailPanel.tsx`, `Timeline.tsx`, `Disclosure.tsx`, `Chip.tsx`, `list.css` |
+| The researcher's page | #66 | `pages/ResearcherPage.tsx` |
+| The administrator's and the clinic's pages | #67 | `pages/AdminPage.tsx`, `pages/ClinicPage.tsx` |
+| The patient's page | #68 | `pages/PatientPage.tsx`, `shell/BottomBar.tsx` |
+| Activity and Quick Find | #69 | `ui/ActivityList.tsx`, `shell/QuickFind.tsx` |
+| Accessibility, phones, tests and docs | #70 | `e2e/`, this page, [SCREENSHOTS.md](../SCREENSHOTS.md) |
+
+Where it differs from the study:
+
+- **Four themes, not three.** Electric has a light version too (Metis's `ELECTRIC_LIGHT`), so the set and light / night are two independent switches in the status bar.
+- **Light is the default only when the system states no preference.** The page still follows the system's light or night first, as before.
+- **Field edges are darker than Metis's borders** (`#8c8c8c` on white): Metis's `#dcdcdc` is 1.3:1, below the 3:1 WCAG asks of form fields. Electric's light red is darker too (`#c4281c`), and Electric's blue text at night is `#8a8aff`, since `#5252ff` is only 3.7:1 on black.
+- **Each administrator's task is a view.** The study had a **+** that chooses between registering a clinic, approving a researcher and opening a study; each view now holds its own form above its list, which needs no chooser. There is no floating **+**: the form is in view.
+- **"To give" needed a new vault entry.** Nothing recorded whether a patient had their copy, so a visit's panel has a box to tick, kept as `clinic/given`.
+- **The clinic's review opens when the visit is checked,** not live as it is typed: checking catches the mistakes first, as before.
+- **The administrator's register shows the ID as public and the name as kept here** in a clinic's or researcher's panel, the same Disclosure sections an action shows.
+- **On a phone, every role but the patient keeps the sidebar, as a drawer;** the patient gets the bottom bar. The status bar is one line that scrolls sideways, and ends the page under the patient's tabs.
+- **Quick Find opens a view, not the row itself.** Selecting the row as well is left for later.
+
 ## Limits of this page
 
 - Metis was read at commit `212b071` (its README, `src/theme.rs`, `src/sidebar.rs`, `src/status_bar.rs`, its screenshots and `docs/ANDROID.md`). Sizes such as the panel's width and the tile corners are read from the screenshots, not from the code.
 - The mockups are static HTML drawn by hand from the screenshots: spacing and sizes are close to Metis's, not measured from it.
-- None of this has been built, and nothing here was shown to users. Whether clinic staff find a sidebar easier than one page isn't known.
+- Nothing here was shown to users. Whether clinic staff find a sidebar easier than one page isn't known.
 - IBM Plex Mono isn't in Metis; it would be a new font file, under the same OFL licence as Plex Sans.

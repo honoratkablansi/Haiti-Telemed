@@ -256,6 +256,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     const phoneVideo = join(work, "phone.y4m");
     qrVideo(phoneCopy, phoneVideo);
     onPhone = await phone.open(phoneVideo);
+    await toView(onPhone, "visits");
     await onPhone.getByRole("button", { name: "Scan the QR code", exact: true }).click();
     await expect(onPhone.locator("video")).toBeVisible();
     await shot(onPhone, "11-patient-scanning-phone", false);
@@ -263,6 +264,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
       timeout: 30_000,
     });
     await shot(onPhone, "12-patient-visit-added-phone");
+    await toView(onPhone, "consents");
     await onPhone.getByRole("radio", { name: /HRDF's proving service/ }).check();
     const phoneConsents = onPhone.getByRole("region", { name: "My consents" });
     await phoneConsents
@@ -282,6 +284,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     const computerVideo = join(work, "computer.y4m");
     qrVideo(computerCopy, computerVideo);
     onComputer = await computer.open(computerVideo);
+    await toView(onComputer, "visits");
     await onComputer.getByRole("button", { name: "Scan the QR code", exact: true }).click();
     await expect(onComputer.locator("video")).toBeVisible();
     await onComputer.getByRole("region", { name: "Receive a visit" }).scrollIntoViewIfNeeded();
@@ -290,6 +293,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
       timeout: 30_000,
     });
     await shot(onComputer, "22-patient-computer-visit-added");
+    await toView(onComputer, "consents");
     await onComputer.getByRole("radio", { name: /HRDF's proving service/ }).check();
     const computerConsents = onComputer.getByRole("region", { name: "My consents" });
     await computerConsents
@@ -317,6 +321,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
       second: string,
       names: [string, string, string],
     ) => {
+      await toView(page, "requests");
       const answer = page.getByRole("region", { name: "Answer a researcher" });
       await page.getByLabel("Request code").fill(first);
       await answer.getByRole("radio", { name: /^My own wallet/ }).check();
@@ -368,6 +373,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
 
     // The phone patient's page in French, and the home page in night mode.
     onPhone = await phone.open(null, "fr");
+    await toView(onPhone, "visits");
     await expect(onPhone.getByTestId("patient-visits")).toBeVisible();
     await shot(onPhone, "18-patient-french-phone");
     const night = await party("/", "en", "dark");

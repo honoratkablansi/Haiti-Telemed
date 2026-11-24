@@ -433,8 +433,35 @@ a.sidebar__row:hover {
   height: 0.8125rem;
 }
 
-/* On a phone, the status bar's controls are large enough for a finger. */
+/* On a phone, the status bar is one line that scrolls sideways, its controls large enough for a
+   finger; the backup form opens above it, across the screen. */
 @media (max-width: 40rem) {
+  .statusbar,
+  .statusbar__group {
+    flex-wrap: nowrap;
+  }
+
+  .statusbar {
+    overflow-x: auto;
+    justify-content: flex-start;
+  }
+
+  .statusbar__group {
+    flex: none;
+  }
+
+  .statusbar__group--end {
+    margin-left: 0;
+  }
+
+  .vault-bar__backup {
+    position: fixed;
+    left: var(--space-3);
+    right: var(--space-3);
+    bottom: 4.5rem;
+    width: auto;
+  }
+
   .statusbar .lang-toggle,
   .statusbar .theme-toggle,
   .statusbar .set-toggle,

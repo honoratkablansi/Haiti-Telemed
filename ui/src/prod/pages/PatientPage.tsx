@@ -580,11 +580,9 @@ export default function PatientPage({ settings }: { settings: Settings }) {
     );
   }
 
-  const LEDES: Record<typeof view, ProdKey> = {
+  // The card says what the page is; the other views' sections say what each does.
+  const LEDES: Partial<Record<typeof view, ProdKey>> = {
     card: "patient.lede",
-    visits: "patient.receive.hint",
-    consents: "patient.consents.hint",
-    requests: "patient.answer.hint",
     activity: "activity.lede",
   };
 
@@ -608,7 +606,7 @@ export default function PatientPage({ settings }: { settings: Settings }) {
           view === "activity" ? <Icon name="activity" /> : <IsoIcon name={ICONS.patient[view]} />
         }
         title={t(viewKey("patient", view))}
-        lede={t(LEDES[view])}
+        lede={LEDES[view] ? t(LEDES[view]) : undefined}
       />
       {!readUrl && (
         <p className="status status--error" role="alert">
