@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setLang } from "../lib/lang";
-import RoleGate from "./components/RoleGate";
+import RoleGate, { VaultBar } from "./components/RoleGate";
 import { unlockedVault } from "./store";
 import { freshVaults } from "./testVaults";
 
@@ -12,11 +12,15 @@ beforeEach(async () => {
 });
 afterEach(() => cleanup());
 
+// The page behind its gate, and the status bar's vault item, which shows once the vault is open.
 const page = (role: "clinic" | "patient") =>
   render(
-    <RoleGate role={role} title={role}>
-      <p>{role}'s page</p>
-    </RoleGate>,
+    <>
+      <RoleGate role={role} title={role}>
+        <p>{role}'s page</p>
+      </RoleGate>
+      <VaultBar role={role} />
+    </>,
   );
 
 const type = (label: string, value: string) =>
