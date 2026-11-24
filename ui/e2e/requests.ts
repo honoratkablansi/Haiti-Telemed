@@ -46,7 +46,7 @@ export async function approveResearcher(
   if (await make.isVisible()) await make.click();
   const id = (await shown.textContent()) ?? "";
   expect(id).toMatch(/^[0-9a-f]{64}$/);
-  await admin.getByRole("radio", { name: "Approve a researcher" }).check();
+  await toView(admin, "researchers");
   await admin.getByLabel("Researcher's name").fill(name);
   await admin.getByLabel("Researcher ID").fill(id);
   await admin.getByRole("button", { name: "Approve", exact: true }).click();

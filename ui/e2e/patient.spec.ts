@@ -9,6 +9,7 @@ import type { StandinWallet } from "../../backend/src/standin/wallet.ts";
 import { approveResearcher, openRequests } from "./requests";
 import { installStandin } from "./standin";
 import { openVault } from "./vault";
+import { toView } from "./views";
 
 /*
   Step 4 of doc/PREPROD_UI.md, on the built page against the devnet: a patient without a wallet
@@ -186,7 +187,7 @@ test.describe("the patient's page on the devnet", () => {
       await admin.getByRole("button", { name: "Register", exact: true }).click();
       await expect(admin.getByTestId("action-done")).toBeVisible(PROOF);
       const study = `Patient ${Date.now().toString(36)}`;
-      await admin.getByRole("radio", { name: "Open a study" }).check();
+      await toView(admin, "studies");
       await admin.getByLabel("Study's name").fill(study);
       await admin.getByLabel("Glucose threshold").fill("140");
       await admin.getByRole("button", { name: "Open the study" }).click();

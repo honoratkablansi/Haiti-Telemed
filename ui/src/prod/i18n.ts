@@ -336,6 +336,10 @@ const en = {
   "refusal.no request from an approved researcher": "no approved researcher opened this request",
   "refusal.the record does not match a recorded visit": "the visit doesn't match a recorded visit",
 
+  "admin.notOnLedgerYet": "not on the ledger yet",
+  "admin.at": "Added",
+  "admin.ledger.lede":
+    "What anyone can read on the public ledger: counts and each study's rule, never who. Also this administrator's wallet and secret.",
   "admin.lede":
     "Register each clinic and approve each researcher by the ID they give you, and open studies with their public rule. Your wallet pays the fees.",
   "admin.needWallet":
@@ -412,6 +416,15 @@ const en = {
   "clinic.public":
     "What becomes public: one salted commitment, hiding the clinic, the patient and every value. Nothing else.",
   "clinic.back": "Correct",
+  "clinic.given": "The patient has their copy",
+  "clinic.notGiven": "Copy not given yet",
+  "clinic.copyGiven": "Given",
+  "clinic.theRecord": "The record",
+  "clinic.everyValue": "every value of the visit",
+  "clinic.noneToday": "No visit recorded today in this browser.",
+  "clinic.noneToGive": "Every patient has their copy.",
+  "clinic.give.lede":
+    "Visits whose patient doesn't have their copy yet. Choose one to show its QR code or save its file, then tick that the patient has it.",
   "clinic.record": "Record the visit",
   "clinic.another": "Enter another visit",
   "clinic.visits": "This clinic's visits",
@@ -950,6 +963,10 @@ const fr: Record<ProdKey, string> = {
   "refusal.the record does not match a recorded visit":
     "la consultation ne correspond à aucune consultation enregistrée",
 
+  "admin.notOnLedgerYet": "pas encore dans le registre",
+  "admin.at": "Ajouté le",
+  "admin.ledger.lede":
+    "Ce que tout le monde peut lire dans le registre public : des nombres et la règle de chaque étude, jamais qui. Ainsi que le portefeuille et le secret de cet administrateur.",
   "admin.lede":
     "Enregistrez chaque clinique et approuvez chaque chercheur par l'identifiant qu'ils vous donnent, et ouvrez des études avec leur règle publique. Votre portefeuille paie les frais.",
   "admin.needWallet":
@@ -1027,6 +1044,15 @@ const fr: Record<ProdKey, string> = {
   "clinic.public":
     "Ce qui devient public : un engagement salé, qui cache la clinique, le patient et chaque valeur. Rien d'autre.",
   "clinic.back": "Corriger",
+  "clinic.given": "Le patient a sa copie",
+  "clinic.notGiven": "Copie pas encore remise",
+  "clinic.copyGiven": "Remise",
+  "clinic.theRecord": "Le dossier",
+  "clinic.everyValue": "toutes les valeurs de la consultation",
+  "clinic.noneToday": "Aucune consultation enregistrée aujourd'hui dans ce navigateur.",
+  "clinic.noneToGive": "Chaque patient a sa copie.",
+  "clinic.give.lede":
+    "Les consultations dont le patient n'a pas encore sa copie. Choisissez-en une pour montrer son code QR ou enregistrer son fichier, puis cochez que le patient l'a.",
   "clinic.record": "Enregistrer la consultation",
   "clinic.another": "Saisir une autre consultation",
   "clinic.visits": "Consultations de cette clinique",

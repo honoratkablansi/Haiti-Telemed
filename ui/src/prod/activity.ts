@@ -22,6 +22,10 @@ export const timeOf = (iso: string) => {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 
+/** "12 Nov", in the reader's language. */
+export const dayOf = (iso: string, lang: string) =>
+  new Intl.DateTimeFormat(lang, { day: "numeric", month: "short" }).format(new Date(iso));
+
 export function activityOf(
   entry: HistoryEntry,
   t: T,

@@ -209,7 +209,7 @@ test("screenshots of every page, through the whole flow", async ({ browser, play
     await shot(admin, "04a-admin-proving");
     await expect(admin.getByTestId("action-done")).toBeVisible(PROOF);
     const study = "FIU diabetes 2026";
-    await admin.getByRole("radio", { name: "Open a study" }).check();
+    await toView(admin, "studies");
     await admin.getByLabel("Study's name").fill(study);
     await admin.getByLabel("Glucose threshold").fill("150");
     await admin.getByRole("button", { name: "Open the study" }).click();
