@@ -10,13 +10,13 @@
  * HRDF_DAILY_LIMIT   how many patients' transactions it pays for per day, UTC (default 200)
  * HRDF_LIMIT_FILE    where to keep today's count, so a restart doesn't start the day over
  *                    (default: hrdf-limit.json in the working directory)
- * WALLET_PHRASE or WALLET_SEED
+ * WALLET_PHRASE_FILE, WALLET_PHRASE or WALLET_SEED
  *                    HRDF's funded wallet, which pays patients' fees. On the local devnet it
  *                    defaults to the devnet's second pre-funded wallet, so it never spends the same
  *                    DUST as the genesis wallet the tests' stand-in uses.
  */
 import { WebSocket } from "ws";
-import { network, walletSeed } from "../midnight/network.js";
+import { network, walletConfigured, walletSeed } from "../midnight/network.js";
 import { balanceProven, createWallet, ensureDust, submitBalanced } from "../midnight/wallet.js";
 import { DailyLimit, fileStore } from "./limit.js";
 import { createFeeService } from "./service.js";
@@ -47,10 +47,7 @@ const limit = new DailyLimit(
   fileStore(process.env.HRDF_LIMIT_FILE ?? "hrdf-limit.json"),
 );
 
-const seed =
-  network.isPublic || process.env.WALLET_PHRASE || process.env.WALLET_SEED
-    ? walletSeed()
-    : DEVNET_HRDF_SEED;
+const seed = network.isPublic || walletConfigured() ? walletSeed() : DEVNET_HRDF_SEED;
 console.log(`HRDF service on ${network.networkId}, for ${contract}. Syncing HRDF's wallet…`);
 const ctx = await createWallet(seed);
 await ensureDust(ctx);

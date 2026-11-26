@@ -13,6 +13,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "wallet": "tsx src/wallet-check.ts",
+    "wallet:new": "tsx src/wallet-new.ts",
     "e2e:parties": "tsx src/e2e-parties.ts",
     "devnet:contract": "TEST_SETUP_FILE=../ui/e2e/.devnet.json ADMIN_SECRET_FILE=../ui/e2e/.admin-secret.txt tsx src/deploy.ts",
     "hrdf": "tsx src/hrdf/main.ts",

@@ -23,6 +23,8 @@ export type Settings = {
   readonly payers: readonly Payer[];
   /** HRDF's fee and proving service, or null when neither "hrdf" nor "service" is offered. */
   readonly hrdfService: string | null;
+  /** Where the circuits' files are, when not beside the page (chain/zk-base.ts), or null. */
+  readonly zkUrl: string | null;
 };
 
 export type SettingName =
@@ -30,7 +32,8 @@ export type SettingName =
   | "VITE_NETWORK_ID"
   | "VITE_PROVERS"
   | "VITE_PAYERS"
-  | "VITE_HRDF_SERVICE";
+  | "VITE_HRDF_SERVICE"
+  | "VITE_ZK_URL";
 
 export type SettingProblem =
   | "missing"
@@ -122,6 +125,15 @@ export function readSettings(env: Env): SettingsResult {
     errors.push({ name: "VITE_HRDF_SERVICE", problem: "missing" });
   }
 
+  // Optional: the circuits' files stay beside the page unless the build names another host.
+  const rawZk = get("VITE_ZK_URL");
+  let zkUrl: string | null = null;
+  if (rawZk !== "") {
+    const checked = serviceUrl(rawZk);
+    if (checked.ok) zkUrl = checked.value;
+    else errors.push({ name: "VITE_ZK_URL", problem: checked.problem });
+  }
+
   if (errors.length > 0 || !provers.ok || !payers.ok) return { ok: false, errors };
   return {
     ok: true,
@@ -131,6 +143,7 @@ export function readSettings(env: Env): SettingsResult {
       provers: provers.value,
       payers: payers.value,
       hrdfService: needsService ? hrdfService : null,
+      zkUrl,
     },
   };
 }
@@ -143,4 +156,5 @@ export const buildSettings = (): SettingsResult =>
     VITE_PROVERS: import.meta.env.VITE_PROVERS,
     VITE_PAYERS: import.meta.env.VITE_PAYERS,
     VITE_HRDF_SERVICE: import.meta.env.VITE_HRDF_SERVICE,
+    VITE_ZK_URL: import.meta.env.VITE_ZK_URL,
   });

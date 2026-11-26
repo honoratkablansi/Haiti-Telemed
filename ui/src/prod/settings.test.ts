@@ -21,6 +21,7 @@ describe("build settings", () => {
         provers: ["device", "wallet", "service"],
         payers: ["hrdf", "researcher", "own"],
         hrdfService: "https://fees.hrdf.example",
+        zkUrl: null,
       },
     });
   });
@@ -87,5 +88,14 @@ describe("build settings", () => {
     });
     expect(r.ok && r.settings.contractAddress).toBe(ADDRESS);
     expect(r.ok && r.settings.provers).toEqual(["device"]);
+  });
+
+  it("takes an optional HTTPS address for the circuits' files", () => {
+    const beside = readSettings(good);
+    expect(beside.ok && beside.settings.zkUrl).toBe(null);
+    const r2 = readSettings({ ...good, VITE_ZK_URL: "https://zk.example.org/telesphoros/" });
+    expect(r2.ok && r2.settings.zkUrl).toBe("https://zk.example.org/telesphoros");
+    const plain = readSettings({ ...good, VITE_ZK_URL: "http://zk.example.org" });
+    expect(!plain.ok && plain.errors).toEqual([{ name: "VITE_ZK_URL", problem: "insecure url" }]);
   });
 });

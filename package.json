@@ -29,6 +29,8 @@
     "ui": "npm run dev --workspace ui",
     "ui:prod": "npm run dev:prod --workspace ui",
     "test:browser": "npm run test:browser --workspace ui",
+    "preprod:deploy": "scripts/preprod-deploy.sh",
+    "preprod:cloudflare": "scripts/cloudflare-deploy.sh",
     "test:browser:devnet": "npm run devnet:contract --workspace backend && DEVNET=1 npm run test:browser --workspace ui"
   },
   "devDependencies": {

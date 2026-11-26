@@ -1,9 +1,12 @@
 /**
  * Deploys the contract for the production page (doc/PREPROD_DEPLOY.md), on the network chosen
- * with MIDNIGHT_NETWORK, paid by the wallet in WALLET_PHRASE or WALLET_SEED (on the local devnet,
- * the genesis wallet).
+ * with MIDNIGHT_NETWORK, paid by the wallet in WALLET_PHRASE_FILE, WALLET_PHRASE or WALLET_SEED
+ * (on the local devnet, the genesis wallet).
  *
- *   MIDNIGHT_NETWORK=preprod BLOCKFROST_PROJECT_ID=… WALLET_PHRASE="…" npm run deploy -w backend
+ *   MIDNIGHT_NETWORK=preprod BLOCKFROST_PROJECT_ID=… WALLET_PHRASE_FILE=~/.telesphoros/wallet-….txt \
+ *     npm run deploy -w backend
+ *
+ * A new wallet for this comes from `npm run wallet:new -w backend`.
  *
  * It makes a new administrator's secret, deploys the contract with its hash, and then:
  *  - writes the secret to a file only you can read, outside the repository (ADMIN_SECRET_FILE,
@@ -40,6 +43,16 @@ console.log(`Deploying on ${network.networkId}. Syncing the wallet that pays…`
 const ctx = await createWallet(walletSeed());
 const progress = logSyncProgress(ctx);
 try {
+  const synced = await ctx.wallet.waitForSyncedState();
+  const night = Object.values(synced.unshielded.balances).reduce((a, b) => a + b, 0n);
+  if (network.isPublic && night === 0n && synced.dust.balance(new Date()) === 0n) {
+    // Nothing to pay with: say so now rather than wait half an hour for DUST that can't come.
+    console.error(
+      `\nThe wallet has no NIGHT and no DUST. Fund this address from the ${network.networkId} faucet ` +
+        `(doc/PREPROD.md), then run this again:\n  ${ctx.unshieldedKeystore.getBech32Address().toString()}`,
+    );
+    process.exit(2);
+  }
   await ensureDust(ctx);
   progress.unsubscribe();
   const executor = new MidnightExecutor(network.networkId, ctx, ASSETS, `deploy-${Date.now()}`);

@@ -14,6 +14,9 @@ export const SETTINGS = {
   VITE_PROVERS: "device,wallet,service",
   VITE_PAYERS: "hrdf,researcher,own",
   VITE_HRDF_SERVICE: "http://127.0.0.1:8790",
+  // The circuits' files from another host, as on Cloudflare R2 (chain/zk-base.ts): set it to a
+  // server of ui/prod/public/zk that allows these pages' origins by CORS.
+  ...(process.env.VITE_ZK_URL ? { VITE_ZK_URL: process.env.VITE_ZK_URL } : {}),
 };
 
 /*
@@ -57,8 +60,17 @@ export default defineConfig({
   webServer: [
     ...hrdfService,
     {
+      // With PAGE_CSP=1, the built page is served with the headers Cloudflare Pages would send
+      // (scripts/page-headers.mjs), allowing the local devnet's and HRDF's plain-HTTP addresses.
       command:
-        "npm run build:prod && vite preview --config vite.prod.config.ts --port 4174 --strictPort",
+        process.env.PAGE_CSP === "1"
+          ? "npm run build:prod && node ../scripts/page-headers.mjs dist-prod" +
+            " --connect http://127.0.0.1:8790 --connect http://127.0.0.1:8088" +
+            " --connect ws://127.0.0.1:8088 --connect http://127.0.0.1:6300" +
+            " --connect http://localhost:5174 --connect ws://localhost:5174" +
+            `${process.env.VITE_ZK_URL ? ` --connect ${process.env.VITE_ZK_URL}` : ""}` +
+            " && PAGE_HEADERS=dist-prod/_headers vite preview --config vite.prod.config.ts --port 4174 --strictPort"
+          : "npm run build:prod && vite preview --config vite.prod.config.ts --port 4174 --strictPort",
       url: "http://localhost:4174",
       env: SETTINGS,
       timeout: 120_000,

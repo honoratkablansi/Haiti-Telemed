@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
@@ -9,6 +10,26 @@ import wasm from "vite-plugin-wasm";
   or from a .env file in ui/ (see .env.example).
 */
 const ui = fileURLToPath(new URL(".", import.meta.url));
+
+/**
+ * The headers `vite preview` sends with every file when PAGE_HEADERS names a _headers file
+ * (scripts/page-headers.mjs): its "/*" block, so the browser tests run the built page under the
+ * same content security policy as on Cloudflare Pages.
+ */
+function previewHeaders(): Record<string, string> {
+  const file = process.env.PAGE_HEADERS;
+  if (!file) return {};
+  const headers: Record<string, string> = {};
+  let inBlock = false;
+  for (const line of readFileSync(file, "utf8").split("\n")) {
+    if (!line.startsWith(" ")) inBlock = line.trim() === "/*";
+    else if (inBlock) {
+      const at = line.indexOf(":");
+      headers[line.slice(0, at).trim()] = line.slice(at + 1).trim();
+    }
+  }
+  return headers;
+}
 
 export default defineConfig({
   root: `${ui}prod`,
@@ -41,5 +62,5 @@ export default defineConfig({
     include: ["@midnight-ntwrk/compact-runtime > object-inspect"],
   },
   server: { port: 5174 },
-  preview: { port: 4174 },
+  preview: { port: 4174, headers: previewHeaders() },
 });

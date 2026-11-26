@@ -2,7 +2,8 @@
  * Syncs the wallet that pays the demo's fees and prints its address and balances, so it can be
  * funded from the faucet before the first run on a public network.
  *
- *   MIDNIGHT_NETWORK=preprod BLOCKFROST_PROJECT_ID=… WALLET_PHRASE="…" npm run wallet --workspace backend
+ *   MIDNIGHT_NETWORK=preprod BLOCKFROST_PROJECT_ID=… WALLET_PHRASE_FILE=~/.telesphoros/wallet-….txt \
+ *     npm run wallet --workspace backend
  *
  * The first sync of a wallet on a public network is slow (about 20 minutes on 2026-10-27);
  * progress is logged every 30 seconds.

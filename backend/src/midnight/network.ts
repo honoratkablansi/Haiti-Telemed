@@ -1,5 +1,4 @@
-import { mnemonicToSeedSync, validateMnemonic } from "@scure/bip39";
-import { wordlist } from "@scure/bip39/wordlists/english.js";
+import { normalizePhrase, phraseToSeed, readPhraseFile } from "./phrase.js";
 
 /**
  * The Midnight networks the demo can target, chosen with MIDNIGHT_NETWORK (default: the local
@@ -67,24 +66,33 @@ export const network = {
  */
 export const GENESIS_SEED = "0000000000000000000000000000000000000000000000000000000000000001";
 
+/** True when the environment names a wallet (WALLET_PHRASE_FILE, WALLET_PHRASE or WALLET_SEED). */
+export function walletConfigured(): boolean {
+  return Boolean(
+    process.env.WALLET_PHRASE_FILE || process.env.WALLET_PHRASE || process.env.WALLET_SEED,
+  );
+}
+
 /**
  * The seed of the wallet that pays fees. On the local devnet it is the genesis wallet. On a
- * public network it comes from WALLET_PHRASE (the 24 words of a Lace wallet) or WALLET_SEED
- * (hex), never from a file in the repository.
+ * public network it comes from WALLET_PHRASE_FILE (a file `npm run wallet:new` wrote, outside the
+ * repository), WALLET_PHRASE (the 24 words of a Lace wallet) or WALLET_SEED (hex), never from a
+ * file in the repository.
  */
 export function walletSeed(): string {
-  const phrase = process.env.WALLET_PHRASE?.trim().replace(/\s+/g, " ");
-  if (phrase) {
-    if (!validateMnemonic(phrase, wordlist)) throw new Error("WALLET_PHRASE is not a valid phrase");
-    return Buffer.from(mnemonicToSeedSync(phrase)).toString("hex");
-  }
+  const file = process.env.WALLET_PHRASE_FILE?.trim();
+  if (file) return phraseToSeed(readPhraseFile(file));
+  const phrase = process.env.WALLET_PHRASE;
+  if (phrase?.trim()) return phraseToSeed(normalizePhrase(phrase, "WALLET_PHRASE"));
   const seed = process.env.WALLET_SEED;
   if (seed) {
     if (!/^[0-9a-fA-F]{64,128}$/.test(seed)) throw new Error("WALLET_SEED must be hex");
     return seed;
   }
   if (network.isPublic) {
-    throw new Error(`On ${network.networkId}, set WALLET_PHRASE or WALLET_SEED to a funded wallet`);
+    throw new Error(
+      `On ${network.networkId}, set WALLET_PHRASE_FILE, WALLET_PHRASE or WALLET_SEED to a funded wallet`,
+    );
   }
   return GENESIS_SEED;
 }
