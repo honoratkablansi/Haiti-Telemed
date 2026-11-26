@@ -1,0 +1,184 @@
+import "fake-indexeddb/auto";
+import { visitFromInput } from "@telesphoros/backend/data/entry";
+import { newBundle } from "@telesphoros/backend/storage/bundle";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { setLang } from "../lib/lang";
+import PayerChoice, { defaultPayer, payersFor } from "./PayerChoice";
+import PatientPage from "./pages/PatientPage";
+import { makeProofFile, readProofFile } from "./proofFile";
+import { readSettings, type Settings } from "./settings";
+import { freshVaults } from "./testVaults";
+import { fromHex } from "./vault";
+import { encodeCopy } from "./visitCopy";
+
+const result = readSettings({
+  VITE_CONTRACT_ADDRESS: "ab".repeat(32),
+  VITE_NETWORK_ID: "undeployed",
+  VITE_PROVERS: "device",
+  VITE_PAYERS: "hrdf,researcher,own",
+  VITE_HRDF_SERVICE: "http://127.0.0.1:1",
+});
+const settings = (result.ok ? result.settings : null) as Settings;
+
+const copyFor = (patientRef: string) =>
+  encodeCopy(
+    newBundle(
+      visitFromInput(
+        {
+          patient: { localId: "AQ-1", age: "40", sex: "M", language: "fr" },
+          visitDate: "2026-10-01",
+          values: {
+            heartRate: "70",
+            oxygen: "98",
+            respiratoryRate: "14",
+            systolic: "120",
+            diastolic: "80",
+            temperatureC: "36.6",
+            bmi: "24",
+            hematocrit: "42",
+            glucose: "95",
+            hdl: "50",
+            ldl: "100",
+            hemoglobin: "14",
+            creatinine: "0.9",
+          },
+          notes: { ecg: "", otoscope: "" },
+        },
+        "Satellite clinic 1",
+        new Date("2026-11-01"),
+      ),
+      new Uint8Array(32).fill(9),
+      fromHex(patientRef),
+      (n) => new Uint8Array(n).fill(4),
+    ),
+  );
+
+beforeEach(async () => {
+  setLang("en");
+  await freshVaults();
+});
+afterEach(() => cleanup());
+
+describe("who pays a patient's fee", () => {
+  it("suggests HRDF, and offers the researcher only for answers", () => {
+    expect(defaultPayer(["own", "hrdf"])).toBe("hrdf");
+    expect(defaultPayer(["own"])).toBe("own");
+    expect(payersFor(["hrdf", "researcher", "own"], false)).toEqual(["hrdf", "own"]);
+    expect(payersFor(["hrdf", "researcher", "own"], true)).toEqual(["hrdf", "researcher", "own"]);
+  });
+
+  it("warns that the patient's own wallet links their pseudonyms", () => {
+    render(<PayerChoice offered={["hrdf", "own"]} value="own" onChange={() => {}} name="p" />);
+    expect(screen.getByTestId("own-wallet-warning").textContent).toContain(
+      "links your pseudonyms across studies",
+    );
+  });
+});
+
+describe("the proof file", () => {
+  it("is read back, and nothing else is", () => {
+    const f = makeProofFile("undeployed", "ab".repeat(32), "00ff");
+    expect(readProofFile(JSON.stringify(f))).toEqual(f);
+    expect(readProofFile("{}")).toBeNull();
+    expect(readProofFile(JSON.stringify({ ...f, tx: "xyz" }))).toBeNull();
+  });
+});
+
+describe("the patient's page", () => {
+  /** Shows the card for the clinic whose ID is `clinicHex`, and returns the pseudonym on it. */
+  const cardFor = async (clinicHex: string, label = "The clinic's ID") => {
+    fireEvent.change(await screen.findByLabelText(label), { target: { value: clinicHex } });
+    return (await screen.findByTestId("patient-ref")).textContent ?? "";
+  };
+
+  it("makes the patient's secret and shows their card for a clinic, with no wallet", async () => {
+    // Each of the patient's actions is in its own view.
+    window.location.hash = "#/patient/card";
+    render(<PatientPage settings={settings} />);
+    await screen.findByLabelText("The clinic's ID");
+    expect(screen.queryByTestId("patient-ref")).toBeNull();
+    const ref = await cardFor("09".repeat(32));
+    expect(ref).toMatch(/^[0-9a-f]{64}$/);
+    expect(screen.getByRole("img", { name: "QR code of my pseudonym" })).toBeTruthy();
+    // Another clinic sees another pseudonym.
+    expect(await cardFor("0a".repeat(32))).not.toBe(ref);
+    fireEvent.change(screen.getByLabelText("The clinic's ID"), { target: { value: "nope" } });
+    expect(screen.getByText("A clinic ID is 64 hexadecimal characters.").getAttribute("role")).toBe(
+      "alert",
+    );
+    expect(screen.queryByTestId("patient-ref")).toBeNull();
+  });
+
+  it("keeps a copy for this patient only, from a file, in French", async () => {
+    act(() => setLang("fr"));
+    window.location.hash = "#/patient/card";
+    render(<PatientPage settings={settings} />);
+    // The copy below was recorded by the clinic whose ID is 09…09.
+    const ref = await cardFor("09".repeat(32), "L'identifiant de la clinique");
+    // Visits are received in their own view.
+    await act(async () => {
+      window.location.hash = "#/patient/visits";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    const input = screen.getByLabelText("Ouvrir un fichier") as HTMLInputElement;
+    const open = async (text: string, expected: string) => {
+      fireEvent.change(input, { target: { files: [new File([text], "visit.json")] } });
+      // The line of the previous file is still shown until this one is read: wait for the new text.
+      expect((await screen.findByText(expected)).getAttribute("data-testid")).toBe("received");
+    };
+    await open("hello", "Ce n'est pas une copie de consultation.");
+    await open(
+      copyFor("cd".repeat(32)),
+      "Cette copie est pour un autre patient : elle n'a pas été ajoutée.",
+    );
+    await open(copyFor(ref), "Consultation ajoutée à cet appareil.");
+    expect((await screen.findByTestId("patient-visits")).textContent).toContain(
+      "2026-10-01, Satellite clinic 1 : glycémie 95 mg/dL.",
+    );
+  });
+
+  const study = "FIU diabetes 2026".padEnd(32, " ");
+  const studyHex = Buffer.from(study).toString("hex");
+  const code = `tsr1.${studyHex}.${"5a".repeat(32)}`;
+
+  it("reads a request, says why the answer would be refused, and warns before the own wallet", async () => {
+    // Each of the patient's actions is in its own view.
+    window.location.hash = "#/patient/requests";
+    render(<PatientPage settings={settings} />);
+    await screen.findByLabelText("Request code");
+    fireEvent.change(screen.getByLabelText("Request code"), { target: { value: code } });
+    expect(screen.getByTestId("asked").textContent).toContain("FIU diabetes 2026");
+    // The footer says what is missing; the button waits for a visit.
+    expect(
+      screen.getByText(/You haven't consented to this study/).closest("[role=status]"),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Answer/ }).hasAttribute("disabled")).toBe(true);
+    // HRDF is suggested; the patient's own wallet comes with its warning.
+    // Each section has its own choice: look in the answer's.
+    const answerRegion = screen.getByRole("region", { name: "Answer a researcher" });
+    const answerPayer = within(answerRegion).getByRole("group", { name: "Who pays the fee?" });
+    expect(screen.queryByTestId("own-wallet-warning")).toBeNull();
+    fireEvent.click(within(answerPayer).getByRole("radio", { name: "My own wallet" }));
+    expect(screen.getByTestId("own-wallet-warning").textContent).toContain(
+      "links your pseudonyms across studies",
+    );
+    // Nothing has run: no stages to show yet.
+    expect(screen.queryByTestId("result-panel")).toBeNull();
+  });
+
+  it("refuses what isn't a request code, in French", async () => {
+    act(() => setLang("fr"));
+    // Each of the patient's actions is in its own view.
+    window.location.hash = "#/patient/requests";
+    render(<PatientPage settings={settings} />);
+    await screen.findByLabelText("Code de demande");
+    fireEvent.change(screen.getByLabelText("Code de demande"), { target: { value: "bonjour" } });
+    expect(screen.getByText("Ce n'est pas un code de demande.").getAttribute("role")).toBe("alert");
+    fireEvent.change(screen.getByLabelText("Code de demande"), { target: { value: code } });
+    expect(screen.getByTestId("asked").textContent).toContain("L'étude qui demande");
+    expect(screen.getByText(/Vous n'avez pas consenti/).closest("[role=status]")).toBeTruthy();
+    // The activity is a view of its own, in the sidebar.
+    expect(screen.getByTestId("view-activity").textContent).toContain("Activité");
+  });
+});
