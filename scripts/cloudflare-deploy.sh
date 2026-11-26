@@ -3,7 +3,9 @@
 # free plan: the page on Cloudflare Pages, and the circuits' files (zk/) in an R2 bucket, since
 # Pages refuses files over 25 MiB and one prover key is 43 MiB.
 #
-#   npm run preprod:cloudflare -- [--check | --status | --offline [--message TEXT] [--back TEXT] | --online]
+#   npm run preprod:cloudflare -- [--check | --status | --pause [--message TEXT] [--back TEXT] | --restart]
+#
+# Short forms: npm run preprod:pause, npm run preprod:restart, npm run preprod:status.
 #
 # Settings come from ~/.telesphoros/preprod.env (see scripts/preprod.env.example) or the
 # environment: CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN (or a `wrangler login`), HRDF_URL,
@@ -18,18 +20,20 @@
 #
 #   --check     check the settings and the Cloudflare login only: create or publish nothing
 #   --status    say whether the app is online or offline, and what was last published
-#   --offline   take the whole app offline: every address of the page shows a notice that the
+#   --pause     (or --offline) pause the whole app: every address of the page shows a notice that the
 #               service is offline (in English and French, with HTTP 503), the bucket stops serving
 #               the circuits' files (its CORS rules removed, its r2.dev address turned off), and
 #               HRDF_OFFLINE_CMD runs if set, e.g. to stop HRDF's service on its machine
 #     --message TEXT   a line of your own on the notice, e.g. "Moving to the new contract."
 #     --back TEXT      when it should be back, shown as written, e.g. "27 November, 18:00 UTC"
-#   --online    bring it all back: HRDF_ONLINE_CMD runs if set, the bucket serves the files again,
-#               and the page last published is published again as it was, without a new build
+#   --restart   (or --online) restart it all: HRDF's service starts (HRDF_ONLINE_CMD; if the app
+#               wasn't paused, HRDF_OFFLINE_CMD runs first, so the service really restarts), the
+#               bucket serves the files again, and the page last published is published again as
+#               it was, without a new build
 #
 # Running it again publishes the page again; files already in the bucket aren't uploaded again. It
 # also brings the app back online if it was offline. Each publish keeps a copy of the page in
-# ~/.telesphoros/cloudflare/<project>/, which --online publishes again. Blockfrost isn't used
+# ~/.telesphoros/cloudflare/<project>/, which --restart publishes again. Blockfrost isn't used
 # here: the page never holds the Blockfrost key.
 set -euo pipefail
 
@@ -45,15 +49,15 @@ DIST="$ROOT/ui/dist-prod"
 
 mode=deploy message="" back=""
 set_mode() {
-  [ "$mode" = deploy ] || { echo "Choose one of --check, --status, --offline and --online (see --help)" >&2; exit 64; }
+  [ "$mode" = deploy ] || { echo "Choose one of --check, --status, --pause and --restart (see --help)" >&2; exit 64; }
   mode="$1"
 }
 while [ $# -gt 0 ]; do
   case "$1" in
     --check) set_mode check ;;
     --status) set_mode status ;;
-    --offline) set_mode offline ;;
-    --online) set_mode online ;;
+    --pause|--offline) set_mode offline ;;
+    --restart|--online) set_mode online ;;
     --message|--back)
       [ $# -ge 2 ] && [ -n "$2" ] || { echo "$1 needs a text (see --help)" >&2; exit 64; }
       if [ "$1" = --message ]; then message="$2"; else back="$2"; fi
@@ -64,7 +68,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 if [ -n "$message$back" ] && [ "$mode" != offline ]; then
-  echo "--message and --back go with --offline" >&2
+  echo "--message and --back go with --pause" >&2
   exit 64
 fi
 
@@ -283,8 +287,8 @@ if [ "$mode" = offline ]; then
   step "The app is offline"
   cat <<EOT
 Page:     $page shows the offline notice
-Back:     npm run preprod:cloudflare -- --online   (publishes the last page again, no build)
-Status:   npm run preprod:cloudflare -- --status
+Restart:  npm run preprod:restart   (publishes the last page again, no build)
+Status:   npm run preprod:status
 EOT
   exit 0
 fi
@@ -299,7 +303,11 @@ if [ "$mode" = online ]; then
     fail "The saved page fetches its files from ${zk_url%/*}, but the bucket is now at $zk_host: run npm run preprod:cloudflare to build and publish the page again"
 
   step "HRDF's service"
-  hrdf_command online || fail "HRDF_ONLINE_CMD failed: the page stays offline; start HRDF's service, then run --online again"
+  if [ ! -f "$OFFLINE_MARK" ] && [ -n "${HRDF_OFFLINE_CMD:-}" ] && [ -n "${HRDF_ONLINE_CMD:-}" ]; then
+    # Running, not paused: a real restart, stop then start.
+    hrdf_command offline || fail "HRDF_OFFLINE_CMD failed: HRDF's service wasn't restarted"
+  fi
+  hrdf_command online || fail "HRDF_ONLINE_CMD failed: the page stays offline; start HRDF's service, then run npm run preprod:restart again"
 
   step "Allowing the page to read the circuits' files (CORS)"
   IFS=, read -r -a origins <<<"$(saved ORIGINS)"
@@ -405,7 +413,7 @@ ZK_URL=$zk_url
 ORIGINS=$(IFS=,; echo "${origins[*]}")
 HRDF=$hrdf
 EOT
-ok "kept a copy in $STATE for --online"
+ok "kept a copy in $STATE for npm run preprod:restart"
 
 # --- 7. Check ---------------------------------------------------------------------------------
 step "Checking the published page"
@@ -432,5 +440,5 @@ Next:
   2. Open $page/#/ : it shows "Preprod" and the contract's address.
   3. Set up each party (doc/PREPROD_DEPLOY.md, step 6).
 
-To take the app offline later: npm run preprod:cloudflare -- --offline [--message TEXT] [--back TEXT]
+To pause the app later: npm run preprod:pause [-- --message TEXT --back TEXT]; to restart it: npm run preprod:restart
 EOT

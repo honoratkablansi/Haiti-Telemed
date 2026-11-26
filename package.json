@@ -31,6 +31,9 @@
     "test:browser": "npm run test:browser --workspace ui",
     "preprod:deploy": "scripts/preprod-deploy.sh",
     "preprod:cloudflare": "scripts/cloudflare-deploy.sh",
+    "preprod:pause": "scripts/cloudflare-deploy.sh --pause",
+    "preprod:restart": "scripts/cloudflare-deploy.sh --restart",
+    "preprod:status": "scripts/cloudflare-deploy.sh --status",
     "test:browser:devnet": "npm run devnet:contract --workspace backend && DEVNET=1 npm run test:browser --workspace ui"
   },
   "devDependencies": {
