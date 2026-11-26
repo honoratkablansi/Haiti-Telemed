@@ -227,5 +227,8 @@ ui/e2e/.timings.json
 ui/.env*.local
 ui/e2e/.admin-secret.txt
 
+# The proof server's ZK parameters, fetched by devnet/fetch-params.sh
+devnet/.zk-params/
+
 # Claude Code settings and local state
 .claude/

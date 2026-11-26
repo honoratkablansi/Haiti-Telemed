@@ -2,7 +2,7 @@
 //
 // Rule: no patient data on the public ledger. The ledger holds only hashes of secrets and salted
 // commitments to visit records; every record stays off-chain, encrypted, with the clinic.
-pragma language_version >= 0.23;
+pragma language_version >= 0.28;
 
 import CompactStandardLibrary;
 

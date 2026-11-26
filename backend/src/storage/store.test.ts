@@ -79,18 +79,18 @@ describe("encrypted off-chain storage", () => {
     expect(commitmentOf(a)).not.toEqual(commitmentOf(b));
   });
 
-  it("matches a decrypted bundle to the commitment the clinic recorded on-chain", () => {
+  it("matches a decrypted bundle to the commitment the clinic recorded on-chain", async () => {
     const admin = { secretKey: randomBytes(32), visit: null };
-    const sim = Simulator.deploy(
+    const sim = await Simulator.deploy(
       new Contract(witnesses),
       admin,
       pureCircuits.adminId(admin.secretKey),
     );
-    sim.call("registerClinic", clinicId);
+    await sim.call("registerClinic", clinicId);
     const bundle = newBundle(visit, clinicId, patientRef, randomBytes);
     const opening = openingOf(bundle);
     sim.as("00".repeat(32), { secretKey: clinicSecret, visit: null });
-    sim.call("recordVisit", patientRef, opening.record, opening.salt);
+    await sim.call("recordVisit", patientRef, opening.record, opening.salt);
 
     const id = store.put(bundle);
     const recomputed = commitmentOf(store.get(id));

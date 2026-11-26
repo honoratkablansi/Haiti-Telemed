@@ -14,15 +14,12 @@ const get = async (path: string): Promise<Uint8Array> => {
   return new Uint8Array(await res.arrayBuffer());
 };
 
-let prover: Promise<import("@midnight-ntwrk/zkir-v2").ProvingProvider> | null = null;
+let prover: Promise<import("@midnight-ntwrk/zkir-v3").ProvingProvider> | null = null;
 const load = () => {
-  prover ??= import("@midnight-ntwrk/zkir-v2").then((zkir) =>
+  // The circuit's files are found by key location, as on the page (zk.ts, `zkRegistry`).
+  prover ??= Promise.all([import("@midnight-ntwrk/zkir-v3"), import("./zk")]).then(([zkir, zk]) =>
     zkir.provingProvider({
-      lookupKey: async (location) => ({
-        proverKey: await get(`keys/${location}.prover`),
-        verifierKey: await get(`keys/${location}.verifier`),
-        ir: await get(`zkir/${location}.bzkir`),
-      }),
+      lookupKey: zk.lookupKey(zk.zkRegistry()),
       getParams: (k) => get(`bls_midnight_2p${k}`),
     }),
   );

@@ -5,7 +5,7 @@ name: telesphoros-devnet
 
 services:
   node:
-    image: midnightntwrk/midnight-node:1.0.0
+    image: midnightntwrk/midnight-node:2.1.101
     container_name: telesphoros-node
     ports:
       - "9944:9944"
@@ -36,9 +36,9 @@ services:
     # against 4.3.3 on 2026-07-15). A dummy value satisfies the config loader
     # on a local devnet (upstream example-hello-world ships the same dummy),
     # so no real Blockfrost credential is needed for zero-config local dev.
-    # Do NOT bump to 4.3.4/4.4.0: those tags are pre-alpha integration builds
-    # for the future ledger-9/node-2 line, not stable releases.
-    image: midnightntwrk/indexer-standalone:4.3.3
+    # 4.4.101 is the indexer for ledger 9 / node 2.1.101 in Midnight's support
+    # matrix (checked 2026-11-26).
+    image: midnightntwrk/indexer-standalone:4.4.101
     container_name: telesphoros-indexer
     # The node healthcheck above guarantees block 1 exists before this
     # container starts (see comment there). restart: on-failure is kept as a
@@ -74,15 +74,22 @@ services:
     # `docker compose up -d --wait` now gates on the proof-server actually
     # listening. The deploy script additionally polls it from the host side
     # before submitting transactions (see waitForProofServer in src/deploy.ts).
-    # Pinned to 8.1.0 (matches the ledger-v8 8.1.0 that Midnight.js 4.1.1
-    # pins client-side). Never bump downward into the 7.x line: proof-server
+    # Pinned to 9.0.2, the proof server for ledger 9 that Midnight.js 5.0.1
+    # and Compact toolchain 0.36.1 go with (support matrix, 2026-11-26).
+    # Never go back to the 7.x line: proof-server
     # 7.x (all patches tested: 7.0.0 through 7.0.3) hangs in proof generation
     # on Apple Silicon Macs running Docker Desktop — the actix worker thread
     # spins at 100% CPU forever after receiving /prove, with no log output.
-    # Avoid 9.0.0-rc.x tags: pre-release.
-    image: midnightntwrk/proof-server:8.1.0
+    # Avoid -rc tags: pre-release.
+    image: midnightntwrk/proof-server:9.0.2
     container_name: telesphoros-proof-server
     command: ["midnight-proof-server -v"]
+    # ZK parameters live in MIDNIGHT_PP=/var/cache/midnight/zk-params. Run
+    # devnet/fetch-params.sh first (npm run devnet:up does): it fills
+    # devnet/.zk-params on the host, because on some Docker networks the
+    # container can't reach srs.midnight.network to download them itself.
+    volumes:
+      - ./.zk-params:/var/cache/midnight/zk-params
     ports:
       - "6300:6300"
     environment:

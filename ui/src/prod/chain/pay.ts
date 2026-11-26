@@ -3,7 +3,7 @@
   the fee, binds it and submits it. The other payers (HRDF's fee service, the researcher through a
   proof file) come with their own pages.
 */
-import { Transaction } from "@midnight-ntwrk/midnight-js-protocol/ledger";
+import { Transaction } from "@midnight-ntwrk/midnight-js-protocol/v9";
 import { fromHex } from "../vault";
 import type { Connection } from "../wallet";
 

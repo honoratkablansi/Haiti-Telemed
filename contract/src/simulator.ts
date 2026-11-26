@@ -11,7 +11,7 @@ import {
 type CircuitFn<PS> = (
   context: CircuitContext<PS>,
   ...args: never[]
-) => { result: unknown; context: CircuitContext<PS> };
+) => Promise<{ result: unknown; context: CircuitContext<PS> }>;
 
 /** What every compiled contract looks like to the simulator. */
 type CompiledContract<PS> = {
@@ -19,7 +19,7 @@ type CompiledContract<PS> = {
   initialState(
     context: ConstructorContext<PS>,
     ...args: never[]
-  ): { currentContractState: ContractState; currentPrivateState: PS };
+  ): Promise<{ currentContractState: ContractState; currentPrivateState: PS }>;
 };
 
 export type Rest<F> = F extends (first: never, ...rest: infer A) => unknown ? A : never;
@@ -45,13 +45,13 @@ export class Simulator<PS, C extends CompiledContract<PS>> {
     this.privateState = init.currentPrivateState;
   }
 
-  static deploy<PS, C extends CompiledContract<PS>>(
+  static async deploy<PS, C extends CompiledContract<PS>>(
     contract: C,
     privateState: PS,
     ...args: Rest<C["initialState"]>
-  ): Simulator<PS, C> {
+  ): Promise<Simulator<PS, C>> {
     const coinPublicKey = "00".repeat(32);
-    const init = contract.initialState(
+    const init = await contract.initialState(
       createConstructorContext(privateState, coinPublicKey),
       ...(args as unknown as never[]),
     );
@@ -65,23 +65,22 @@ export class Simulator<PS, C extends CompiledContract<PS>> {
     return this;
   }
 
-  call<K extends keyof C["circuits"] & string>(
+  async call<K extends keyof C["circuits"] & string>(
     circuit: K,
     ...args: Rest<C["circuits"][K]>
-  ): ReturnType<C["circuits"][K]>["result"] {
-    const context = createCircuitContext<PS>(
-      this.address,
-      this.coinPublicKey,
-      this.state,
-      this.privateState,
-      undefined,
-      undefined,
-      this.time,
-    );
+  ): Promise<Awaited<ReturnType<C["circuits"][K]>>["result"]> {
+    const context = createCircuitContext<PS>({
+      circuitId: circuit,
+      contractAddress: this.address,
+      coinPublicKeyOrZswapState: this.coinPublicKey,
+      contractState: this.state,
+      privateState: this.privateState,
+      time: this.time,
+    });
     const fn = this.contract.circuits[circuit] as CircuitFn<PS>;
-    const out = fn(context, ...(args as unknown as never[]));
-    this.state = out.context.currentQueryContext.state;
-    this.privateState = out.context.currentPrivateState;
-    return out.result as ReturnType<C["circuits"][K]>["result"];
+    const out = await fn(context, ...(args as unknown as never[]));
+    this.state = out.context.callContext.currentQueryContext.state;
+    this.privateState = out.context.callContext.currentPrivateState as PS;
+    return out.result as Awaited<ReturnType<C["circuits"][K]>>["result"];
   }
 }

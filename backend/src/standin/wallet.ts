@@ -1,6 +1,6 @@
 /**
  * A stand-in wallet for automated browser tests: it answers the DApp Connector calls
- * (@midnight-ntwrk/dapp-connector-api 4) the way a wallet extension such as Lace would, from a
+ * (@midnightntwrk/dapp-connector-api 4) the way a wallet extension such as Lace would, from a
  * wallet run here with the wallet SDK. The browser tests put it in the page as `window.midnight`
  * (ui/e2e/standin.ts), so the production page is tested against a real wallet without an
  * extension.
@@ -15,20 +15,25 @@ import { Buffer } from "node:buffer";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import * as ledger from "@midnight-ntwrk/midnight-js-protocol/ledger";
+import * as ledger from "@midnight-ntwrk/midnight-js-protocol/v9";
+import * as zkir from "@midnight-ntwrk/zkir-v3";
 import {
-  createKeystore,
   DustAddress,
   MidnightBech32m,
-  Roles,
   ShieldedAddress,
   ShieldedCoinPublicKey,
   ShieldedEncryptionPublicKey,
-} from "@midnight-ntwrk/wallet-sdk";
-import * as zkir from "@midnight-ntwrk/zkir-v2";
+} from "@midnightntwrk/wallet-sdk";
 import * as Rx from "rxjs";
 import { network } from "../midnight/network.js";
-import { createWallet, deriveKeys, ensureDust, type WalletContext } from "../midnight/wallet.js";
+import {
+  balanceProven,
+  createWallet,
+  deriveKeys,
+  ensureDust,
+  submitBalanced,
+  type WalletContext,
+} from "../midnight/wallet.js";
 
 /** The DApp Connector's error, as the page receives it. */
 export type ApiError = {
@@ -68,7 +73,7 @@ const fromHex = (hex: string) => new Uint8Array(Buffer.from(hex, "hex"));
 /** A prover for one request, with the files the page sent: as a wallet proves for a DApp. */
 const proverWith = (location: string, m: Material) =>
   zkir.provingProvider({
-    lookupKey: async (loc) =>
+    lookupKey: async (loc: string) =>
       loc === location
         ? {
             proverKey: fromHex(m.proverKey),
@@ -111,9 +116,9 @@ export class StandinWallet {
 
   static async create(options: StandinOptions): Promise<StandinWallet> {
     const networkId = options.networkId ?? network.networkId;
-    const keys = deriveKeys(options.seed);
-    const zswap = ledger.ZswapSecretKeys.fromSeed(keys[Roles.Zswap]);
-    const dust = ledger.DustSecretKey.fromSeed(keys[Roles.Dust]);
+    const keys = deriveKeys(options.seed, networkId);
+    const zswap = keys.shieldedSecretKeys;
+    const dust = keys.dustSecretKey;
     const shielded = new ShieldedAddress(
       new ShieldedCoinPublicKey(Buffer.from(zswap.coinPublicKey, "hex")),
       new ShieldedEncryptionPublicKey(Buffer.from(zswap.encryptionPublicKey, "hex")),
@@ -122,9 +127,7 @@ export class StandinWallet {
       shieldedAddress: MidnightBech32m.encode(networkId, shielded).asString(),
       shieldedCoinPublicKey: zswap.coinPublicKey,
       shieldedEncryptionPublicKey: zswap.encryptionPublicKey,
-      unshieldedAddress: createKeystore(keys[Roles.NightExternal], networkId)
-        .getBech32Address()
-        .asString(),
+      unshieldedAddress: keys.unshieldedKeystore.getBech32Address().asString(),
       dustAddress: DustAddress.encodePublicKey(networkId, dust.publicKey),
     };
     let live: WalletContext | null = null;
@@ -244,22 +247,12 @@ export class StandinWallet {
           ledger.Proof,
           ledger.PreBinding
         >("signature", "proof", "pre-binding", Buffer.from(String(args[0]), "hex"));
-        const recipe = await ctx.wallet.balanceUnboundTransaction(
-          tx,
-          { shieldedSecretKeys: ctx.shieldedSecretKeys, dustSecretKey: ctx.dustSecretKey },
-          { ttl: new Date(Date.now() + 30 * 60_000) },
-        );
-        const done = await ctx.wallet.finalizeRecipe(recipe);
-        return { tx: Buffer.from(done.serialize()).toString("hex") };
+        const done = await balanceProven(ctx, tx, new Date(Date.now() + 30 * 60_000));
+        return { tx: Buffer.from(done).toString("hex") };
       }
       case "submitTransaction": {
         const ctx = this.needLive();
-        const tx = ledger.Transaction.deserialize<
-          ledger.SignatureEnabled,
-          ledger.Proof,
-          ledger.Binding
-        >("signature", "proof", "binding", Buffer.from(String(args[0]), "hex"));
-        await ctx.wallet.submitTransaction(tx);
+        await submitBalanced(ctx, Buffer.from(String(args[0]), "hex"));
         return null;
       }
       default:
@@ -276,7 +269,7 @@ export class StandinWallet {
  * `window.midnight`, forwarding each call to `bindingName`, and rebuilds the connector's errors and
  * big integers on the way back.
  */
-export const standinPageScript = (bindingName: string, apiVersion = "4.0.1") => `(() => {
+export const standinPageScript = (bindingName: string, apiVersion = "4.1.0") => `(() => {
   const revive = (_k, v) =>
     v && typeof v === "object" && Object.keys(v).length === 1 && typeof v.$bigint === "string"
       ? BigInt(v.$bigint)

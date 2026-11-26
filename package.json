@@ -20,7 +20,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "check": "npm run lint && npm run compile && npm run typecheck && npm run test",
-    "devnet:up": "docker compose -f devnet/compose.yml up -d --wait",
+    "devnet:up": "devnet/fetch-params.sh && docker compose -f devnet/compose.yml up -d --wait",
     "devnet:down": "docker compose -f devnet/compose.yml down -v",
     "devnet:status": "docker compose -f devnet/compose.yml ps",
     "demo": "npm run demo --workspace backend --",
@@ -36,6 +36,7 @@
     "typescript": "^7.0.2"
   },
   "overrides": {
-    "@midnight-ntwrk/onchain-runtime-v3": "3.0.0"
+    "@midnight-ntwrk/onchain-runtime-v3": "3.0.0",
+    "@midnightntwrk/onchain-runtime-v4": "4.0.2"
   }
 }

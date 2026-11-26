@@ -1,46 +1,44 @@
 import { Buffer } from "node:buffer";
-import { getNetworkId, setNetworkId } from "@midnight-ntwrk/midnight-js-network-id";
-import * as ledger from "@midnight-ntwrk/midnight-js-protocol/ledger";
+import * as ledger from "@midnight-ntwrk/midnight-js-protocol/v9";
 import {
   createKeystore,
   DustWallet,
-  HDWallet,
   NoOpTransactionHistoryStorage,
   PublicKey,
-  Roles,
   ShieldedWallet,
   UnshieldedWallet,
   WalletFacade,
-} from "@midnight-ntwrk/wallet-sdk";
+  WalletSeeds,
+  WalletTransaction,
+} from "@midnightntwrk/wallet-sdk";
 import * as Rx from "rxjs";
 import { network } from "./network.js";
 
-export function deriveKeys(seed: string) {
-  const hd = HDWallet.fromSeed(Buffer.from(seed, "hex"));
-  if (hd.type !== "seedOk") throw new Error("Invalid seed");
-  const result = hd.hdWallet
-    .selectAccount(0)
-    .selectRoles([Roles.Zswap, Roles.NightExternal, Roles.Dust])
-    .deriveKeysAt(0);
-  if (result.type !== "keysDerived") throw new Error("Key derivation failed");
-  hd.hdWallet.clear();
-  return result.keys;
+/**
+ * Everything a wallet starts from, derived from one master seed (hex): the three per-wallet seeds
+ * the wallet SDK starts from, and the keys the DApp needs to name the wallet and sign for it.
+ * Deriving them starts nothing, so it also serves the offline stand-in wallet.
+ */
+export function deriveKeys(seed: string, networkId: string = network.networkId) {
+  const seeds = WalletSeeds.fromMasterSeed(Buffer.from(seed, "hex"));
+  return {
+    seeds,
+    shieldedSecretKeys: ledger.ZswapSecretKeys.fromSeed(seeds.shielded),
+    dustSecretKey: ledger.DustSecretKey.fromSeed(seeds.dust),
+    unshieldedKeystore: createKeystore({ kind: "schnorr", secret: seeds.unshielded }, networkId),
+  };
 }
 
 export type WalletContext = Awaited<ReturnType<typeof createWallet>>;
 
 /** Builds and starts a wallet on the chosen network. Call `waitForSyncedState()` before using it. */
 export async function createWallet(seed: string) {
-  setNetworkId(network.networkId);
   const keys = deriveKeys(seed);
-  const networkId = getNetworkId();
-  const shieldedSecretKeys = ledger.ZswapSecretKeys.fromSeed(keys[Roles.Zswap]);
-  const dustSecretKey = ledger.DustSecretKey.fromSeed(keys[Roles.Dust]);
-  const unshieldedKeystore = createKeystore(keys[Roles.NightExternal], networkId);
+  const { seeds, unshieldedKeystore } = keys;
 
   const wallet = await WalletFacade.init({
     configuration: {
-      networkId,
+      networkId: network.networkId,
       indexerClientConnection: {
         indexerHttpUrl: network.indexer,
         indexerWsUrl: network.indexerWS,
@@ -50,17 +48,56 @@ export async function createWallet(seed: string) {
       txHistoryStorage: new NoOpTransactionHistoryStorage(),
       costParameters: { additionalFeeOverhead: 300_000_000_000_000n, feeBlocksMargin: 5 },
     },
-    shielded: async (config) => ShieldedWallet(config).startWithSecretKeys(shieldedSecretKeys),
+    shielded: async (config) => ShieldedWallet(config).startWithSeed(seeds.shielded),
     unshielded: async (config) =>
       UnshieldedWallet(config).startWithPublicKey(PublicKey.fromKeyStore(unshieldedKeystore)),
-    dust: async (config) =>
-      DustWallet(config).startWithSecretKey(
-        dustSecretKey,
-        ledger.LedgerParameters.initialParameters().dust,
-      ),
+    dust: async (config) => DustWallet(config).startWithSeed(seeds.dust),
   });
-  await wallet.start(shieldedSecretKeys, dustSecretKey);
-  return { wallet, shieldedSecretKeys, dustSecretKey, unshieldedKeystore };
+  await wallet.start(seeds);
+  return { wallet, ...keys };
+}
+
+/** A proven transaction that still needs a wallet to pay its fee, as the proof provider returns it. */
+export type ProvenTransaction = ledger.Transaction<
+  ledger.SignatureEnabled,
+  ledger.Proof,
+  ledger.PreBinding
+>;
+
+/** The protocol version the wallet is on: the SDK stamps every transaction it takes with one. */
+async function protocolVersion(ctx: WalletContext) {
+  return (await Rx.firstValueFrom(ctx.wallet.state())).activeProtocolVersion;
+}
+
+/**
+ * Pays the fee of a proven transaction from the wallet's DUST, signs it and binds it: the result
+ * (as bytes) is ready to submit. The wallet SDK takes and returns handles that carry the protocol
+ * version they were built for, so the transaction is sealed in one on the way in.
+ */
+export async function balanceProven(
+  ctx: WalletContext,
+  tx: ProvenTransaction,
+  ttl: Date,
+): Promise<Uint8Array> {
+  const handle = WalletTransaction.adopt("Unbound", tx, await protocolVersion(ctx));
+  const recipe = await ctx.wallet.balanceUnboundTransaction(handle, { ttl });
+  const signed = await ctx.wallet.signRecipe(recipe, (data) =>
+    ctx.unshieldedKeystore.signDataAsync(data),
+  );
+  return (await ctx.wallet.finalizeRecipe(signed)).serialize();
+}
+
+/** Submits a transaction `balanceProven` returned; returns its ID. */
+export async function submitBalanced(ctx: WalletContext, bytes: Uint8Array): Promise<string> {
+  const tx = ledger.Transaction.deserialize<ledger.SignatureEnabled, ledger.Proof, ledger.Binding>(
+    "signature",
+    "proof",
+    "binding",
+    bytes,
+  );
+  return ctx.wallet.submitTransaction(
+    WalletTransaction.adopt("Finalized", tx, await protocolVersion(ctx)),
+  );
 }
 
 /** Registers the wallet's NIGHT for DUST generation (DUST pays fees) and waits for DUST. */
@@ -79,7 +116,7 @@ export async function ensureDust(
     const recipe = await ctx.wallet.registerNightUtxosForDustGeneration(
       unregistered,
       ctx.unshieldedKeystore.getPublicKey(),
-      (payload) => ctx.unshieldedKeystore.signData(payload),
+      (payload) => ctx.unshieldedKeystore.signDataAsync(payload),
     );
     await ctx.wallet.submitTransaction(await ctx.wallet.finalizeRecipe(recipe));
   }

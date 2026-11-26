@@ -84,29 +84,29 @@ const visitWith = (glucose: number) =>
   );
 
 describe("the visit a patient's answers for a study use", () => {
-  it("is none before the first answer, then the visit that answer used", () => {
+  it("is none before the first answer, then the visit that answer used", async () => {
     const admin = new Party("admin");
     const clinic = new Party("clinic");
     const patient = new Party("patient");
-    const sim = deploy(admin);
+    const sim = await deploy(admin);
     const study = random(32);
     const researcher = new Party("researcher");
-    by(sim, admin, "registerClinic", clinic.clinicId);
-    by(sim, admin, "approveResearcher", researcher.researcherId);
-    by(sim, admin, "createStudy", study, 126n);
+    await by(sim, admin, "registerClinic", clinic.clinicId);
+    await by(sim, admin, "approveResearcher", researcher.researcherId);
+    await by(sim, admin, "createStudy", study, 126n);
     const visits = [95, 140].map((g) =>
       newBundle(visitWith(g), clinic.clinicId, patient.patientRefAt(clinic.clinicId), random),
     );
     for (const v of visits) {
       const o = openingOf(v);
-      by(sim, clinic, "recordVisit", patient.patientRefAt(clinic.clinicId), o.record, o.salt);
+      await by(sim, clinic, "recordVisit", patient.patientRefAt(clinic.clinicId), o.record, o.salt);
     }
-    by(sim, patient, "grantConsent", study);
+    await by(sim, patient, "grantConsent", study);
     const secret = patient.state.secretKey;
     expect(answeredVisit(ledger(sim.state), secret, study, visits)).toBeUndefined();
 
     patient.state = { ...patient.state, visit: openingOf(visits[0] as (typeof visits)[0]) };
-    by(sim, patient, "proveEligibility", ask(sim, researcher, study), study);
+    await by(sim, patient, "proveEligibility", await ask(sim, researcher, study), study);
     expect(answeredVisit(ledger(sim.state), secret, study, visits)).toBe(visits[0]);
     // Another study has no pinned visit yet.
     expect(answeredVisit(ledger(sim.state), secret, random(32), visits)).toBeUndefined();

@@ -20,7 +20,7 @@ import { parseProven, refuseToPay, type UnboundTx } from "./refuse.js";
 
 /** The page's one indexer query (ui/src/prod/chain/indexer.ts): nothing else is passed on. */
 export const INDEXER_QUERY = `query ($address: HexEncoded!) {
-  contractAction(address: $address) { state zswapState transaction { block { ledgerParameters } } }
+  contractAction(address: $address) { state zswapState transaction { block { ledgerParameters protocolVersion } } }
 }`;
 
 export type FeeServiceOptions = {

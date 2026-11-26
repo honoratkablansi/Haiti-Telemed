@@ -4,19 +4,23 @@
   parameters, which is what building a call needs, and the contract's public ledger.
 */
 import { ContractState } from "@midnight-ntwrk/compact-runtime";
-import { LedgerParameters, ZswapChainState } from "@midnight-ntwrk/midnight-js-protocol/ledger";
-import type { PublicDataProvider } from "@midnight-ntwrk/midnight-js-types";
+import {
+  type PublicDataProvider,
+  SerializedContractState,
+  SerializedLedgerParameters,
+  SerializedZswapChainState,
+} from "@midnight-ntwrk/midnight-js-types";
 import { type Ledger, ledger } from "@telesphoros/contract/managed/telesphoros/contract/index.js";
 import { fromHex } from "../vault";
 
 const QUERY = `query ($address: HexEncoded!) {
-  contractAction(address: $address) { state zswapState transaction { block { ledgerParameters } } }
+  contractAction(address: $address) { state zswapState transaction { block { ledgerParameters protocolVersion } } }
 }`;
 
 type Row = {
   state: string;
   zswapState: string;
-  transaction?: { block?: { ledgerParameters?: string } };
+  transaction?: { block?: { ledgerParameters?: string; protocolVersion?: number } };
 };
 
 /** The indexer couldn't be reached, or has no such contract. */
@@ -48,18 +52,28 @@ async function latest(url: string, address: string, fetchFn: typeof fetch): Prom
   return row;
 }
 
-/** Enough of a PublicDataProvider to build a call: the states at the contract's latest action. */
+/**
+ * Enough of a PublicDataProvider to build a call: the states at the contract's latest action.
+ * Midnight.js 5 passes states around as bytes tagged with the ledger that wrote them; this page
+ * only speaks ledger 9.
+ */
 export function indexerStates(url: string, fetchFn: typeof fetch = fetch): PublicDataProvider {
   return {
     async queryZSwapAndContractState(address: string) {
       const row = await latest(url, address, fetchFn);
-      const params = row.transaction?.block?.ledgerParameters;
-      if (!params) throw new IndexerError("unreachable", "no ledger parameters");
-      return [
-        ZswapChainState.deserialize(fromHex(row.zswapState)),
-        ContractState.deserialize(fromHex(row.state)),
-        LedgerParameters.deserialize(fromHex(params)),
-      ];
+      const block = row.transaction?.block;
+      if (!block?.ledgerParameters || block.protocolVersion === undefined) {
+        throw new IndexerError("unreachable", "no ledger parameters");
+      }
+      return {
+        protocolVersion: block.protocolVersion,
+        contractState: SerializedContractState.fromBytes("v9", fromHex(row.state)),
+        zswapChainState: SerializedZswapChainState.fromBytes("v9", fromHex(row.zswapState)),
+        ledgerParameters: SerializedLedgerParameters.fromBytes(
+          "v9",
+          fromHex(block.ledgerParameters),
+        ),
+      };
     },
   } as unknown as PublicDataProvider;
 }

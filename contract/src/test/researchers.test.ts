@@ -12,43 +12,43 @@ describe("researchers and eligibility requests", () => {
 
   const requests = () => ledger(sim.state).requests;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     admin = new Party("HRDF administrator");
     researcher = new Party("Synthetic researcher");
-    sim = deploy(admin);
-    by(sim, admin, "createStudy", study, 126n);
+    sim = await deploy(admin);
+    await by(sim, admin, "createStudy", study, 126n);
   });
 
-  it("lets the administrator approve a researcher", () => {
-    by(sim, admin, "approveResearcher", researcher.researcherId);
+  it("lets the administrator approve a researcher", async () => {
+    await by(sim, admin, "approveResearcher", researcher.researcherId);
     expect(ledger(sim.state).researchers.findPathForLeaf(researcher.researcherId)).toBeDefined();
     expect(
       ledger(sim.state).approved.member(pureCircuits.approvedTag(researcher.researcherId)),
     ).toBe(true);
   });
 
-  it("refuses to approve the same researcher twice", () => {
-    by(sim, admin, "approveResearcher", researcher.researcherId);
-    expect(() => by(sim, admin, "approveResearcher", researcher.researcherId)).toThrow(
+  it("refuses to approve the same researcher twice", async () => {
+    await by(sim, admin, "approveResearcher", researcher.researcherId);
+    await expect(by(sim, admin, "approveResearcher", researcher.researcherId)).rejects.toThrow(
       "researcher already approved",
     );
   });
 
-  it("refuses to approve a researcher for anyone but the administrator", () => {
+  it("refuses to approve a researcher for anyone but the administrator", async () => {
     const mallory = new Party("Mallory");
-    expect(() => by(sim, mallory, "approveResearcher", mallory.researcherId)).toThrow(
+    await expect(by(sim, mallory, "approveResearcher", mallory.researcherId)).rejects.toThrow(
       "not the administrator",
     );
   });
 
-  it("gives the same secret different IDs as a clinic and as a researcher", () => {
+  it("gives the same secret different IDs as a clinic and as a researcher", async () => {
     expect(researcher.researcherId).not.toEqual(researcher.clinicId);
     expect(researcher.researcherId).not.toEqual(researcher.adminId);
   });
 
-  it("lets an approved researcher open a request, disclosing only its key", () => {
-    by(sim, admin, "approveResearcher", researcher.researcherId);
-    const secret = ask(sim, researcher, study);
+  it("lets an approved researcher open a request, disclosing only its key", async () => {
+    await by(sim, admin, "approveResearcher", researcher.researcherId);
+    const secret = await ask(sim, researcher, study);
     expect(requests().member(pureCircuits.requestKey(secret, study))).toBe(true);
 
     const state = new ContractState();
@@ -59,25 +59,25 @@ describe("researchers and eligibility requests", () => {
     }
   });
 
-  it("refuses to open the same request twice", () => {
-    by(sim, admin, "approveResearcher", researcher.researcherId);
+  it("refuses to open the same request twice", async () => {
+    await by(sim, admin, "approveResearcher", researcher.researcherId);
     const key = pureCircuits.requestKey(random(32), study);
-    by(sim, researcher, "openRequest", key);
-    expect(() => by(sim, researcher, "openRequest", key)).toThrow("request already opened");
+    await by(sim, researcher, "openRequest", key);
+    await expect(by(sim, researcher, "openRequest", key)).rejects.toThrow("request already opened");
   });
 
-  it("refuses a request from a researcher who isn't approved", () => {
-    expect(() =>
+  it("refuses a request from a researcher who isn't approved", async () => {
+    await expect(
       by(sim, researcher, "openRequest", pureCircuits.requestKey(random(32), study)),
-    ).toThrow("not an approved researcher");
+    ).rejects.toThrow("not an approved researcher");
   });
 
-  it("refuses an answer to a request no approved researcher opened", () => {
+  it("refuses an answer to a request no approved researcher opened", async () => {
     const clinic = new Party("Aquin Community Hospital");
     const patient = new Party("Synthetic patient");
-    by(sim, admin, "registerClinic", clinic.clinicId);
+    await by(sim, admin, "registerClinic", clinic.clinicId);
     const opening = { clinic: clinic.clinicId, record: visit(140n), salt: random(32) };
-    by(
+    await by(
       sim,
       clinic,
       "recordVisit",
@@ -86,23 +86,23 @@ describe("researchers and eligibility requests", () => {
       opening.salt,
     );
     patient.state = { ...patient.state, visit: opening };
-    by(sim, patient, "grantConsent", study);
-    expect(() => by(sim, patient, "proveEligibility", random(32), study)).toThrow(
+    await by(sim, patient, "grantConsent", study);
+    await expect(by(sim, patient, "proveEligibility", random(32), study)).rejects.toThrow(
       "no request from an approved researcher",
     );
   });
 
   describe("hostile witnesses", () => {
     /** Runs openRequest as `party`, with a hostile researcher path, on the same ledger. */
-    const hostile = (party: Party, path: MerkleTreePath<Uint8Array>) => {
-      const evil = deploy(admin);
+    const hostile = async (party: Party, path: MerkleTreePath<Uint8Array>) => {
+      const evil = await deploy(admin);
       const contract = new Contract<PrivateState>({
         ...witnesses,
         researcherPath: ({ privateState }) => [privateState, path],
       });
       Object.assign(evil, { contract, state: sim.state });
       evil.as(party.coinKey, party.state);
-      return evil.call("openRequest", pureCircuits.requestKey(random(32), study));
+      return await evil.call("openRequest", pureCircuits.requestKey(random(32), study));
     };
 
     const realPath = () => {
@@ -111,23 +111,23 @@ describe("researchers and eligibility requests", () => {
       return path;
     };
 
-    beforeEach(() => {
-      by(sim, admin, "approveResearcher", researcher.researcherId);
+    beforeEach(async () => {
+      await by(sim, admin, "approveResearcher", researcher.researcherId);
     });
 
-    it("really runs the hostile witness (control for the tests below)", () => {
-      expect(() => hostile(researcher, realPath())).not.toThrow();
+    it("really runs the hostile witness (control for the tests below)", async () => {
+      await expect(hostile(researcher, realPath())).resolves.toEqual([]);
     });
 
-    it("refuses an unapproved researcher who hands in an approved researcher's path", () => {
-      expect(() => hostile(new Party("Unapproved researcher"), realPath())).toThrow(
+    it("refuses an unapproved researcher who hands in an approved researcher's path", async () => {
+      await expect(hostile(new Party("Unapproved researcher"), realPath())).rejects.toThrow(
         "not an approved researcher",
       );
     });
 
-    it("refuses an unapproved researcher who forges a path for its own ID", () => {
+    it("refuses an unapproved researcher who forges a path for its own ID", async () => {
       const fake = new Party("Unapproved researcher");
-      expect(() => hostile(fake, { ...realPath(), leaf: fake.researcherId })).toThrow(
+      await expect(hostile(fake, { ...realPath(), leaf: fake.researcherId })).rejects.toThrow(
         "not an approved researcher",
       );
     });

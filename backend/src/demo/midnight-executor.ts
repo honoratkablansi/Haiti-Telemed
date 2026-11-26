@@ -1,6 +1,6 @@
 import { ContractState } from "@midnight-ntwrk/compact-runtime";
 import { deployContract, findDeployedContract } from "@midnight-ntwrk/midnight-js-contracts";
-import { CompiledContract } from "@midnight-ntwrk/midnight-js-protocol/compact-js";
+import { CompiledContract } from "@midnight-ntwrk/midnight-js-protocol/v9/compact-js";
 import { Contract, ledger, type PrivateState, witnesses } from "@telesphoros/contract";
 import { createProviders } from "../midnight/providers.js";
 import type { WalletContext } from "../midnight/wallet.js";
@@ -55,6 +55,11 @@ export class MidnightExecutor implements Executor {
     this.contract = compiled(assets);
   }
 
+  /** Each party's private state, as the SDK's store keeps it for the live contract. */
+  private get privateStates() {
+    return this.providers.privateStateProvider.forContract(this.live);
+  }
+
   private get live(): string {
     if (!this.address) throw new Error("no contract deployed or connected yet");
     return this.address;
@@ -79,14 +84,14 @@ export class MidnightExecutor implements Executor {
   }
 
   async connect(address: string): Promise<void> {
-    const state = await this.providers.publicDataProvider.queryContractState(address);
-    if (!state) throw new Error(`no contract at ${address} on ${this.network}`);
+    const read = await this.providers.publicDataProvider.queryContractState(address);
+    if (!read) throw new Error(`no contract at ${address} on ${this.network}`);
     this.address = address;
   }
 
   /** The contract handle for `party`, which signs calls with `party`'s private state. */
   private async handle(party: string, state: PrivateState): Promise<CallTx> {
-    await this.providers.privateStateProvider.set(party as never, state as never);
+    await this.privateStates.set(party, state);
     const known = this.connections.get(party);
     if (known) return known;
     const found = (await findDeployedContract(
@@ -96,7 +101,7 @@ export class MidnightExecutor implements Executor {
         contractAddress: this.live,
         privateStateId: party,
       } as never,
-    )) as { callTx: CallTx };
+    )) as unknown as { callTx: CallTx };
     this.connections.set(party, found.callTx);
     return found.callTx;
   }
@@ -111,28 +116,26 @@ export class MidnightExecutor implements Executor {
     const fn = callTx[circuit];
     if (!fn) throw new Error(`no circuit ${circuit}`);
     const result = await retryOnDust(() => fn(...args));
-    const next = (await this.providers.privateStateProvider.get(party as never)) as PrivateState;
+    const next = (await this.privateStates.get(party)) as PrivateState | null;
     return {
       state: next ?? state,
       receipt: { txId: result.public.txId, txBytes: result.public.tx.serialize() },
     };
   }
 
+  /** The contract's state as the indexer serves it: bytes, tagged with the ledger that wrote them. */
   private async contractState() {
-    const state = await this.providers.publicDataProvider.queryContractState(this.live);
-    if (!state) throw new Error(`no contract at ${this.live}`);
-    return state;
+    const read = await this.providers.publicDataProvider.queryContractState(this.live);
+    if (!read) throw new Error(`no contract at ${this.live}`);
+    return read.contractState;
   }
 
   async ledger() {
-    return ledger((await this.contractState()).data);
+    return ledger((await this.contractState()).deserialize({ v9: ContractState }).data);
   }
 
   async publicStateBytes(): Promise<Uint8Array> {
-    const fetched = await this.contractState();
-    const state = new ContractState();
-    state.data = fetched.data;
-    return state.serialize();
+    return (await this.contractState()).serialize();
   }
 
   async close(): Promise<void> {

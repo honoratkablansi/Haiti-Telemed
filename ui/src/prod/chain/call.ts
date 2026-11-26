@@ -10,10 +10,8 @@ import {
   createUnprovenCallTxFromInitialStates,
   getPublicStates,
 } from "@midnight-ntwrk/midnight-js-contracts";
-import { setNetworkId } from "@midnight-ntwrk/midnight-js-network-id";
-import { CompiledContract } from "@midnight-ntwrk/midnight-js-protocol/compact-js";
-import type { UnprovenTransaction } from "@midnight-ntwrk/midnight-js-protocol/ledger";
-import { createProofProvider } from "@midnight-ntwrk/midnight-js-types";
+import { CompiledContract } from "@midnight-ntwrk/midnight-js-protocol/v9/compact-js";
+import { createLedger9ProofProvider, type UnprovenTx } from "@midnight-ntwrk/midnight-js-types";
 import { Contract } from "@telesphoros/contract/managed/telesphoros/contract/index.js";
 import { type PrivateState, witnesses } from "@telesphoros/contract/witnesses";
 import { toHex } from "../vault";
@@ -32,6 +30,9 @@ export const CIRCUITS = [
   "proveEligibility",
 ] as const;
 export type CircuitName = (typeof CIRCUITS)[number];
+
+/** How long a transaction built here stays valid, as Midnight.js 4 fixed it. */
+const TTL_SECONDS = 3600;
 
 /** Neither key is used by the contract's circuits, which make no coins. */
 export const NO_WALLET = {
@@ -88,9 +89,7 @@ const WITNESS_ERRORS = [
 ];
 
 /** Runs the circuit against the contract's current state: the unproven transaction. */
-export async function buildCall(r: CallRequest): Promise<UnprovenTransaction> {
-  // midnight-js reads the network from a global.
-  setNetworkId(r.networkId);
+export async function buildCall(r: CallRequest): Promise<UnprovenTx> {
   const states = await getPublicStates(indexerStates(r.indexer, r.fetchFn), r.contract);
   try {
     const data = await createUnprovenCallTxFromInitialStates(
@@ -105,6 +104,7 @@ export async function buildCall(r: CallRequest): Promise<UnprovenTransaction> {
         initialZswapChainState: states.zswapChainState,
         ledgerParameters: states.ledgerParameters,
         initialPrivateState: r.privateState,
+        config: { networkId: r.networkId, ttlSeconds: TTL_SECONDS },
       } as never,
       NO_WALLET.encryptionPublicKey as never,
     );
@@ -117,7 +117,7 @@ export async function buildCall(r: CallRequest): Promise<UnprovenTransaction> {
 }
 
 /** Proves the transaction: the proven, unpaid transaction, as hex, for whoever pays. */
-export async function proveCall(tx: UnprovenTransaction, prover: ProverHandle): Promise<string> {
-  const proven = await createProofProvider(prover.proving as never).proveTx(tx as never);
+export async function proveCall(tx: UnprovenTx, prover: ProverHandle): Promise<string> {
+  const proven = await createLedger9ProofProvider(prover.proving).proveTx(tx);
   return toHex(proven.serialize());
 }

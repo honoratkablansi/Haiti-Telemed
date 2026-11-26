@@ -4,6 +4,11 @@
   wallet prove from them; HRDF's proving service receives them with each request.
 */
 import { FetchZkConfigProvider } from "@midnight-ntwrk/midnight-js-fetch-zk-config-provider";
+import {
+  type KeyMaterialProvider,
+  ZKConfigRegistry,
+  zkConfigToProvingKeyMaterial,
+} from "@midnight-ntwrk/midnight-js-types";
 
 import { ZK_BASE } from "./zk-base";
 
@@ -15,20 +20,39 @@ export { ZK_BASE };
  * calls the global one.
  */
 export const zkFiles = (): FetchZkConfigProvider<string> =>
-  new FetchZkConfigProvider<string>(`${globalThis.location.origin}${ZK_BASE}`, (input, init) =>
-    fetch(input, init),
-  );
+  new FetchZkConfigProvider<string>(`${globalThis.location.origin}${ZK_BASE}`, {
+    fetchFunc: (input, init) => fetch(input, init),
+  });
 
 /**
- * The files for a wallet's prover, as a plain object with its own functions: a wallet that copies
- * the object into its extension sees only own properties, and the provider's methods are on its
- * class.
+ * The circuits' files, found by key location. On ledger 9 a prover asks for a circuit's files by
+ * its key location, `contract:<address>/<circuit>?vk=<hash of the deployed verifier key>`, not by
+ * its name. The registry finds the circuit whose verifier key has that hash, so files that don't
+ * match the deployed contract are refused rather than proved with. Any other location (the
+ * protocol's own circuits, `midnight/...`) has no files here.
  */
-export const keyMaterial = (zk: FetchZkConfigProvider<string>) => ({
-  getZKIR: (location: string) => zk.getZKIR(location),
-  getProverKey: (location: string) => zk.getProverKey(location),
-  getVerifierKey: (location: string) => zk.getVerifierKey(location),
-});
+export const zkRegistry = (zk: FetchZkConfigProvider<string> = zkFiles()) =>
+  new ZKConfigRegistry([zk]);
+
+/** A circuit's key material for a ledger 9 prover's `lookupKey`, by key location. */
+export const lookupKey = (registry: ZKConfigRegistry) => async (location: string) => {
+  const config = await registry.resolveKeyLocation(location);
+  return config === undefined ? undefined : zkConfigToProvingKeyMaterial(config);
+};
+
+/**
+ * The files for a wallet's prover, by key location, as a plain object with its own functions: a
+ * wallet that copies the object into its extension sees only own properties, and the registry's
+ * methods are on its class.
+ */
+export const keyMaterial = (registry: ZKConfigRegistry): KeyMaterialProvider => {
+  const km = registry.asKeyMaterialProvider();
+  return {
+    getZKIR: (location: string) => km.getZKIR(location),
+    getProverKey: (location: string) => km.getProverKey(location),
+    getVerifierKey: (location: string) => km.getVerifierKey(location),
+  };
+};
 
 /**
  * Checks that the circuit's files are on this server. One that lacks them may answer with its

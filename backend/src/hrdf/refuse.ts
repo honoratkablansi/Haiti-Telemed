@@ -16,7 +16,7 @@ import {
   type SignatureEnabled,
   type Signaturish,
   Transaction,
-} from "@midnight-ntwrk/midnight-js-protocol/ledger";
+} from "@midnight-ntwrk/midnight-js-protocol/v9";
 
 /** The patient's circuits: consenting, withdrawing, and answering a request. */
 export const PATIENT_CIRCUITS = ["grantConsent", "revokeConsent", "proveEligibility"] as const;
