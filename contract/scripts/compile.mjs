@@ -10,9 +10,9 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
-// Every run uses the same compiler. 0.31.1 is the newest compiler whose output runs on the stable
-// SDK (Midnight.js 4.1.1, ledger v8, compact-runtime 0.16.0); see doc/TOOLCHAIN.md.
-const COMPILER = "0.31.1";
+// Every run uses the same compiler. 0.36.1 is the Compact toolchain for ledger 9 (language 0.28),
+// whose output runs on compact-runtime 0.21.0 and Midnight.js 5.0.1; see doc/TOOLCHAIN.md.
+const COMPILER = "0.36.1";
 
 const src = join(import.meta.dirname, "..", "src");
 const flags = process.argv.slice(2);

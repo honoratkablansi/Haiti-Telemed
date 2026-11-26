@@ -34,9 +34,9 @@ export default defineConfig({
     entries: [`${ui}prod/index.html`, `${ui}src/prod/**/*.{ts,tsx}`],
     exclude: [
       "@midnight-ntwrk/compact-runtime",
-      "@midnight-ntwrk/onchain-runtime-v3",
-      "@midnight-ntwrk/ledger-v8",
-      "@midnight-ntwrk/zkir-v2",
+      "@midnightntwrk/onchain-runtime-v4",
+      "@midnightntwrk/ledger-v9",
+      "@midnight-ntwrk/zkir-v3",
     ],
     include: ["@midnight-ntwrk/compact-runtime > object-inspect"],
   },

@@ -7,12 +7,22 @@
   - service: HRDF's proof server. It sees the private inputs: a fallback only.
 */
 import { httpClientProvingProvider } from "@midnight-ntwrk/midnight-js-http-client-proof-provider";
-import type { ProvingProvider } from "@midnight-ntwrk/midnight-js-protocol/ledger";
+import type { ProvingProvider } from "@midnight-ntwrk/midnight-js-protocol/v9";
 import type { Prover } from "../settings";
 import type { Connection } from "../wallet";
-import { keyMaterial, zkFiles } from "./zk";
+import { keyMaterial, lookupKey, zkFiles, zkRegistry } from "./zk";
 
 export type ProverHandle = { readonly proving: ProvingProvider; readonly stop: () => void };
+
+/**
+ * Ledger 9's proving provider also hands over a circuit's key material, which a worker or a
+ * wallet's prover (check and prove only) doesn't: it comes from the page's own files, found by
+ * key location (see `zkRegistry`).
+ */
+const withKeyMaterial = (proving: Omit<ProvingProvider, "lookupKey">): ProvingProvider => ({
+  ...proving,
+  lookupKey: lookupKey(zkRegistry()),
+});
 
 /** The WASM prover in a worker, which `stop` ends. */
 export function deviceProver(): ProverHandle {
@@ -53,18 +63,18 @@ export function deviceProver(): ProverHandle {
       else waiting.push({ id, ...message });
     });
   return {
-    proving: {
+    proving: withKeyMaterial({
       check: (preimage, location) => call({ op: "check", preimage, location }),
       prove: (preimage, location, binding) => call({ op: "prove", preimage, location, binding }),
-    },
+    }),
     stop: () => worker.terminate(),
   };
 }
 
 /** The wallet's prover. */
 export async function walletProver(connection: Connection): Promise<ProverHandle> {
-  const proving = await connection.api.getProvingProvider(keyMaterial(zkFiles()));
-  return { proving: proving as ProvingProvider, stop: () => {} };
+  const proving = await connection.api.getProvingProvider(keyMaterial(zkRegistry()));
+  return { proving: withKeyMaterial(proving), stop: () => {} };
 }
 
 /** HRDF's proof server, which receives the circuit's files with each request. */

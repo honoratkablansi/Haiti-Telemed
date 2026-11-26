@@ -23,17 +23,17 @@ const study = new Uint8Array(32).fill(0x20);
 study.set(new TextEncoder().encode("FIU diabetes 2026"));
 
 /** A contract with a clinic, a study, a recorded visit, a consent and an answer. */
-function world() {
+async function world() {
   const admin = new Party("admin");
   const clinic = new Party("clinic");
   const patient = new Party("patient");
   const researcher = new Party("researcher");
-  const sim = deploy(admin);
-  by(sim, admin, "registerClinic", clinic.clinicId);
-  by(sim, admin, "approveResearcher", researcher.researcherId);
-  by(sim, admin, "createStudy", study, 150n);
+  const sim = await deploy(admin);
+  await by(sim, admin, "registerClinic", clinic.clinicId);
+  await by(sim, admin, "approveResearcher", researcher.researcherId);
+  await by(sim, admin, "createStudy", study, 150n);
   const opening = { clinic: clinic.clinicId, record: visit(163n), salt: random(32) };
-  by(
+  await by(
     sim,
     clinic,
     "recordVisit",
@@ -42,15 +42,15 @@ function world() {
     opening.salt,
   );
   patient.state = { ...patient.state, visit: opening };
-  by(sim, patient, "grantConsent", study);
-  const requestSecret = ask(sim, researcher, study);
-  by(sim, patient, "proveEligibility", requestSecret, study);
+  await by(sim, patient, "grantConsent", study);
+  const requestSecret = await ask(sim, researcher, study);
+  await by(sim, patient, "proveEligibility", requestSecret, study);
   return { admin, clinic, patient, researcher, opening, requestSecret, l: ledger(sim.state) };
 }
 
 describe("when an action has landed", () => {
-  it("tells, for each kind of action, from the ledger", () => {
-    const w = world();
+  it("tells, for each kind of action, from the ledger", async () => {
+    const w = await world();
     const leaf = pureCircuits.visitLeaf(
       w.clinic.clinicId,
       w.patient.patientRefAt(w.clinic.clinicId),
@@ -79,8 +79,8 @@ describe("when an action has landed", () => {
 });
 
 describe("what an action made public, and what stayed private", () => {
-  it("a visit: only its commitment, which the ledger holds; the record and the pseudonym stay", () => {
-    const w = world();
+  it("a visit: only its commitment, which the ledger holds; the record and the pseudonym stay", async () => {
+    const w = await world();
     const d = disclosureOf(
       "recordVisit",
       [w.patient.patientRefAt(w.clinic.clinicId), w.opening.record, w.opening.salt],
@@ -102,8 +102,8 @@ describe("what an action made public, and what stayed private", () => {
     expect(d.private.find((i) => i.label === "disclosure.glucose")?.value).toBe("163 mg/dL");
   });
 
-  it("an answer: the request's key, the pseudonym for the study and yes or no, as on the ledger", () => {
-    const w = world();
+  it("an answer: the request's key, the pseudonym for the study and yes or no, as on the ledger", async () => {
+    const w = await world();
     const d = disclosureOf("proveEligibility", [w.requestSecret, study], w.patient.state, w.l);
     const value = (label: string) => d.public.find((i) => i.label === label)?.value;
     expect(value("disclosure.requestKey")).toBe(
@@ -120,16 +120,16 @@ describe("what an action made public, and what stayed private", () => {
     expect(d.public.map((i) => i.value)).not.toContain(toHex(w.requestSecret));
   });
 
-  it("an answer still to be paid by the researcher says so", () => {
-    const w = world();
+  it("an answer still to be paid by the researcher says so", async () => {
+    const w = await world();
     const d = disclosureOf("proveEligibility", [random(32), study], w.patient.state, null);
     expect(d.public.find((i) => i.label === "disclosure.answer")?.value).toBe(
       "disclosure.onceOnLedger",
     );
   });
 
-  it("a consent, a study and a clinic", () => {
-    const w = world();
+  it("a consent, a study and a clinic", async () => {
+    const w = await world();
     const consent = disclosureOf("grantConsent", [study], w.patient.state, w.l);
     expect(consent.public[1]?.value).toBe(
       toHex(pureCircuits.consentTag(w.patient.state.secretKey, study)),
@@ -143,8 +143,8 @@ describe("what an action made public, and what stayed private", () => {
     expect(registered.public[0]?.label).toBe("disclosure.clinicHash");
   });
 
-  it("a researcher's approval and a request: only the ID's hash and the request's key", () => {
-    const w = world();
+  it("a researcher's approval and a request: only the ID's hash and the request's key", async () => {
+    const w = await world();
     const approval = disclosureOf(
       "approveResearcher",
       [w.researcher.researcherId],

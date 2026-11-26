@@ -1,6 +1,7 @@
 // Copies what proving needs into prod/public/zk/, served with the production page: each circuit's
-// prover key, verifier key and compiled circuit from the contract (npm run compile:zk), and the
-// public parameters for the circuits' sizes, downloaded once from Midnight's parameter server and
+// prover key, verifier key and compiled circuit from the contract (npm run compile:zk), the
+// compiler's manifest of them (Midnight.js 5 checks every file it loads against it, and reads the
+// contract's runtime version from it), and the public parameters for the circuits' sizes, downloaded once from Midnight's parameter server and
 // kept in ~/.cache/midnight/zk-params. Run by npm run build:prod and dev:prod.
 import {
   copyFileSync,
@@ -12,7 +13,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { Zkir } from "@midnight-ntwrk/zkir-v2";
+import { Zkir } from "@midnight-ntwrk/zkir-v3";
 
 const managed = join(import.meta.dirname, "../../contract/src/managed/telesphoros");
 const out = join(import.meta.dirname, "../prod/public/zk");
@@ -25,6 +26,12 @@ const circuits = readdirSync(join(managed, "keys"))
   .filter((f) => f.endsWith(".prover"))
   .map((f) => f.slice(0, -".prover".length))
   .sort();
+
+// The manifest and the contract info beside it: without them Midnight.js refuses the files.
+mkdirSync(join(out, "compiler"), { recursive: true });
+for (const file of ["contract-manifest.json", "contract-info.json"]) {
+  copyFileSync(join(managed, "compiler", file), join(out, "compiler", file));
+}
 
 const sizes = new Set();
 for (const circuit of circuits) {

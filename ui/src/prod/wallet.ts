@@ -1,5 +1,5 @@
 /*
-  The person's Midnight wallet, through the DApp Connector (@midnight-ntwrk/dapp-connector-api 4).
+  The person's Midnight wallet, through the DApp Connector (@midnightntwrk/dapp-connector-api 4).
   A wallet extension such as Lace puts itself in `window.midnight`; the page asks it for a
   connection on the network it was built for. The wallet shows its own approval prompt, and once
   connected gives the page its addresses and the network's addresses (indexer, node), and can
@@ -8,7 +8,7 @@
   The administrator, the clinics and the researcher connect one. A patient needs none, unless they
   choose to pay their own fees.
 */
-import type { Configuration, ConnectedAPI, InitialAPI } from "@midnight-ntwrk/dapp-connector-api";
+import type { Configuration, ConnectedAPI, InitialAPI } from "@midnightntwrk/dapp-connector-api";
 
 /** The DApp Connector versions this page was written for. */
 const SUPPORTED_API = /^4\./;

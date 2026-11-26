@@ -6,8 +6,9 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { ContractState } from "@midnight-ntwrk/compact-runtime";
 import { deployContract } from "@midnight-ntwrk/midnight-js-contracts";
-import { CompiledContract } from "@midnight-ntwrk/midnight-js-protocol/compact-js";
+import { CompiledContract } from "@midnight-ntwrk/midnight-js-protocol/v9/compact-js";
 import { Contract, ledger } from "@telesphoros/contract/managed/smoke/contract/index.js";
 import { WebSocket } from "ws";
 import { network, walletSeed } from "./midnight/network.js";
@@ -50,8 +51,9 @@ try {
   const increment = deployed.callTx.increment;
   if (!increment) throw new Error("the smoke contract has no increment circuit");
   await increment();
-  const state = await providers.publicDataProvider.queryContractState(address);
-  if (!state) throw new Error("contract not found on the indexer");
+  const read = await providers.publicDataProvider.queryContractState(address);
+  if (!read) throw new Error("contract not found on the indexer");
+  const state = read.contractState.deserialize({ v9: ContractState });
   console.log(`count on the ledger: ${ledger(state.data).count}`);
 } finally {
   await ctx.wallet.stop();

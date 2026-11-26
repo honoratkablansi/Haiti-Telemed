@@ -35,19 +35,19 @@ export class Party {
 export type Sim = Simulator<PrivateState, Contract<PrivateState>>;
 
 /** A fresh contract administered by `admin`. */
-export function deploy(admin: Party): Sim {
+export function deploy(admin: Party): Promise<Sim> {
   return Simulator.deploy(new Contract(witnesses), admin.state, admin.adminId);
 }
 
 /** Runs a circuit as `party`, with their private state, and keeps the state it returns. */
-export function by<K extends keyof Contract<PrivateState>["circuits"] & string>(
+export async function by<K extends keyof Contract<PrivateState>["circuits"] & string>(
   sim: Sim,
   party: Party,
   circuit: K,
   ...args: Rest<Contract<PrivateState>["circuits"][K]>
 ) {
   sim.as(party.coinKey, party.state);
-  const result = sim.call(circuit, ...args);
+  const result = await sim.call(circuit, ...args);
   party.state = sim.privateState;
   return result;
 }
@@ -56,9 +56,9 @@ export function by<K extends keyof Contract<PrivateState>["circuits"] & string>(
  * `researcher` opens an eligibility request for `study` and returns its secret, which it would
  * hand to the patient off-chain.
  */
-export function ask(sim: Sim, researcher: Party, study: Uint8Array): Uint8Array {
+export async function ask(sim: Sim, researcher: Party, study: Uint8Array): Promise<Uint8Array> {
   const secret = random(32);
-  by(sim, researcher, "openRequest", pureCircuits.requestKey(secret, study));
+  await by(sim, researcher, "openRequest", pureCircuits.requestKey(secret, study));
   return secret;
 }
 

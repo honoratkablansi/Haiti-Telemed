@@ -14,7 +14,7 @@ export class SimulatorExecutor implements Executor {
   }
 
   async deploy(adminState: PrivateState, adminId: Uint8Array): Promise<string> {
-    this.sim = Simulator.deploy(new Contract<PrivateState>(witnesses), adminState, adminId);
+    this.sim = await Simulator.deploy(new Contract<PrivateState>(witnesses), adminState, adminId);
     return this.sim.address;
   }
 
@@ -30,7 +30,7 @@ export class SimulatorExecutor implements Executor {
   ): Promise<{ state: PrivateState; receipt: CallReceipt }> {
     const sim = this.live;
     sim.as(Buffer.from(party.padEnd(32, "\0").slice(0, 32)).toString("hex"), state);
-    sim.call(circuit, ...(args as never));
+    await sim.call(circuit, ...(args as never));
     return {
       state: sim.privateState,
       receipt: { txId: `simulated-${++this.calls}`, txBytes: new Uint8Array() },

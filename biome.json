@@ -4,6 +4,7 @@
     "includes": [
       "**",
       "!**/managed",
+      "!ui/prod/public/zk",
       "!**/dist",
       "!**/dist-prod",
       "!**/test-results",

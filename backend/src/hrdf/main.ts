@@ -17,7 +17,7 @@
  */
 import { WebSocket } from "ws";
 import { network, walletSeed } from "../midnight/network.js";
-import { createWallet, ensureDust } from "../midnight/wallet.js";
+import { balanceProven, createWallet, ensureDust, submitBalanced } from "../midnight/wallet.js";
 import { DailyLimit, fileStore } from "./limit.js";
 import { createFeeService } from "./service.js";
 
@@ -82,16 +82,9 @@ const server = createFeeService({
   limit,
   log: (line) => console.log(`${new Date().toISOString()} ${line}`),
   pay: (tx) =>
-    retryOnDust(async () => {
-      const recipe = await ctx.wallet.balanceUnboundTransaction(
-        tx,
-        { shieldedSecretKeys: ctx.shieldedSecretKeys, dustSecretKey: ctx.dustSecretKey },
-        { ttl: new Date(Date.now() + 30 * 60_000) },
-      );
-      const finalized = await ctx.wallet.finalizeRecipe(recipe);
-      await ctx.wallet.submitTransaction(finalized);
-      return finalized.identifiers()[0] ?? "";
-    }),
+    retryOnDust(async () =>
+      submitBalanced(ctx, await balanceProven(ctx, tx, new Date(Date.now() + 30 * 60_000))),
+    ),
 });
 server.listen(port, host, () =>
   console.log(

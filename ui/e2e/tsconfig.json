@@ -6,7 +6,7 @@
     "moduleResolution": "Bundler",
     "allowImportingTsExtensions": true,
     "noEmit": true,
-    "types": ["node", "@midnight-ntwrk/dapp-connector-api"]
+    "types": ["node", "@midnightntwrk/dapp-connector-api"]
   },
   "include": [".", "../playwright.config.ts"]
 }
