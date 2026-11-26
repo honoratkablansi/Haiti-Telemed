@@ -210,6 +210,9 @@ __marimo__/
 node_modules/
 contract/src/managed/
 .demo-data/
+
+# Claude Code settings and local state
+.claude/
 ui/dist/
 # Midnight.js private-state stores: keys and secrets, never commit
 midnight-level-db/
