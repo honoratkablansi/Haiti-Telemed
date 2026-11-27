@@ -207,6 +207,7 @@ const en = {
   "settings.problem.empty list": "lists no option.",
   "settings.problem.url": "not a web address.",
   "settings.problem.insecure url": "must use HTTPS, unless the service is on this computer.",
+  "settings.problem.google client": "not a Google OAuth client ID (…apps.googleusercontent.com).",
 
   "wallet.title": "Wallet",
   "wallet.none":
@@ -278,6 +279,32 @@ const en = {
   "gate.forget.hint":
     "Nobody can open the vault without it. With a backup, delete this vault and restore the backup; without one, delete it and start again: the role's secret and records in it are lost.",
   "gate.forget.delete": "Delete this vault",
+
+  "drive.backup.title": "Back up",
+  "drive.where": "Where to keep it",
+  "drive.where.file": "A file on this device",
+  "drive.where.drive": "My Google Drive",
+  "drive.where.dropbox": "Dropbox: not available yet",
+  "drive.where.onedrive": "OneDrive: not available yet",
+  "drive.backup.hint":
+    "Google asks you to sign in and to let this app use its own hidden folder in your Drive: it sees nothing else there. Google can see that an encrypted file is kept, never what it holds. A lost passphrase can't be recovered, by anyone.",
+  "drive.backup": "Save to Google Drive",
+  "drive.backup.done": "Backup saved in your Google Drive.",
+  "drive.working": "Waiting for Google…",
+  "drive.restore.title": "Restore from Google Drive",
+  "drive.restore.hint":
+    "Sign in to the Google account you saved the backup in, then pick it and give its passphrase.",
+  "drive.restore.find": "Find my backups in Google Drive",
+  "drive.restore.none": "No backup of this vault in this Google Drive.",
+  "drive.restore.which": "Backup",
+  "drive.problem.popup":
+    "The browser blocked Google's sign-in window: allow pop-ups for this site and try again.",
+  "drive.problem.denied": "Google's sign-in was declined or refused.",
+  "drive.problem.scope":
+    "Access to the app's folder in your Drive wasn't given: tick it when Google asks, and try again.",
+  "drive.problem.timeout": "No answer from Google's sign-in window. Try again.",
+  "drive.problem.cancelled": "Cancelled.",
+  "drive.problem.http": "Google Drive answered with an error ({detail}). Try again.",
 
   "parties.title": "Who are you?",
   "parties.admin": "Administrator (HRDF)",
@@ -841,6 +868,8 @@ const fr: Record<ProdKey, string> = {
   "settings.problem.url": "n'est pas une adresse web.",
   "settings.problem.insecure url":
     "doit utiliser HTTPS, sauf si le service est sur cet ordinateur.",
+  "settings.problem.google client":
+    "n'est pas un identifiant de client OAuth Google (…apps.googleusercontent.com).",
 
   "wallet.title": "Portefeuille",
   "wallet.none":
@@ -912,6 +941,32 @@ const fr: Record<ProdKey, string> = {
   "gate.forget.hint":
     "Personne ne peut ouvrir le coffre sans elle. Avec une sauvegarde, supprimez ce coffre et restaurez la sauvegarde ; sans sauvegarde, supprimez-le et recommencez : le secret et les dossiers du rôle qu'il contient sont perdus.",
   "gate.forget.delete": "Supprimer ce coffre",
+
+  "drive.backup.title": "Sauvegarder",
+  "drive.where": "Où la garder",
+  "drive.where.file": "Un fichier sur cet appareil",
+  "drive.where.drive": "Mon Google Drive",
+  "drive.where.dropbox": "Dropbox : pas encore disponible",
+  "drive.where.onedrive": "OneDrive : pas encore disponible",
+  "drive.backup.hint":
+    "Google vous demande de vous connecter et d'autoriser cette application à utiliser son propre dossier caché dans votre Drive : elle n'y voit rien d'autre. Google peut voir qu'un fichier chiffré y est gardé, jamais ce qu'il contient. Une phrase secrète perdue ne peut être retrouvée par personne.",
+  "drive.backup": "Enregistrer dans Google Drive",
+  "drive.backup.done": "Sauvegarde enregistrée dans votre Google Drive.",
+  "drive.working": "En attente de Google…",
+  "drive.restore.title": "Restaurer depuis Google Drive",
+  "drive.restore.hint":
+    "Connectez-vous au compte Google où vous avez enregistré la sauvegarde, puis choisissez-la et donnez sa phrase secrète.",
+  "drive.restore.find": "Trouver mes sauvegardes dans Google Drive",
+  "drive.restore.none": "Aucune sauvegarde de ce coffre dans ce Google Drive.",
+  "drive.restore.which": "Sauvegarde",
+  "drive.problem.popup":
+    "Le navigateur a bloqué la fenêtre de connexion de Google : autorisez les fenêtres pour ce site et réessayez.",
+  "drive.problem.denied": "La connexion à Google a été refusée.",
+  "drive.problem.scope":
+    "L'accès au dossier de l'application dans votre Drive n'a pas été donné : cochez-le quand Google le demande, et réessayez.",
+  "drive.problem.timeout": "Pas de réponse de la fenêtre de connexion de Google. Réessayez.",
+  "drive.problem.cancelled": "Annulé.",
+  "drive.problem.http": "Google Drive a répondu par une erreur ({detail}). Réessayez.",
 
   "parties.title": "Qui êtes-vous ?",
   "parties.admin": "Administrateur (HRDF)",

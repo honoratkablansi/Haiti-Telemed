@@ -25,6 +25,11 @@ export type Settings = {
   readonly hrdfService: string | null;
   /** Where the circuits' files are, when not beside the page (chain/zk-base.ts), or null. */
   readonly zkUrl: string | null;
+  /**
+   * The page's OAuth client ID with Google, so a patient can keep their backup in their own Google
+   * Drive (backup/googleDrive.ts), or null: then only the backup file is offered.
+   */
+  readonly googleClientId: string | null;
 };
 
 export type SettingName =
@@ -33,7 +38,8 @@ export type SettingName =
   | "VITE_PROVERS"
   | "VITE_PAYERS"
   | "VITE_HRDF_SERVICE"
-  | "VITE_ZK_URL";
+  | "VITE_ZK_URL"
+  | "VITE_GOOGLE_CLIENT_ID";
 
 export type SettingProblem =
   | "missing"
@@ -43,7 +49,8 @@ export type SettingProblem =
   | "repeated option"
   | "empty list"
   | "url"
-  | "insecure url";
+  | "insecure url"
+  | "google client";
 
 export type SettingError = { readonly name: SettingName; readonly problem: SettingProblem };
 
@@ -134,6 +141,15 @@ export function readSettings(env: Env): SettingsResult {
     else errors.push({ name: "VITE_ZK_URL", problem: checked.problem });
   }
 
+  // Optional: a web client ID from the Google Cloud console, <number>-<id>.apps.googleusercontent.com.
+  const rawGoogle = get("VITE_GOOGLE_CLIENT_ID");
+  let googleClientId: string | null = null;
+  if (rawGoogle !== "") {
+    if (/^[0-9]+-[0-9a-z]+\.apps\.googleusercontent\.com$/.test(rawGoogle))
+      googleClientId = rawGoogle;
+    else errors.push({ name: "VITE_GOOGLE_CLIENT_ID", problem: "google client" });
+  }
+
   if (errors.length > 0 || !provers.ok || !payers.ok) return { ok: false, errors };
   return {
     ok: true,
@@ -144,6 +160,7 @@ export function readSettings(env: Env): SettingsResult {
       payers: payers.value,
       hrdfService: needsService ? hrdfService : null,
       zkUrl,
+      googleClientId,
     },
   };
 }
@@ -157,4 +174,5 @@ export const buildSettings = (): SettingsResult =>
     VITE_PAYERS: import.meta.env.VITE_PAYERS,
     VITE_HRDF_SERVICE: import.meta.env.VITE_HRDF_SERVICE,
     VITE_ZK_URL: import.meta.env.VITE_ZK_URL,
+    VITE_GOOGLE_CLIENT_ID: import.meta.env.VITE_GOOGLE_CLIENT_ID,
   });

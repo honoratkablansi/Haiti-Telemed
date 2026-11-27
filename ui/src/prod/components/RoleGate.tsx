@@ -1,4 +1,13 @@
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { useGoogleDrive } from "../backup/config";
+import {
+  GoogleDriveError,
+  GoogleDriveStore,
+  type GoogleToken,
+  googleSignIn,
+  revokeGoogleToken,
+} from "../backup/googleDrive";
+import { type BackupEntry, backupName, backupPrefix } from "../backup/store";
 import { useProdT } from "../i18n";
 import { downloadText } from "../proofFile";
 import {
@@ -44,13 +53,131 @@ function Passphrase({
   );
 }
 
-/** The text for a vault error, or the error's message. */
+/** The text for a vault or Google Drive error, or the error's message. */
 function useProblemText() {
   const { t } = useProdT();
   return (err: unknown) =>
     err instanceof VaultError
       ? t(`vault.problem.${err.problem}`, { detail: err.detail })
-      : String(err instanceof Error ? err.message : err);
+      : err instanceof GoogleDriveError
+        ? t(`drive.problem.${err.problem}`, { detail: err.detail })
+        : String(err instanceof Error ? err.message : err);
+}
+
+/** "2026-11-27 16:40 UTC": when a backup in Drive was made. */
+const whenOf = (iso: string) => `${iso.slice(0, 16).replace("T", " ")} UTC`;
+
+/**
+ * Restores the patient's vault from a backup in their Google Drive: sign in, pick one of the
+ * backups the app keeps there, give its passphrase. The access Google gave ends afterwards.
+ */
+function RestoreFromDrive({ role, clientId }: { role: Role; clientId: string }) {
+  const { t } = useProdT();
+  const problemText = useProblemText();
+  const [token, setToken] = useState<GoogleToken | null>(null);
+  const [entries, setEntries] = useState<BackupEntry[] | null>(null);
+  const [chosen, setChosen] = useState("");
+  const [pass, setPass] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  // The access Google gave, until it is revoked: once, after the restore or on leaving the screen.
+  const live = useRef<string | null>(null);
+  const endAccess = () => {
+    if (live.current) void revokeGoogleToken(live.current);
+    live.current = null;
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only on leaving the screen.
+  useEffect(() => endAccess, []);
+
+  const find = () => {
+    setProblem(null);
+    let signIn: Promise<GoogleToken>;
+    try {
+      signIn = googleSignIn(clientId);
+    } catch (err) {
+      return setProblem(problemText(err));
+    }
+    setBusy(true);
+    void (async () => {
+      try {
+        const got = await signIn;
+        live.current = got.accessToken;
+        setToken(got);
+        const found = await new GoogleDriveStore(got.accessToken).list(backupPrefix(role));
+        setEntries(found);
+        setChosen(found[0]?.id ?? "");
+      } catch (err) {
+        setProblem(problemText(err));
+      } finally {
+        setBusy(false);
+      }
+    })();
+  };
+
+  const restore = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!token || !chosen) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      const text = await new GoogleDriveStore(token.accessToken).load(chosen);
+      const backup = readBackup(text, role);
+      if (!backup) throw new VaultError("backup", "");
+      await connectRole(role, () => restoreRole(backup, pass));
+      endAccess();
+    } catch (err) {
+      setProblem(problemText(err));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="section" aria-labelledby="gate-drive-heading">
+      <h2 id="gate-drive-heading" className="heading-sm">
+        {t("drive.restore.title")}
+      </h2>
+      <p className="hint">{t("drive.restore.hint")}</p>
+      {entries === null ? (
+        <button type="button" className="bracketed" disabled={busy} onClick={find}>
+          {t("drive.restore.find")}
+        </button>
+      ) : entries.length === 0 ? (
+        <p className="muted">{t("drive.restore.none")}</p>
+      ) : (
+        <form onSubmit={(e) => void restore(e)} noValidate>
+          <div className="field">
+            <label htmlFor="drive-backup">{t("drive.restore.which")}</label>
+            <select id="drive-backup" value={chosen} onChange={(e) => setChosen(e.target.value)}>
+              {entries.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {whenOf(b.modified)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Passphrase
+            id="drive-backup-pass"
+            label={t("gate.backupPassphrase")}
+            value={pass}
+            onChange={setPass}
+          />
+          <button type="submit" className="bracketed" disabled={busy}>
+            {t("gate.restore")}
+          </button>
+        </form>
+      )}
+      {busy && (
+        <p className="status" role="status">
+          {t("drive.working")}
+        </p>
+      )}
+      {problem && (
+        <p className="status status--error" role="alert">
+          {problem}
+        </p>
+      )}
+    </section>
+  );
 }
 
 /** Creates the role's vault, or restores it from a backup. */
@@ -64,6 +191,7 @@ function CreateVault({ role }: { role: Role }) {
   const [file, setFile] = useState<File | null>(null);
   const [backupPass, setBackupPass] = useState("");
   const name = t(`gate.role.${role}`);
+  const driveClient = useGoogleDrive(role);
 
   const create = async (e: FormEvent) => {
     e.preventDefault();
@@ -143,6 +271,7 @@ function CreateVault({ role }: { role: Role }) {
           </button>
         </form>
       </section>
+      {driveClient && <RestoreFromDrive role={role} clientId={driveClient} />}
       {busy && (
         <p className="status" role="status">
           {t("gate.working")}
@@ -221,26 +350,56 @@ export function VaultBar({ role }: { role: Role }) {
   const { t } = useProdT();
   const problemText = useProblemText();
   const state = useRoleState(role);
+  const driveClient = useGoogleDrive(role);
   const [open, setOpen] = useState(false);
   const [pass, setPass] = useState("");
+  const [where, setWhere] = useState<"file" | "drive">("file");
+  const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   if (state !== "open") return null;
+  const toDrive = where === "drive" && driveClient !== null;
 
-  const backup = async (e: FormEvent) => {
+  const backup = (e: FormEvent) => {
     e.preventDefault();
     const v = unlockedVault(role);
     if (!v) return;
-    try {
-      const file = await exportBackup(v, pass);
-      downloadText(
-        `${JSON.stringify(file, null, 2)}\n`,
-        `telesphoros-${role}-backup-${new Date().toISOString().slice(0, 10)}.json`,
-      );
-      setPass("");
-      setNote({ ok: true, text: t("gate.backup.done") });
-    } catch (err) {
-      setNote({ ok: false, text: problemText(err) });
+    if (pass.length < MIN_PASSPHRASE) {
+      return setNote({ ok: false, text: t("vault.problem.weak", { detail: MIN_PASSPHRASE }) });
     }
+    // Google's sign-in opens first, straight from the click, or the browser blocks its window.
+    let signIn: Promise<GoogleToken> | null = null;
+    if (toDrive) {
+      try {
+        signIn = googleSignIn(driveClient);
+      } catch (err) {
+        return setNote({ ok: false, text: problemText(err) });
+      }
+      // It may fail while the backup is still being encrypted: the await below reports it.
+      signIn.catch(() => {});
+    }
+    setBusy(true);
+    setNote(null);
+    void (async () => {
+      let token: GoogleToken | null = null;
+      try {
+        const file = await exportBackup(v, pass);
+        const text = `${JSON.stringify(file, null, 2)}\n`;
+        if (signIn) {
+          token = await signIn;
+          await new GoogleDriveStore(token.accessToken).save(backupName(role), text);
+          setNote({ ok: true, text: t("drive.backup.done") });
+        } else {
+          downloadText(text, backupName(role));
+          setNote({ ok: true, text: t("gate.backup.done") });
+        }
+        setPass("");
+      } catch (err) {
+        setNote({ ok: false, text: problemText(err) });
+      } finally {
+        if (token) void revokeGoogleToken(token.accessToken);
+        setBusy(false);
+      }
+    })();
   };
 
   return (
@@ -254,23 +413,58 @@ export function VaultBar({ role }: { role: Role }) {
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        {t("gate.backup.title")}
+        {t(driveClient ? "drive.backup.title" : "gate.backup.title")}
       </button>
       <button type="button" className="link-button" onClick={() => lockRole(role)}>
         {t("gate.lock")}
       </button>
       {open && (
-        <form className="vault-bar__backup popover" onSubmit={(e) => void backup(e)} noValidate>
+        <form className="vault-bar__backup popover" onSubmit={backup} noValidate>
           <p className="hint">{t("gate.backup.hint")}</p>
+          {driveClient && (
+            <fieldset className="field">
+              <legend>{t("drive.where")}</legend>
+              <label>
+                <input
+                  type="radio"
+                  name="backup-where"
+                  checked={where === "file"}
+                  onChange={() => setWhere("file")}
+                />{" "}
+                {t("drive.where.file")}
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="backup-where"
+                  checked={where === "drive"}
+                  onChange={() => setWhere("drive")}
+                />{" "}
+                {t("drive.where.drive")}
+              </label>
+              <label className="muted">
+                <input type="radio" name="backup-where" disabled /> {t("drive.where.dropbox")}
+              </label>
+              <label className="muted">
+                <input type="radio" name="backup-where" disabled /> {t("drive.where.onedrive")}
+              </label>
+              {toDrive && <p className="hint">{t("drive.backup.hint")}</p>}
+            </fieldset>
+          )}
           <Passphrase
             id="backup-pass"
             label={t("gate.passphrase")}
             value={pass}
             onChange={setPass}
           />
-          <button type="submit" className="bracketed">
-            {t("gate.backup")}
+          <button type="submit" className="bracketed" disabled={busy}>
+            {t(toDrive ? "drive.backup" : "gate.backup")}
           </button>
+          {busy && toDrive && (
+            <p className="status" role="status">
+              {t("drive.working")}
+            </p>
+          )}
           {note && (
             <p
               className={note.ok ? "status" : "status status--error"}

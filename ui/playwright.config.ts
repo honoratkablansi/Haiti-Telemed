@@ -14,6 +14,9 @@ export const SETTINGS = {
   VITE_PROVERS: "device,wallet,service",
   VITE_PAYERS: "hrdf,researcher,own",
   VITE_HRDF_SERVICE: "http://127.0.0.1:8790",
+  // Google Drive backups (src/prod/backup/googleDrive.ts); e2e/google-drive.spec.ts stands in for
+  // Google's servers, so the ID is never sent to Google.
+  VITE_GOOGLE_CLIENT_ID: "123456789012-telesphorostest.apps.googleusercontent.com",
   // The circuits' files from another host, as on Cloudflare R2 (chain/zk-base.ts): set it to a
   // server of ui/prod/public/zk that allows these pages' origins by CORS.
   ...(process.env.VITE_ZK_URL ? { VITE_ZK_URL: process.env.VITE_ZK_URL } : {}),

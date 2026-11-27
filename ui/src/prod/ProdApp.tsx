@@ -1,3 +1,4 @@
+import { BackupConfigProvider } from "./backup/config";
 import RoleGate from "./components/RoleGate";
 import { type ProdKey, useProdT } from "./i18n";
 import AdminPage from "./pages/AdminPage";
@@ -93,22 +94,25 @@ export default function ProdApp({ settings }: { settings: SettingsResult }) {
   const part = useViewPart();
   const sidebar = useSidebar();
   const role = route === "home" || route === "notfound" ? null : route;
+  const backup = { googleClientId: settings.ok ? settings.settings.googleClientId : null };
   return (
-    <div className="app">
-      <TitleBar
-        subtitle={t(SUBTITLE[route])}
-        view={role && sidebar.present ? t(viewKey(role, viewFor(role, part))) : undefined}
-      >
-        <QuickFind />
-      </TitleBar>
-      <main className="app__main" data-sidebar={sidebar.present || undefined}>
-        {settings.ok ? (
-          <Page route={route} settings={settings.settings} />
-        ) : (
-          <SettingsErrors result={settings} />
-        )}
-      </main>
-      <StatusBar networkId={settings.ok ? settings.settings.networkId : null} />
-    </div>
+    <BackupConfigProvider value={backup}>
+      <div className="app">
+        <TitleBar
+          subtitle={t(SUBTITLE[route])}
+          view={role && sidebar.present ? t(viewKey(role, viewFor(role, part))) : undefined}
+        >
+          <QuickFind />
+        </TitleBar>
+        <main className="app__main" data-sidebar={sidebar.present || undefined}>
+          {settings.ok ? (
+            <Page route={route} settings={settings.settings} />
+          ) : (
+            <SettingsErrors result={settings} />
+          )}
+        </main>
+        <StatusBar networkId={settings.ok ? settings.settings.networkId : null} />
+      </div>
+    </BackupConfigProvider>
   );
 }

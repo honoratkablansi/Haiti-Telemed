@@ -22,7 +22,18 @@ describe("build settings", () => {
         payers: ["hrdf", "researcher", "own"],
         hrdfService: "https://fees.hrdf.example",
         zkUrl: null,
+        googleClientId: null,
       },
+    });
+  });
+
+  it("takes a Google client ID for Drive backups, and refuses anything else", () => {
+    const id = "123456789012-abc123def456.apps.googleusercontent.com";
+    const r = readSettings({ ...good, VITE_GOOGLE_CLIENT_ID: ` ${id} ` });
+    expect(r.ok && r.settings.googleClientId).toBe(id);
+    expect(readSettings({ ...good, VITE_GOOGLE_CLIENT_ID: "https://evil.example" })).toEqual({
+      ok: false,
+      errors: [{ name: "VITE_GOOGLE_CLIENT_ID", problem: "google client" }],
     });
   });
 
