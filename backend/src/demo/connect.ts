@@ -82,7 +82,7 @@ export async function createExecutor(simulate: boolean, progress: Progress): Pro
       );
     });
   } catch (err) {
-    await ctx.wallet.stop();
+    await ctx.close();
     throw err;
   }
   return new MidnightExecutor(network.networkId, ctx, ASSETS, `telesphoros-${network.networkId}`);

@@ -139,6 +139,6 @@ export class MidnightExecutor implements Executor {
   }
 
   async close(): Promise<void> {
-    await this.ctx.wallet.stop();
+    await this.ctx.close();
   }
 }

@@ -13,7 +13,7 @@ DST=.zk-params
 SRC="${MIDNIGHT_PP_HOST:-$HOME/.cache/midnight/zk-params}"
 BASE=https://srs.midnight.network
 files=()
-for k in 10 11 12 13 14 15 16 17; do files+=("bls_midnight_2p$k"); done
+for k in $(seq 1 17); do files+=("bls_midnight_2p$k"); done   # small circuits need the small ones
 for f in spend output sign; do for e in prover verifier bzkir; do files+=("zswap/10/$f.$e"); done; done
 for e in prover verifier bzkir; do files+=("dust/10/spend.$e"); done
 for f in "${files[@]}"; do

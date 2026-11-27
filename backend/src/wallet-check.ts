@@ -5,8 +5,9 @@
  *   MIDNIGHT_NETWORK=preprod BLOCKFROST_PROJECT_ID=… WALLET_PHRASE_FILE=~/.telesphoros/wallet-….txt \
  *     npm run wallet --workspace backend
  *
- * The first sync of a wallet on a public network is slow (about 20 minutes on 2026-10-27);
- * progress is logged every 30 seconds.
+ * The first sync of a wallet on a public network is slow: about an hour on Preprod on 2026-11-27.
+ * Progress is logged every 30 seconds and saved every minute (~/.telesphoros/wallet-state-…), so an
+ * interrupted sync resumes, and later runs only catch up on new blocks (10 seconds that day).
  */
 import { WebSocket } from "ws";
 import { network, walletSeed } from "./midnight/network.js";
@@ -41,6 +42,6 @@ try {
   }
 } finally {
   progress.unsubscribe();
-  await ctx.wallet.stop();
+  await ctx.close();
 }
 process.exit(0);

@@ -139,7 +139,7 @@ export class StandinWallet {
   }
 
   async stop(): Promise<void> {
-    await this.live?.wallet.stop();
+    await this.live?.close();
   }
 
   /** Answers one DApp Connector call from the page. */

@@ -112,6 +112,6 @@ try {
     "\nNext: set VITE_PROVERS, VITE_PAYERS and VITE_HRDF_SERVICE there (see ui/.env.example), start HRDF's service with CONTRACT_ADDRESS, and build the page.",
   );
 } finally {
-  await ctx.wallet.stop();
+  await ctx.close();
 }
 process.exit(0);

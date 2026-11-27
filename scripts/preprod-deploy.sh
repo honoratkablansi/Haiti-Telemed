@@ -160,7 +160,7 @@ if [ "$check_only" = 1 ]; then
 fi
 
 # --- 5. Deploy ----------------------------------------------------------------------------------
-step "Deploying the contract (the wallet's first sync on Preprod takes about 20 minutes)"
+step "Deploying the contract (a wallet's first sync on Preprod takes about an hour; it then resumes from ~/.telesphoros)"
 
 mkdir -p "$STATE_DIR" && chmod 700 "$STATE_DIR"
 log="$STATE_DIR/deploy-preprod-$(date -u +%Y-%m-%dT%H-%M-%SZ).log"

@@ -56,5 +56,5 @@ try {
   const state = read.contractState.deserialize({ v9: ContractState });
   console.log(`count on the ledger: ${ledger(state.data).count}`);
 } finally {
-  await ctx.wallet.stop();
+  await ctx.close();
 }
