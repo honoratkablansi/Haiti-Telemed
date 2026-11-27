@@ -30,6 +30,8 @@
     "ui:prod": "npm run dev:prod --workspace ui",
     "test:browser": "npm run test:browser --workspace ui",
     "preprod:deploy": "scripts/preprod-deploy.sh",
+    "preprod:hrdf": "scripts/hrdf-gcloud.sh",
+    "preprod:hrdf-local": "scripts/hrdf-local.sh",
     "preprod:cloudflare": "scripts/cloudflare-deploy.sh",
     "preprod:pause": "scripts/cloudflare-deploy.sh --pause",
     "preprod:restart": "scripts/cloudflare-deploy.sh --restart",
