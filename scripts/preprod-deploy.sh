@@ -88,6 +88,16 @@ else
   fail "Set WALLET_PHRASE_FILE to a funded wallet (make one with: npm run wallet:new -w backend)"
 fi
 
+# The deploy stores the contract's maintenance key in an encrypted local store; without a password
+# it would only fail after the wallet's sync and the DUST registration.
+pw="${PRIVATE_STATE_PASSWORD:-}"
+classes=0
+for re in '[a-z]' '[A-Z]' '[0-9]' '[^a-zA-Z0-9]'; do [[ "$pw" =~ $re ]] && classes=$((classes + 1)); done
+[ "${#pw}" -ge 16 ] && [ "$classes" -ge 3 ] ||
+  fail "Set PRIVATE_STATE_PASSWORD: at least 16 characters with 3 of upper case, lower case, digit, symbol"
+ok "private-state password set"
+unset pw classes
+
 if [ -n "$hrdf_url" ]; then
   [[ "$hrdf_url" =~ ^https:// || "$hrdf_url" =~ ^http://(127\.0\.0\.1|localhost)(:|/|$) ]] ||
     fail "--hrdf-url must be HTTPS (or HTTP on this computer)"

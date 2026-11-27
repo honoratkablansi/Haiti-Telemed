@@ -344,7 +344,9 @@ step "Pages project $project"
 if project_exists; then
   ok "exists"
 else
-  wrangler pages project create "$project" --production-branch main
+  # --force: since wrangler 4.16x this command hands over to Workers and runs app detection, which
+  # refuses to run at the root of an npm workspace; --force creates a plain Pages project, as before.
+  wrangler pages project create "$project" --production-branch main --force
   ok "created"
 fi
 origins=("$page")
