@@ -3,6 +3,8 @@ import { useProdT } from "./i18n";
 import {
   connectWallet,
   currentConnection,
+  pickedWallet,
+  pickWallet,
   setConnection,
   subscribeConnection,
   subscribeWallets,
@@ -12,7 +14,10 @@ import {
   walletsSnapshot,
 } from "./wallet";
 
-/** The wallet in this browser: connect it on the page's network, see its addresses, or forget it. */
+/**
+ * The wallet in this browser: connect it on the page's network, see its addresses, or forget it.
+ * One Connect button; with several wallets in the browser, a list picks which one it connects.
+ */
 export default function WalletPanel({ networkId }: { networkId: string }) {
   const { t } = useProdT();
   useSyncExternalStore(subscribeWallets, walletsSnapshot);
@@ -20,10 +25,13 @@ export default function WalletPanel({ networkId }: { networkId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<WalletError | null>(null);
   const found = wallets();
+  const [choice, setChoice] = useState<string | null>(null);
+  const chosen = found.find((w) => w.key === choice) ?? pickedWallet(found);
 
   const connect = async (key: string) => {
     setBusy(true);
     setError(null);
+    pickWallet(key);
     try {
       setConnection(await connectWallet(key, networkId));
     } catch (err) {
@@ -77,24 +85,39 @@ export default function WalletPanel({ networkId }: { networkId: string }) {
             </div>
           </dl>
         </>
-      ) : found.length === 0 ? (
+      ) : !chosen ? (
         <p className="muted">{t("wallet.none")}</p>
       ) : (
-        <ul className="roles">
-          {found.map((w) => (
-            <li key={w.key} className="role">
-              {t("wallet.choose")} <strong>{w.name}</strong>{" "}
-              <button
-                type="button"
-                className="bracketed"
+        <div className="role wallet-pick">
+          {found.length === 1 ? (
+            <span>
+              {t("wallet.choose")} <strong>{chosen.name}</strong>
+            </span>
+          ) : (
+            <label>
+              {t("wallet.choose")}{" "}
+              <select
+                value={chosen.key}
                 disabled={busy}
-                onClick={() => void connect(w.key)}
+                onChange={(e) => setChoice(e.target.value)}
               >
-                {busy ? t("wallet.connecting") : t("wallet.connect")}
-              </button>
-            </li>
-          ))}
-        </ul>
+                {found.map((w) => (
+                  <option key={w.key} value={w.key}>
+                    {w.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}{" "}
+          <button
+            type="button"
+            className="bracketed"
+            disabled={busy}
+            onClick={() => void connect(chosen.key)}
+          >
+            {busy ? t("wallet.connecting") : t("wallet.connect")}
+          </button>
+        </div>
       )}
 
       {error && (

@@ -29,15 +29,15 @@ function installWallet(networkId = "undeployed") {
     getUnshieldedAddress: async () => ({ unshieldedAddress: "mn_addr_undeployed1xyz" }),
     getDustAddress: async () => ({ dustAddress: "mn_dust_undeployed1d" }),
   };
-  (globalThis as { midnight?: unknown }).midnight = {
-    test: {
-      rdns: "t",
-      name: "Test wallet",
-      icon: "",
-      apiVersion: "4.0.1",
-      connect: async () => api,
-    },
+  const wallet = {
+    rdns: "t",
+    name: "Test wallet",
+    icon: "",
+    apiVersion: "4.0.1",
+    connect: async (_networkId: string) => api,
   };
+  (globalThis as { midnight?: unknown }).midnight = { test: wallet };
+  return wallet;
 }
 
 beforeEach(() => {
@@ -79,6 +79,37 @@ describe("production page", () => {
     expect(screen.getByText("http://127.0.0.1:8088/api/v4/graphql")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Forget the connection" }));
     expect(await screen.findByRole("button", { name: "Connect" })).toBeTruthy();
+  });
+
+  it("offers one Connect button for several wallets, connects the one picked and remembers it", async () => {
+    const test = installWallet();
+    const tried: string[] = [];
+    const as = (name: string) => ({
+      ...test,
+      name,
+      connect: async (networkId: string) => {
+        tried.push(name);
+        return test.connect(networkId);
+      },
+    });
+    (globalThis as { midnight?: unknown }).midnight = {
+      oneAm: as("1AM"),
+      lace: as("lace"),
+      gero: as("GeroWallet"),
+    };
+    localStorage.removeItem("telesphoros.wallet");
+    render(<ProdApp settings={settings} />);
+    const picker = (await screen.findByRole("combobox")) as HTMLSelectElement;
+    expect(screen.getAllByRole("button", { name: "Connect" })).toHaveLength(1);
+    expect(picker.value).toBe("oneAm");
+    fireEvent.change(picker, { target: { value: "lace" } });
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    expect(await screen.findByTestId("wallet-unshielded")).toBeTruthy();
+    expect(tried).toEqual(["lace"]);
+    expect(localStorage.getItem("telesphoros.wallet")).toBe("lace");
+    fireEvent.click(screen.getByRole("button", { name: "Forget the connection" }));
+    expect(((await screen.findByRole("combobox")) as HTMLSelectElement).value).toBe("lace");
+    localStorage.removeItem("telesphoros.wallet");
   });
 
   it("refuses a wallet on another network, in the reader's language", async () => {

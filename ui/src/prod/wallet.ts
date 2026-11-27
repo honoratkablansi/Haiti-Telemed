@@ -164,3 +164,28 @@ export const walletsSnapshot = (): string =>
   wallets()
     .map((w) => `${w.key}\u0000${w.name}\u0000${w.apiVersion}`)
     .join("\u0001");
+
+/*
+  The wallet picked last, so a browser with several wallets (1AM, Lace, GeroWallet…) offers the same
+  one next time, in the panel and in the header. Only the wallet's key is kept, never an address.
+*/
+const PICK_KEY = "telesphoros.wallet";
+
+/** The wallet to offer first: the one picked last if it is still in the page, else the first. */
+export function pickedWallet(found: readonly WalletInfo[] = wallets()): WalletInfo | undefined {
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem(PICK_KEY);
+  } catch {
+    // Storage blocked: offer the first wallet.
+  }
+  return found.find((w) => w.key === saved) ?? found[0];
+}
+
+export function pickWallet(key: string): void {
+  try {
+    localStorage.setItem(PICK_KEY, key);
+  } catch {
+    // Storage blocked: the pick lasts for this page only.
+  }
+}

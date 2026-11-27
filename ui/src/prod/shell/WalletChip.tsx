@@ -3,6 +3,7 @@ import { useProdT } from "../i18n";
 import {
   connectWallet,
   currentConnection,
+  pickedWallet,
   setConnection,
   subscribeConnection,
   subscribeWallets,
@@ -16,8 +17,8 @@ import {
 export const shortAddress = (a: string) => (a.length > 24 ? `${a.slice(0, 18)}…${a.slice(-5)}` : a);
 
 /**
- * The wallet, in the header: connected with its short address, a button to connect the first wallet
- * in the browser, or "No wallet" (a patient needs none). The full details stay on each page.
+ * The wallet, in the header: connected with its short address, a button to connect the wallet picked
+ * last in the browser (else the first), or "No wallet" (a patient needs none). The full details stay on each page.
  */
 export default function WalletChip({ networkId }: { networkId: string }) {
   const { t } = useProdT();
@@ -44,7 +45,7 @@ export default function WalletChip({ networkId }: { networkId: string }) {
       </span>
     );
   }
-  const first = found[0];
+  const first = pickedWallet(found);
   if (!first) {
     return (
       <span className="pill" data-testid="wallet-chip">
